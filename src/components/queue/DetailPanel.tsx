@@ -18,6 +18,7 @@ import { X, RefreshCw, FolderOpen, Play, MonitorPlay, Folder, ChevronRight } fro
 import { DisabledReason } from '@/components/common/DisabledReason';
 import { shortPeerAddress } from './peer-address';
 import { t, locale } from '@/i18n';
+import { toLocalDateTimeInput } from '@/lib/datetime';
 
 export interface DetailPanelProps {
   item: DownloadItem | null;
@@ -33,17 +34,6 @@ export interface DetailPanelProps {
   onSetStartAt?: (id: string, startAt: string | null) => void;
   onSetClip?: (id: string, clipStart: string | null, clipEnd: string | null, splitChapters: boolean) => void;
   playerAvailable?: boolean;
-}
-
-/** An RFC 3339 stamp as the value a `datetime-local` input wants: local time,
- * no zone, "YYYY-MM-DDTHH:mm". A stamp that won't parse shows as empty rather
- * than as an invalid date the input would silently discard. */
-function toLocalDateTimeInput(iso?: string): string {
-  if (!iso) return '';
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
 
 const MIN_H = 160;
@@ -289,7 +279,7 @@ function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetCheck
                 <span className="inline-flex items-center gap-1">
                   <CommitInput
                     inputMode="numeric"
-                    placeholder="from"
+                    placeholder={t('options.from')}
                     value={item.settings.clipStart ?? ''}
                     onCommit={(v) => onSetClip(
                       item.id,
@@ -303,7 +293,7 @@ function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetCheck
                   <span className="text-muted-foreground">–</span>
                   <CommitInput
                     inputMode="numeric"
-                    placeholder="to"
+                    placeholder={t('options.to')}
                     value={item.settings.clipEnd ?? ''}
                     onCommit={(v) => onSetClip(
                       item.id,

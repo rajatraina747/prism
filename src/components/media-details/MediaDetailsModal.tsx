@@ -1,7 +1,7 @@
 import { IS_MAC } from '@/lib/platform';
 import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import type { AudioQuality, MediaMetadata, DownloadItem, FormatOption } from '@/types/models';
+import type { AddOptions, AudioQuality, MediaMetadata, DownloadItem, FormatOption } from '@/types/models';
 import { formatBytes, formatDuration, sanitizeFilename } from '@/services';
 import { useSettings } from '@/stores/AppProvider';
 import { useService } from '@/services/ServiceProvider';
@@ -11,10 +11,11 @@ import {
   Clock, Film, User, ChevronDown, ChevronUp,
   FolderOpen, FileText, Music, Subtitles,
 } from 'lucide-react';
-import { buildItem } from '@/stores/build-item';
+import { applyAddOptions, buildItem } from '@/stores/build-item';
 import { DisabledReason } from '@/components/common/DisabledReason';
 import { t } from '@/i18n';
 import { AudioQualitySelect } from '@/components/add/AudioQualitySelect';
+import { AddOptionsFields } from '@/components/add/AddOptionsFields';
 import { audioExtension, audioHint, sourceLabel } from '@/lib/audio-quality';
 
 const SUBTITLE_LANGUAGES = [
@@ -49,6 +50,7 @@ export function MediaDetailsModal({ open, onClose, metadata, onAddToQueue, prefe
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [audioOnly, setAudioOnly] = useState(false);
   const [audioQuality, setAudioQuality] = useState<AudioQuality>(preferences.audioQuality);
+  const [options, setOptions] = useState<AddOptions>({});
   const [downloadSubtitles, setDownloadSubtitles] = useState(false);
   const [subtitleLanguage, setSubtitleLanguage] = useState('en');
   // Codes chosen from the uploader's own subtitles, when the site lists them.
@@ -70,6 +72,7 @@ export function MediaDetailsModal({ open, onClose, metadata, onAddToQueue, prefe
       setFilename(sanitizeFilename(metadata.title));
       setAudioOnly(false);
       setAudioQuality(preferences.audioQuality);
+      setOptions({});
       setDownloadSubtitles(false);
       setEmbedSubtitles(false);
       setAudioLanguage('');
@@ -93,7 +96,7 @@ export function MediaDetailsModal({ open, onClose, metadata, onAddToQueue, prefe
       ? preferences.bandwidthLimit * 1024 * 1024
       : 0;
 
-    const item = buildItem({
+    const item = applyAddOptions(buildItem({
       metadata,
       settings: {
         format: audioOnly ? null : selectedFormat,
@@ -111,7 +114,7 @@ export function MediaDetailsModal({ open, onClose, metadata, onAddToQueue, prefe
         speedLimit: speedLimitBytes || undefined,
       },
       totalBytes: audioOnly ? undefined : selectedFormat?.fileSize,
-    });
+    }), options);
     onAddToQueue(item);
     onClose();
   };
@@ -341,11 +344,14 @@ export function MediaDetailsModal({ open, onClose, metadata, onAddToQueue, prefe
                   </button>
                 </div>
               </div>
-              {preferences.bandwidthLimit > 0 && (
-                <div className="text-xs text-muted-foreground">
-                  {t('add.details.speedLimited', { mbps: preferences.bandwidthLimit })}
-                </div>
-              )}
+              <AddOptionsFields
+                alwaysOpen
+                clip
+                hold={false}
+                value={options}
+                onChange={setOptions}
+                speedHint={preferences.bandwidthLimit > 0 ? t('options.speedFromSetting', { mbps: preferences.bandwidthLimit }) : undefined}
+              />
             </div>
           )}
 

@@ -1,5 +1,6 @@
-import type { DownloadItem, DownloadKind, DownloadSettings, MediaMetadata } from '@/types/models';
+import type { AddOptions, DownloadItem, DownloadKind, DownloadSettings, MediaMetadata } from '@/types/models';
 import { generateId } from '@/services/utils';
+import { normalizeSha256 } from '@/stores/checksum';
 
 /** What a new queue item is made of: where it came from, and its settings. */
 export interface NewItem {
@@ -46,4 +47,53 @@ export function linkMetadata(url: string, title: string, domain: string, extra: 
     formats: [],
     ...extra,
   };
+}
+
+/** A start time worth keeping: a valid date still in the future. */
+function futureTime(iso: string | undefined, now: number): string | undefined {
+  if (!iso) return undefined;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) && ms > now ? new Date(ms).toISOString() : undefined;
+}
+
+/**
+ * Add-time choices (2.7) on a freshly built item. Each applies where it means
+ * something and is dropped elsewhere: a clip only to yt-dlp items, a checksum
+ * only to direct files, a start time only while it is still ahead.
+ */
+export function applyAddOptions(item: DownloadItem, options: AddOptions | undefined, now = Date.now()): DownloadItem {
+  if (!options) return item;
+  const settings = { ...item.settings };
+  let status = item.status;
+  if (options.hold) {
+    settings.startImmediately = false;
+    if (status === 'queued') status = 'ready';
+  }
+  const startAt = futureTime(options.startAt, now);
+  if (startAt) settings.startAt = startAt;
+  if (options.whenComplete) settings.whenComplete = options.whenComplete;
+  if (options.speedLimitMBps !== undefined) {
+    if (options.speedLimitMBps > 0) settings.speedLimit = Math.round(options.speedLimitMBps * 1024 * 1024);
+    else delete settings.speedLimit;
+  }
+  const ytdlp = !item.kind || item.kind === 'http';
+  if (ytdlp) {
+    const clipStart = options.clipStart?.trim();
+    const clipEnd = options.clipEnd?.trim();
+    if (clipStart) settings.clipStart = clipStart;
+    if (clipEnd) settings.clipEnd = clipEnd;
+    if (options.splitChapters && !clipStart && !clipEnd) settings.splitChapters = true;
+  }
+  if (item.kind === 'direct') {
+    const sha = normalizeSha256(options.sha256);
+    if (sha) settings.sha256 = sha;
+  }
+  return { ...item, settings, status };
+}
+
+/** How many options differ from "as usual", for the collapsed button. */
+export function countAddOptions(o: AddOptions | undefined): number {
+  if (!o) return 0;
+  return [o.hold, o.startAt, o.whenComplete, o.speedLimitMBps !== undefined, o.clipStart || o.clipEnd, o.splitChapters, o.sha256]
+    .filter(Boolean).length;
 }

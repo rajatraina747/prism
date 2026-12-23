@@ -1,0 +1,14 @@
+{
+  "more": "More options",
+  "moreSet_one": "More options · {{count}} set",
+  "moreSet_other": "More options · {{count}} set",
+  "hold": "Hold",
+  "holdHint": "Add without starting; start it from Downloads",
+  "speed": "Speed limit",
+  "speedLabel": "Speed limit in MB/s",
+  "speedDefault": "As set",
+  "speedUnit": "MB/s · 0 = unlimited",
+  "from": "from",
+  "to": "to",
+  "speedFromSetting": "{{mbps}} (setting)"
+}

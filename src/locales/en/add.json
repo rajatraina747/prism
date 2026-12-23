@@ -69,7 +69,6 @@
     "advanced": "Advanced settings",
     "destination": "Destination",
     "change": "Change…",
-    "speedLimited": "Speed limited to {{mbps}} MB/s (from Settings)",
     "startNow": "Start immediately",
     "chooseQuality": "Choose a quality first",
     "addToQueue": "Add to queue",

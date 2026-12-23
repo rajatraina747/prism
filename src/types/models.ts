@@ -329,12 +329,41 @@ export const QUALITY_CHOICES: { value: DefaultQuality; label: string }[] = [
   { value: '480p', label: t('common.quality.n480pSmallerFiles') },
 ];
 
+/** Choices made when adding, beyond the format (2.7). Each applies only
+ * where it means something: the clip to yt-dlp items, the checksum to direct
+ * files. See `applyAddOptions` (build-item.ts). */
+export interface AddOptions {
+  /** Add without starting ('ready'); started by hand from Downloads. */
+  hold?: boolean;
+  /** RFC 3339; not before this time. */
+  startAt?: string;
+  whenComplete?: PostCompletionAction;
+  /** MB/s for this item alone. Absent = the setting; 0 = unlimited. */
+  speedLimitMBps?: number;
+  clipStart?: string;
+  clipEnd?: string;
+  splitChapters?: boolean;
+  sha256?: string;
+}
+
+/** Saved add-time choices, picked from a menu in the add dialogs. */
+export interface AddPreset {
+  id: string;
+  name: string;
+  audioOnly: boolean;
+  quality: DefaultQuality;
+  audioQuality?: AudioQuality;
+  /** Never a clip, checksum or start time: those belong to one download. */
+  options: Pick<AddOptions, 'hold' | 'whenComplete' | 'speedLimitMBps'>;
+}
+
 /** How the videos in a list or batch are downloaded. */
 export interface BatchChoice {
   audioOnly: boolean;
   quality: DefaultQuality;
   /** Audio-only; absent = the setting. */
   audioQuality?: AudioQuality;
+  options?: AddOptions;
 }
 
 /** A remembered per-site quality. Before 2.4 these were preset ids, so the
@@ -384,6 +413,8 @@ export interface AppPreferences {
   /** Audio-only downloads, unless chosen per download. Replaced audioFormat
    * in 2.7 (settings version 2); read Rust-side as the fallback. */
   audioQuality: AudioQuality;
+  /** Named add-time choices (2.7). */
+  presets: AddPreset[];
   // Video: skip the forced MP4 remux so VP9/AV1 stay in mkv/webm (some
   // players mishandle those codecs inside .mp4). Read Rust-side. Default off.
   keepOriginalContainer: boolean;
@@ -644,6 +675,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   scheduleLimitMBps: 5,
   crashReportingEnabled: false,
   audioQuality: 'mp3-v0',
+  presets: [],
   keepOriginalContainer: false,
   setupCardDismissed: false,
   seedingPolicy: 'ratio',

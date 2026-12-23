@@ -197,8 +197,12 @@ decided after 2.7.0.
     A fixed MP3 rate well above it says "Bigger file, same sound".
   - Not done: per-subscription audio quality (subscriptions use the setting),
     and the source line describes the original track, not a chosen dub.
-- [ ] **Add-time options:** clip, start-after, checksum, hold. In progress
-  (see Status).
+- [x] **Add-time options:** hold, start after, when it finishes, speed
+  limit, clip and split by chapter, checksum. A "More options" panel in the
+  Add sheet, the batch and playlist choices, and the details dialog's
+  Advanced settings. `applyAddOptions` (`stores/build-item.ts`) puts each
+  only where it means something. Per-item speed limits are read when the
+  item starts, and quiet hours keep the slower of the two.
 - [ ] **Bulk retry and edit; per-item speed limit.**
 - [ ] **Custom presets.** Last, because they save the choices above.
 

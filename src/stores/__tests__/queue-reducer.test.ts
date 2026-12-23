@@ -380,3 +380,20 @@ describe('queueReducer ignored events', () => {
     expect(next[0].progress).toBe(50);
   });
 });
+
+describe('queueReducer setSpeedLimit', () => {
+  const limit = (queue: DownloadItem[], bytesPerSec: number | null) =>
+    queueReducer(queue, { type: 'setSpeedLimit', id: 'a', bytesPerSec });
+
+  it('sets and clears the limit on an item that is not running', () => {
+    const set = limit([makeItem()], 1_048_576);
+    expect(set[0].settings.speedLimit).toBe(1_048_576);
+    expect('speedLimit' in limit(set, null)[0].settings).toBe(false);
+    expect('speedLimit' in limit(set, 0)[0].settings).toBe(false);
+  });
+
+  it('leaves a running download alone: the limit is read when it starts', () => {
+    const running = [makeItem({ status: 'downloading' })];
+    expect(limit(running, 1_048_576)).toEqual(running);
+  });
+});

@@ -41,6 +41,7 @@ export type QueueAction =
   | { type: 'setWhenComplete'; id: string; action: PostCompletionAction | null }
   | { type: 'setStartAt'; id: string; startAt: string | null }
   | { type: 'setClip'; id: string; clipStart: string | null; clipEnd: string | null; splitChapters: boolean }
+  | { type: 'setSpeedLimit'; id: string; bytesPerSec: number | null }
   | { type: 'remove'; id: string }
   | { type: 'removeMany'; ids: string[] }
   | { type: 'clearCompleted' }
@@ -225,6 +226,17 @@ export function queueReducer(queue: DownloadItem[], action: QueueAction): Downlo
         const settings = { ...i.settings };
         if (action.startAt) settings.startAt = action.startAt;
         else delete settings.startAt;
+        return { ...i, settings };
+      });
+
+    case 'setSpeedLimit':
+      // Read when the download starts, so it can change any time it isn't
+      // running: queued, held, paused or failed. null or 0 = unlimited.
+      return update(queue, action.id, i => {
+        if (i.status === 'downloading' || i.status === 'seeding' || i.status === 'completed') return i;
+        const settings = { ...i.settings };
+        if (action.bytesPerSec && action.bytesPerSec > 0) settings.speedLimit = Math.round(action.bytesPerSec);
+        else delete settings.speedLimit;
         return { ...i, settings };
       });
 
