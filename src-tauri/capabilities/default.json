@@ -104,6 +104,7 @@
     "allow-install-app-update",
     "allow-player-available",
     "allow-when-done",
+    "allow-page-saved",
     "allow-storage-summary",
     "allow-move-to-trash",
     "allow-rss-fetch",

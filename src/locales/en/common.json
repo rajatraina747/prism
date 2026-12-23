@@ -6,7 +6,11 @@
     "title": "Something went wrong",
     "fallback": "An unexpected error occurred."
   },
-  "tryAgain": "Try Again",
+  "startFailed": {
+    "title": "Prism couldn't start",
+    "hint": "Your downloads and Library are still on disk. If this keeps happening, quit Prism and open it again."
+  },
+  "tryAgain": "Try again",
   "retry": "Retry",
   "change": "Change",
   "separator": " · ",

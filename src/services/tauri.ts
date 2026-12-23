@@ -15,6 +15,7 @@ import type { CookieBrowser, MediaMetadata, DownloadItem, HistoryItem, AppPrefer
 import type { SignInState, IPrismService, UpdateCheckResult, LinkOrigin, EngineInfo, LinkProbe, TemplateVars, StorageSummary, ContentMatch, RemoteQueue } from './types';
 import type { QueuePatch, ArchivedEntry, QueueNotice } from '@/stores/remote-queue';
 import { isTorrentUrl, parsePrismDeepLink } from './utils';
+import { flushSaves } from '@/lib/pending-saves';
 import { createWriteQueue } from '@/lib/write-queue';
 import { t } from '@/i18n';
 
@@ -75,6 +76,19 @@ const historyWriter = createHistoryWriter<HistoryItem>(
 );
 const subscriptionsWriter = createLatestWriter<unknown>(data => invoke('store_save_doc', { name: 'subscriptions', data }), failedSave('subscriptions.json'));
 const statsWriter = createLatestWriter<unknown>(data => invoke('store_save_doc', { name: 'stats', data }), failedSave('stats.json'));
+
+// Writes on their way to the disk, for a quit to wait for.
+const writing = new Set<Promise<void>>();
+function track(write: Promise<void>): void {
+  const done: Promise<void> = write.catch(() => {}).finally(() => writing.delete(done));
+  writing.add(done);
+}
+
+/** Save everything still waiting, and wait until it is written. */
+async function saveEverything(): Promise<void> {
+  flushSaves();
+  await Promise.all(writing);
+}
 
 async function writeJson(file: string, data: unknown): Promise<void> {
   // Serialised now, so what is saved is the data as it was at this call.
@@ -161,6 +175,8 @@ export class TauriPrismService implements IPrismService {
     setThumbResolver(async url => convertFileSrc(await invoke<string>('cache_thumbnail', { url })));
     await this.persistence._ensureLoaded();
     this._initDone = true;
+    // Rust is about to quit and waits (briefly) for this (lifecycle.rs).
+    void listen('save-now', () => { void saveEverything().finally(() => invoke('page_saved')); }).catch(() => {});
   }
 
   async parseUrl(url: string): Promise<MediaMetadata> {
@@ -489,11 +505,14 @@ export class TauriPrismService implements IPrismService {
       onProgress?.(e.payload.downloaded, e.payload.total);
     });
     try {
+      // On Windows the installer ends Prism itself.
+      await saveEverything();
       await invoke('install_app_update');
     } finally {
       unlisten();
     }
     // Explicitly relaunch — installing doesn't always restart on macOS
+    await saveEverything();
     await relaunch();
   }
 
@@ -594,7 +613,7 @@ export class TauriPrismService implements IPrismService {
 
     saveHistory: (items: HistoryItem[]) => {
       this.persistence._historyCache = items;
-      if (this._initDone) historyWriter.save(items);
+      if (this._initDone) track(historyWriter.save(items));
     },
 
     loadSettings(): AppPreferences | null {
@@ -603,7 +622,7 @@ export class TauriPrismService implements IPrismService {
 
     saveSettings: (prefs: AppPreferences) => {
       this.persistence._settingsCache = prefs;
-      if (this._initDone) writeJson(FILES.settings, prefs).catch(() => {});
+      if (this._initDone) track(writeJson(FILES.settings, prefs));
     },
 
     loadSubscriptions(): Subscription[] {
@@ -612,7 +631,7 @@ export class TauriPrismService implements IPrismService {
 
     saveSubscriptions: (subs: Subscription[]) => {
       this.persistence._subscriptionsCache = subs;
-      if (this._initDone) subscriptionsWriter(subs);
+      if (this._initDone) track(subscriptionsWriter(subs));
     },
 
     loadStats(): unknown {
@@ -621,7 +640,7 @@ export class TauriPrismService implements IPrismService {
 
     saveStats: (stats: unknown) => {
       this.persistence._statsCache = stats;
-      if (this._initDone) statsWriter(stats);
+      if (this._initDone) track(statsWriter(stats));
     },
   };
 }

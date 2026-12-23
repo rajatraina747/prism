@@ -105,13 +105,12 @@ From the 2026-12-23 review. The audit gates went in with #49.
   refuse. mpv's lockdown still applies and the user pressed Next, so this is
   Low. Decide: either accept it (and say so under Security model), or queue
   only siblings that are recorded, user-picked, or in the same torrent folder.
-- [ ] **A failed start leaves a spinner forever.** `createService()` in
-  `ServiceProvider.tsx` has no `catch`. If `init()` rejects, the window stays
-  on "Loading…" with no message. Show the error and a Retry.
-- [ ] **The page's own saves aren't flushed on quit.** Settings, Library,
-  stats and subscriptions save on a 300 ms debounce. Rust flushes the queue
-  and ledger on exit, but nothing flushes the page, so a setting changed just
-  before ⌘Q can be lost. Flush them on the quit path or on `pagehide`.
+- [x] **A failed start left a spinner forever.** The window now says what
+  went wrong and has Try again.
+- [x] **The page's own saves weren't flushed on quit.** Every deliberate Quit
+  (and an update) now asks the page to save and waits up to 1.5 s for it
+  (`lifecycle::quit_now`, `lib/pending-saves.ts`). Logging out or shutting
+  down the computer still ends Prism without asking.
 - [ ] **The web demo's `/player` throws** (`getCurrentWindow` is undefined
   outside Tauri). Show a "desktop only" panel there instead.
 - [ ] **Behind a LAN proxy Prism's setting doesn't know about** (an env or

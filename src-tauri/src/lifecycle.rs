@@ -51,13 +51,41 @@ pub(crate) fn quit_prompt(active: usize) -> String {
 /// doesn't stack another dialog on the first.
 static ASKING: AtomicBool = AtomicBool::new(false);
 
+/// The page has saved what it was holding (`page_saved`).
+static PAGE_SAVED: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
+/// How long a quit waits for the page: enough for its few small writes, and
+/// short enough that a page that is stuck, or never loaded, isn't noticed.
+const PAGE_SAVE_WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
+
+/// Quit now. Settings, the Library and statistics are the page's to save,
+/// and wait a moment before they are, so it is asked to save them first.
+pub(crate) async fn quit_now(app: &AppHandle) {
+    use tauri::Emitter;
+    let saved = PAGE_SAVED.notified();
+    tokio::pin!(saved);
+    // Listening before asking: an answer can't slip in between.
+    saved.as_mut().enable();
+    if app.get_webview_window("main").is_some() && app.emit_to("main", "save-now", ()).is_ok()
+        && tokio::time::timeout(PAGE_SAVE_WAIT, saved).await.is_err()
+    {
+        log::warn!("quit: the page didn't answer in time; its last changes may not be saved");
+    }
+    app.exit(0);
+}
+
+#[tauri::command]
+pub async fn page_saved() {
+    PAGE_SAVED.notify_waiters();
+}
+
 /// Quit, asking first if anything is running.
 pub(crate) fn request_quit(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let active = active_work(&app).await;
         if active == 0 {
-            app.exit(0);
+            quit_now(&app).await;
             return;
         }
         if ASKING.swap(true, Ordering::SeqCst) {
@@ -75,7 +103,7 @@ pub(crate) fn request_quit(app: &AppHandle) {
                 ASKING.store(false, Ordering::SeqCst);
                 if quit {
                     log::info!("quit confirmed with {active} transfer(s) running");
-                    quit_app.exit(0);
+                    tauri::async_runtime::spawn(async move { quit_now(&quit_app).await });
                 }
             });
     });
