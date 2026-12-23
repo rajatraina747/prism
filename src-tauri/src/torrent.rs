@@ -2620,6 +2620,27 @@ mod tests {
     /// was handed it at once (Windows CI, 2026-09-28).
     static PORT_TESTS: Mutex<()> = Mutex::const_new(());
 
+    /// A port free for TCP *and* UDP on every address, as `start_session`
+    /// wants it. A free TCP port alone isn't enough: on Windows the two share
+    /// one ephemeral range, and other tests' DHT and uTP sockets hold UDP
+    /// ports, so the UDP twin of a fresh TCP port was sometimes taken and
+    /// `port_in_use_elsewhere` rightly said so (Windows CI, 2026-11-11).
+    fn free_port() -> u16 {
+        for _ in 0..50 {
+            let tcp = std::net::TcpListener::bind(("0.0.0.0", 0)).unwrap();
+            let port = tcp.local_addr().unwrap().port();
+            let udp = std::net::UdpSocket::bind(("0.0.0.0", port));
+            drop(tcp);
+            if udp.is_ok() {
+                drop(udp);
+                if !port_in_use_elsewhere(port) {
+                    return port;
+                }
+            }
+        }
+        panic!("no port free for both TCP and UDP");
+    }
+
     // A session with no network at all, persisting into `dir`.
     async fn offline_session(dir: &std::path::Path) -> Arc<Session> {
         Session::new_with_opts(
@@ -2762,11 +2783,19 @@ mod tests {
     #[test]
     fn a_port_held_on_one_address_counts_as_taken() {
         let _ports = PORT_TESTS.blocking_lock();
-        let other_app = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
-        let port = other_app.local_addr().unwrap().port();
-        assert!(port_in_use_elsewhere(port), "held on 127.0.0.1 only");
-        drop(other_app);
-        assert!(!port_in_use_elsewhere(port), "free again once it lets go");
+        // Being taken is checked every time. Being free again is checked on a
+        // port nobody else holds, and tried again on a fresh one if some other
+        // socket in this test binary grabs it in between.
+        for _ in 0..3 {
+            let port = free_port();
+            let Ok(other_app) = std::net::TcpListener::bind(("127.0.0.1", port)) else { continue };
+            assert!(port_in_use_elsewhere(port), "held on 127.0.0.1 only");
+            drop(other_app);
+            if !port_in_use_elsewhere(port) {
+                return;
+            }
+        }
+        panic!("the port never counted as free again once it was let go");
     }
 
     // R4.6: a restart stops the session and the next one takes the same
@@ -2777,11 +2806,23 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("prism-restart-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let port = std::net::TcpListener::bind(("0.0.0.0", 0)).unwrap().local_addr().unwrap().port();
-        let cfg = SessionConfig { listen_port: port, ..Default::default() };
         let dl = dir.join("dl").to_string_lossy().into_owned();
-        let first = start_session(&dl, LimitsConfig::default(), &cfg).await.expect("first session");
-        assert_eq!(first.listen_addr().unwrap().port(), port);
+        // What's under test is the restart keeping the port, so the first
+        // session has to get it. If another socket in this binary took it
+        // between `free_port` and the bind, try again on a fresh one.
+        let mut first_try = None;
+        for _ in 0..3 {
+            let port = free_port();
+            let cfg = SessionConfig { listen_port: port, ..Default::default() };
+            let session = start_session(&dl, LimitsConfig::default(), &cfg).await.expect("first session");
+            if session.listen_addr().unwrap().port() == port {
+                first_try = Some((cfg, session));
+                break;
+            }
+            session.stop().await;
+        }
+        let (cfg, first) = first_try.expect("the first session never got the port it asked for");
+        let port = cfg.listen_port;
         first.stop().await;
         drop(first);
         tokio::time::sleep(Duration::from_millis(200)).await;
