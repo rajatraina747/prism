@@ -16,8 +16,10 @@ such as `REVIEW 2026-09-26 M4` refer to findings in those reviews.
 - **Latest release:** v2.7.1 (2026-12-23): the audio quality picker, add-time
   options, the torrent limit fix, yt-dlp 2026.12.12. Earlier releases are
   summarised in [History](#history).
-- **Releasing next:** 2.7.2 (bulk retry and edit, a speed limit per download,
-  presets, subscription check errors), which finishes the [2.7](#27) plan. `RELEASE_NOTES.md` describes it.
+- **Releasing next:** 2.8.0 (Convert, sign-in checks, presets, bulk retry and
+  edit, locating missing files, saving on quit). `RELEASE_NOTES.md` describes
+  it. It includes 2.7.2, which was tagged but never published: GitHub had no
+  Mac machine to build it.
 
 Last full review: **2026-12-23**, of code, screens, performance, dependencies
 and housekeeping. No High or Critical findings. Rust still owns every trust
@@ -460,6 +462,7 @@ What shipped is in git and in each release's notes.
 
 **Releases since 2.4:**
 
+- **2.7.2** (tagged 2026-12-23, never published): shipped in 2.8.0.
 - **2.7.1** (2026-12-23): the audio quality picker, add-time options, the
   torrent limit fix, yt-dlp 2026.12.12.
 - **2.7.0** (2026-11-11): every string through `src/locales/en`.
