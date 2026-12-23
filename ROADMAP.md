@@ -13,242 +13,187 @@ such as `REVIEW 2026-09-26 M4` refer to findings in those reviews.
 
 ## Status
 
-- **Latest release:** v2.7.0 (2026-11-11) made Prism ready for translation:
-  every string comes from `src/locales/en`, still English only. v2.6.4 (the
-  same day) fixed a crash after playing on
-  AirPods: mpv 0.41's CoreAudio output left a device-change listener behind,
-  and the next audio device change crashed Prism even with the player closed.
-  macOS now starts with `ao=avfoundation,coreaudio`; verified on a real build.
-  When the media toolchain moves to an mpv release that registers the listener
-  after the steps that can fail, reconsider the order. It also brought Prism's
-  own About window, a steadier Transfers row and peers table, and rusqlite 0.41
-  for the bundled SQLite advisory (RUSTSEC-2026-0459). v2.6.3 (2026-11-09)
-  finished the overhaul: disabled actions say why, per-subscription options,
-  and audio or quality chosen before a batch starts. v2.6.0–2.6.2 (2026-11-08)
-  were the interface overhaul, Open With Prism on macOS, the torrent space
-  check and private-network guards.
-- **Next:** 2.7, below.
+- **Latest release:** v2.7.0 (2026-11-11). Every string comes from
+  `src/locales/en` (still English only). Earlier releases are summarised in
+  [History](#history).
+- **On main, unreleased:** the audio quality picker (#48). `RELEASE_NOTES.md`
+  already describes it.
+- **In progress, local only:** add-time options (clip, start-after, checksum,
+  hold), on `feat/add-time-options`. It's uncommitted and doesn't build yet
+  (`applyAddOptions`, `isDirectFileUrl` and `AddOptionsFields` aren't wired
+  in).
+- **Main's CI is red.** Two Windows port tests failed on the last push (see
+  Before 2.7.1). The audit gates would have failed the next PR too; fixed on
+  `review/2026-12-23`.
+- **Next:** [Before 2.7.1](#before-271), then the rest of [2.7](#27).
 
-Last full review: 2026-11-05. No High or Critical security findings. The design
-held up where tested: Rust owns every trust decision, the page is untrusted,
-each window has its own capabilities, and mpv is locked down. Verified against
-the shipped libmpv: a `.mkv` that is really an HLS or M3U playlist fetches
-nothing.
+Last full review: **2026-12-23**, of code, screens, performance, dependencies
+and housekeeping. No High or Critical findings. Rust still owns every trust
+decision, each window has only its own commands, and mpv is locked down. The
+new code since 2026-11-05 (player queue, Recent files, Open With, About
+window, private-network guard, audio picker, i18n) follows the same rules.
+Measured in the web demo: 500 queued items and 2,000 Library entries scroll
+with no long tasks (details under Performance).
 
 ---
 
 ## Next up
 
-### Before 2.4.0
+### Before 2.7.1
 
-- [x] **Mirror the Windows/Linux media builds.** `fetch-sidecars.sh` tries
-  `rajatraina747/prism` release `$MEDIA_THIRDPARTY_TAG` first, then upstream,
-  with the same SHA-256. `media-thirdparty-20261101` holds the current pins
-  (verified 2026-11-05: the fetch works with upstream unreachable, and Latest
-  is untouched). **After every `update-sidecars.sh` repin, run
-  `scripts/mirror-media.sh`.**
-- [x] **Limit the Apple-playback re-encode to macOS by default.** New setting
-  `applePlayable` ("Make videos play on Apple devices"). When unset, it's on for
-  macOS and off elsewhere (`lib.rs apple_playable`). The re-encode is also
-  skipped above 1080p when only OpenH264 is available, and when there isn't room
-  for a second copy. It now reports progress.
-- [x] **Gate ⌘O on `player_available`.** PR #28: on a build without libmpv,
-  show a toast instead of opening a player window that fails.
-- [x] **README pass.** The feature list is missing Convert, direct-link
-  downloads, RSS feeds and play-any-file. It mentions only the Firefox extension,
-  but a Chromium build ships too.
+From the 2026-12-23 review. The first two are done on `review/2026-12-23`.
 
-### Hygiene (2.4.x)
+- [x] **`cargo audit` fails.** Six advisories have fixes: serde_json ×3 (one
+  is a stack overflow on untrusted input), url, cookie and quinn-udp. Updated
+  in `Cargo.lock`. RUSTSEC-2026-0620 (curve25519-dalek, via pgp) is ignored in
+  `.cargo/audit.toml`, with the reason written there: the AVX-512 code builds
+  only on nightly, and the one key Prism verifies is RSA.
+- [x] **`npm audit --audit-level=high` fails** on react-router 7.18.4. Its two
+  advisories are server-side rendering and the turbo-stream data loader,
+  neither of which this client-only app uses, but the gate fails anyway. Now
+  7.18.8, and postcss-selector-parser is at 6.1.6.
+- [ ] **Fix the Windows port-test flake.** Run 42991523710 (main, 2026-11-11)
+  failed `a_port_held_on_one_address_counts_as_taken` and
+  `a_stopped_session_frees_its_port_for_the_next` together. The PR run of the
+  same code passed. Both tests take an ephemeral port, let it go, and expect it
+  still to be theirs. Retry on a fresh port, or hold it until the engine binds.
+  Don't `#[ignore]` them: they guard the 2026-09-26 qBittorrent bug.
+- [ ] **Repin yt-dlp and Deno.** The bundled yt-dlp is 2026.08.19; upstream is
+  at 2026.12.12. Automatic engine updates are off by default, so a new install
+  starts with a four-month-old engine until the user presses Update. Deno is
+  at v2.9.6; upstream is at v2.9.10. Run `scripts/update-sidecars.sh`. If the
+  media pins move too, run `scripts/mirror-media.sh` (BtbN has already deleted
+  `autobuild-2026-11-01`, so builds rely on the mirror).
+- [ ] **README for 2.7.1.** "Audio your way: MP3, M4A, or Opus" predates the
+  picker: say Original plus the MP3 rates.
+
+### Bugs and robustness (review 2026-12-23)
+
+- [ ] **Files opened together from different folders lose track.**
+  `player_now_playing` only follows mpv to a file in the same folder as the
+  one Prism loaded. Files opened together from two folders play, but resume
+  positions, sibling subtitles and Recent files stay on the first. Accept any
+  path on the opened-together list.
+- [ ] **A folder playlist plays files Prism didn't download.** Playing a
+  recorded download queues every playable file in its folder, so in
+  `~/Downloads` Next plays browser downloads that `require_recorded` would
+  refuse. mpv's lockdown still applies and the user pressed Next, so this is
+  Low. Decide: either accept it (and say so under Security model), or queue
+  only siblings that are recorded, user-picked, or in the same torrent folder.
+- [ ] **A failed start leaves a spinner forever.** `createService()` in
+  `ServiceProvider.tsx` has no `catch`. If `init()` rejects, the window stays
+  on "Loading…" with no message. Show the error and a Retry.
+- [ ] **The page's own saves aren't flushed on quit.** Settings, Library,
+  stats and subscriptions save on a 300 ms debounce. Rust flushes the queue
+  and ledger on exit, but nothing flushes the page, so a setting changed just
+  before ⌘Q can be lost. Flush them on the quit path or on `pagehide`.
+- [ ] **The web demo's `/player` throws** (`getCurrentWindow` is undefined
+  outside Tauri). Show a "desktop only" panel there instead.
+- [ ] **Behind a LAN proxy Prism's setting doesn't know about** (an env or
+  system proxy named like `proxy.lan`), check whether `PublicOnlyResolver`
+  refuses the proxy's own name and so fails every public download. If it
+  does, skip the filter whenever reqwest will use a proxy.
+
+### Interface (review 2026-12-23)
+
+From screenshots of every page at 1200×800 and 900×600 in both themes.
+
+- [ ] **One date format.** Recent Downloads shows "12/23/2026"
+  (`HomeSummary.tsx`, `toLocaleDateString()` with no options), the Library
+  and Activity show "Dec 23, 2026", and the Activity chart's axis shows
+  "2026-11-24". Use one helper, medium style, everywhere.
+- [ ] **Sentence case, as the vocabulary rule says.** The status chip is CSS
+  `uppercase` ("DOWNLOADING", `components/common/index.tsx`), and so are the
+  section labels ("RECENT DOWNLOADS", "QUALITY & FORMAT"). "Update Engine" is
+  title case. The Settings subtitle "Configure Prism preferences" says
+  nothing: drop it or make it useful.
+- [ ] **Transfer rows don't line up.** Size, speed, ETA and percent sit in
+  free-flowing text, so they start at a different x on every row. Use fixed
+  widths and `tabular-nums`.
+- [ ] **Library cards.** Fixed-height grid cards (`GRID_CARD_HEIGHT` 228) leave
+  about 40 px empty under the actions. The actions are three bare icons
+  (copy link, download again, remove) with no label until hover.
+- [ ] **Selecting in the Library shifts the grid.** The selection bar is
+  inserted above the grid and pushes it down about 50 px. Float it over the
+  grid or keep its space reserved.
+- [ ] **Small click targets** (under 24 px, WCAG 2.2 2.5.8): the Add sheet's
+  close button (16×16), and "Back to Settings" on About and Licenses (16 px
+  tall).
+- [ ] **Collapsed sidebar** (under 1000 px): the Downloads count badge overlaps
+  its icon.
+
+### Performance (review 2026-12-23)
+
+Measured in the web demo (a dev build, so a packaged build is faster), at
+1200×800. With 500 queued items: first paint at 420 ms, three long tasks while
+loading (99 ms at worst), none while scrolling, about 735 DOM nodes. With a
+2,000-entry Library: 524 ms, 56 ms at worst, none while scrolling.
+Virtualization holds, and progress events are batched every 250 ms in Rust.
+"Progress in its own store" stays shelved.
+
+- [ ] **The demo's mock service ships in the desktop bundle.**
+  `ServiceProvider.tsx` imports `MockPrismService` statically. Import it
+  dynamically, as it already does for `TauriPrismService`. The main chunk is
+  804 KB (250 KB gzip), mostly react-dom.
+- [ ] **A pointless dynamic import.** `components/common/index.tsx` imports
+  `@/lib/nav-bus` dynamically, but five other modules import it statically,
+  so Vite warns on every build. Make it static.
+
+### Dependencies (review 2026-12-23)
+
+Upgrade only to versions at least two weeks old, one major per commit.
+
+- [ ] **Majors behind:** Vite 5 → 8, Vitest 3 → 5, Tailwind 3 → 4, ESLint 9 →
+  10, TypeScript 5.8 → 7, lucide-react 0.462 → 1.x, sonner 1 → 2,
+  tailwind-merge 2 → 3, @sentry/react 10 → 11, i18next 26 → 27. Vite first:
+  esbuild ≤0.24.2 lets websites read the dev server (dev only; the dev server
+  is on loopback since 2.6).
+- [ ] **Minors behind:** Tauri 2.12 → 2.13 (the npm `@tauri-apps/api` and the
+  `tauri` crate must move together), the Tauri plugins, Radix and
+  @tanstack/react-virtual.
+- [ ] **pgp 0.20 → 0.23.** It may drop the rsa, crypto-bigint and
+  curve25519-dalek ignores in `.cargo/audit.toml`. Re-run the signature test
+  against yt-dlp's real `SHA2-256SUMS.sig` after.
+
+### Hygiene
 
 - [ ] About window on Windows and Linux, which can't be run from this Mac
   (added in 2.6.4).
-- [x] **The yt-dlp self-update was rejected on every launch** (since 2.3.1,
-  every user). `freshness.json` was written into `engine/ytdlp/` after its tree
-  hash was recorded. It now lives in `engine/`, and a copy left inside is
-  ignored. Leftover `ytdlp.staging-*` folders (~124 MB each) are cleared before
-  each update.
-- [x] **Filtering DNS resolver for URLs a remote server chooses** (Low–Med). A
-  redirect or DNS answer can still point direct downloads, RSS fetches or
-  thumbnails into the LAN or loopback. Where:
-  `http_engine.rs build_client`, `rss.rs client_for`, `thumbnails.rs`.
-  - Add a `reqwest::dns::Resolve` that drops non-public IPs (`is_public_ip`).
-  - Links the user pasted with a LAN address (a NAS) keep the plain client.
-  - Behind a proxy, keep the literal-IP check.
-- [x] **Dev server on loopback only.** `vite.config.ts`: change `host: "::"`
-  to `"127.0.0.1"`. Update vite/esbuild: esbuild ≤0.24.2 lets websites read the
-  dev server. Release builds aren't affected.
-- [x] **CI on Node 22 or 24.** Every `node-version: 20` line in ci, build and
-  deploy-web.
-- [x] **No Rust cache in signed release jobs.** Remove `Swatinem/rust-cache`
-  from the `environment: release` jobs in `build.yml`.
-- [x] **Clear the cargo-audit ignores.** `rust-version` is 1.90 and
-  `tauri-plugin-updater` is 2.14, which took Tauri to 2.12 and dropped zip 4 and
-  its ignores. Three remain in `src-tauri/.cargo/audit.toml`, each waiting on
-  upstream: ringbuf (librqbit-utp), and rsa and crypto-bigint (pgp).
-- [x] **Drop next-themes.** It triggers a script-tag warning under React 19
-  (`App.tsx`, `ui/sonner.tsx`, `use-theme-sync.ts`). Set the theme class in
-  `main.tsx` before first render.
-- [x] **Library "Clear" calls `removeFromHistory` once per row.** Add a
-  `removeManyFromHistory(ids)` (`Library.tsx` ~188).
-- [x] **Synchronous `std::fs` in async paths.** In `http_engine.rs`
-  (`choose_destination`, `still_needed`, `saved_segments`).
-- [x] **Free-space check before a torrent.** In `start_torrent`/`parse_torrent`:
-  compare the selected size with `fs2::available_space` and return the free
-  space to the file picker.
-- [x] **A way to forget playback positions.** `player-state.json` stores file
-  names (titles), now for any local file you play. Add a Settings button to
-  clear it.
-- [ ] Vite 7 and Tailwind 4, one commit each (still on Vite 5 / Tailwind 3).
+- [ ] `src/components/dashboard/` and `e2e/dashboard.spec.ts` are named after
+  the Dashboard, which merged into Downloads in 2.5.1. Rename them when next
+  touched.
+- [ ] Clean up the remote branches. GitHub has 31 branches already merged into
+  main, plus `debug/linux-appimage`. Its fix landed on main as 84aae7e
+  (byte-identical patch); the rest is a temporary debug workflow.
 
-### Player, round 2 (2.5)
+### Player
 
-- [x] **Folder and playlist playback, next and previous.** Pick several files
-  or a folder and queue them with mpv's `append`; never hand mpv a directory.
-  Validate the folder and collect media with `is_openable_media`, naturally
-  sorted and capped. Add Next/Prev and N/P keys, and auto-advance to the next
-  episode. This also brings back "Play" for multi-file torrents.
-- [x] **"Open With Prism" for video and audio (macOS).** Media types are in
-  `tauri.macos.conf.json` only, ranked `Alternate`. Tauri's Windows installer
-  ignores `rank` and takes over every listed type, so they must stay out of the
-  shared config (a test enforces this). Files opened together become the playlist.
 - [ ] **"Open with" on Windows, without claiming the default.** Register under
   `OpenWithProgids` with an NSIS hook instead of `fileAssociations`. Arguments
   are already handled.
-- [x] **Recent files.** Up to 10, stored in Rust, and clearable.
-- [x] **Everyday controls:** audio delay, frame step (`,` `.`), screenshot,
-  A-B loop, aspect/zoom, and a `?` shortcut sheet. Each one goes through
-  `validate_player_property`; no general passthrough.
 - [ ] **Linux player.** Measure the effort before promising it.
 - [ ] Subtitle search (OpenSubtitles, user's own API key). Low priority.
 
-### Interface overhaul (2.5–2.6)
+### 2.7
 
-Decided 2026-11-05: refine the look (keep the dark theme, green accent and
-logo) and reorganise around what Prism does now, which is downloading,
-playing, converting and following feeds. The engine and Rust core stay as
-they are. Each stage below is its own release, shipped and used before the
-next one starts.
+Agreed 2026-11-11, in this order. The rest ship as 2.7.x or one 2.7.1,
+decided after 2.7.0.
 
-**Audit (2026-11-05), what's wrong today:**
-- The Dashboard repeats other pages: a second add box beside the Add sheet,
-  an "Active Queue" that is a short Transfers, and "Recent Downloads" that is
-  a short Library.
-- Playing has no home: "Play a File" was a small Library button until 2.4.
-- The Library mixes media with a failure log (completed, failed and
-  cancelled tabs).
-- Statistics takes a sidebar slot for four counters and a chart.
-- Settings: 10 tabs, 14 groups, 67 rows, no search.
-- Look: page widths differ (centred on Dashboard and Statistics, full width
-  on Transfers and Library). Every page names itself twice (top bar and
-  heading; Statistics' top bar says "Prism"). The logo block uses a quarter of
-  the sidebar. 129 uses of 11px text and no type scale. Empty states say
-  "paste a URL on the Dashboard" instead of offering a button.
-
-**Target structure:**
-
-| Sidebar | Holds |
-|---|---|
-| **Add** (⌘N), **Play a File** (⌘O) | The two actions, as now. |
-| **Downloads** (`/`) | The home page, merging Dashboard and Transfers. The add bar on top uses the same pipeline as the Add sheet. Then a status strip (active, speed, free space, totals). Then the list with filters: Active, Queued, Needs attention (failed and cancelled), Done today. The Transfers table, detail panel, multi-select and shortcuts are kept. The first-run setup card stays. |
-| **Library** | Finished media only: a poster grid by default, Play first, Play a File in the header. Filters: video/audio/torrent, category, label, missing. Statistics' 30-day chart becomes a collapsible "Activity" strip here. |
-| **Subscriptions** | As now, after the visual pass. |
-| **Settings** (bottom) | About, licences and legal move inside it. |
-
-- Old routes redirect: `/queue` → `/`, `/statistics` → `/library`.
-- Settings drops from 10 tabs to 6:
-  - **General:** appearance, notifications, updates, "when done", shortcuts.
-  - **Downloads:** quality, files, cookies, SponsorBlock, speed and quiet hours.
-  - **Torrents.**
-  - **Player & conversion.**
-  - **Network.**
-  - **Privacy & advanced:** diagnostics, crash reports, about, legal.
-- Plus a search box over every row.
-
-**Look (a refinement, not a rebrand):**
-- **Type scale tokens:** 12 / 13 / 14 / 16 / 20 / 24 px, with no
-  `text-[Npx]`. An eslint rule bans arbitrary sizes, so it holds.
-- **Contrast:** no muted text below /80.
-- **One page layout:** a single `<Page>` with the title once (the top bar
-  becomes breadcrumbs and actions) and one content width (fluid, max ~1100px).
-- **Sidebar:** a compact brand row (32px logo + name). Below ~1000px it
-  collapses to icons.
-- **Empty states** offer the action as a button ("Add a link", "Play a file").
-- **One destructive-action policy:** undo toast for reversible actions, a
-  confirm dialog only for deleting files.
-- **One vocabulary:** Downloads, Library, Subscriptions, Cancelled, sentence case.
-
-**Stages:**
-
-- [x] **2.5.0 Foundations.** Visible straight away, low risk; the structure
-  isn't changed yet.
-  - Type tokens and the eslint rule.
-  - `<Page>` layout and the single title.
-  - Compact, collapsible sidebar.
-  - Contrast pass, empty-state actions, terminology pass.
-  - Also from the old UX list: clear the URL box once queued, and disabled
-    actions with the reason as a tooltip.
-  - Check with Playwright screenshots of every page at 1200×800 and 900×600,
-    in both themes.
-- [x] **2.5.1 Downloads home.**
-  - Merge Dashboard and Transfers into `/`, with one add pipeline (Dashboard
-    box = Add sheet).
-  - The status strip and the Needs-attention filter; failed and cancelled
-    items leave the Library.
-  - Redirects; e2e flows updated.
-  - Hybrid home (Nov 2026): keeps the single page but brings back the 2.4
-    feel: centred column and heading, four stat tiles, Recent Downloads while
-    three or fewer transfers are listed, large sidebar logo.
-  - Also from the old UX list: the torrent picker's "Selected X · Y free"
-    (needs the torrent free-space check in Hygiene).
-- [x] **2.6.0 Library as media + player.**
-  - Poster grid default and the Activity strip (Statistics retired).
-  - From Player round 2: Recent files and folder/playlist playback
-    (next/previous), so the Library is where watching starts.
-  - Library keyboard support and ⌘F.
-- [x] **2.6.1 Settings.**
-  - 5 tabs, search, About and legal moved inside.
-  - Per-subscription options.
-- [x] **Then:** moved to [2.7](#27-next-feature-release).
-
-### 2.7 (next feature release)
-
-Agreed 2026-11-11. One feature release, in this order. 2.7.0 ships alone; the
-rest ship as 2.7.x or one 2.7.1, decided after 2.7.0.
-
-- [x] **2.7.0 i18n scaffold, on its own.** Released as v2.7.0
-  on 2026-11-11. Every new screen is written with keys from now on.
-  - react-i18next; `src/locales/en/<area>.json` (`add.json` → `add.*`).
-    Language is fixed at startup, so any module imports `t` from `src/i18n.ts`.
-  - All UI text, aria labels, tooltips, toasts and store messages go through
-    `t()`, with `_one`/`_other` plurals. Byte sizes, speeds and ETAs format
-    through the catalog and `Intl`; dates keep the OS locale on purpose.
-  - Error suggestions are looked up by `PrismError.code` (`errors.*`).
-  - Rust's menus, tray, quit dialog, notifications and window titles come from
-    `src/locales/en/native.json`, built in (`src-tauri/src/i18n.rs`).
-  - Guards: ESLint `i18next/no-literal-string` on JSX text; a vitest that every
-    `t('…')` key exists; a Rust test that every `"native.…"` key exists; an e2e
-    sweep under the pseudo-locale (`localStorage.prism_locale = "pseudo"`,
-    dev only) that fails on plain English across the main screens.
-  - The legal pages stay English: a translated policy is a legal text of its own.
-  - Cost: the main chunk grew from 696 KB to 801 KB (+35 KB gzip) for i18next
-    and the catalog. Split per area only if startup is measurably slower.
-  - To add a language: copy `src/locales/en` to `src/locales/<code>`, load it
-    in `src/i18n.ts` and `src-tauri/src/i18n.rs`, and add a picker.
-- [x] **Audio quality picker.** Done 2026-11-11 on `feat/audio-quality`.
+- [x] **2.7.0 i18n scaffold.** Released 2026-11-11. How it works is under
+  [Developing → Text and translation](#text-and-translation).
+- [x] **Audio quality picker** (#48, on main, unreleased).
   - Original (no re-encode), MP3 V0/320/256/192/128, M4A, Opus. Per download
     in the details dialog and the batch/playlist options; Settings holds the
     default (`audioQuality`, settings version 2; `audioFormat` migrates and is
     left in the file for older builds). Fixed per item when queued.
   - Rust whitelists the names (`src-tauri/src/audio.rs`) and builds the
     yt-dlp arguments there. Original is `-x` alone, which only remuxes.
-  - The dialog shows the source yt-dlp would take (`requested_formats`'s audio
-    half, else its own codec ranking): "Source: Opus 106 kbps". A fixed MP3
-    rate well above it says "Bigger file, same sound".
-  - Verified with real downloads and ffprobe: Original kept YouTube's Opus
-    stream bit-for-bit in rate; MP3 128/320 came out at exactly those rates.
+  - The dialog shows the source yt-dlp would take: "Source: Opus 106 kbps".
+    A fixed MP3 rate well above it says "Bigger file, same sound".
   - Not done: per-subscription audio quality (subscriptions use the setting),
     and the source line describes the original track, not a chosen dub.
-- [ ] **Add-time options:** clip, start-after, checksum, hold.
+- [ ] **Add-time options:** clip, start-after, checksum, hold. In progress
+  (see Status).
 - [ ] **Bulk retry and edit; per-item speed limit.**
 - [ ] **Custom presets.** Last, because they save the choices above.
 
@@ -401,6 +346,8 @@ How to report a vulnerability is in the README. The rules the code follows:
   - Don't `pkill -f vite`: it kills other projects' dev servers.
   - No Co-Authored-By trailers in this repo.
   - `src-tauri/target` grows without bound; prune it now and then.
+  - `e2e/extension.spec.ts` needs full Chromium. Playwright's headless shell
+    can't load extensions, so locally it times out; CI runs it properly.
 - **Web demo:** `npx vite --port 8097 --host 127.0.0.1 --strictPort`. Set
   `localStorage.prism_splash_seen = '1'` to skip the splash.
 - **Windows build machine**, one-time setup:
@@ -418,18 +365,80 @@ How to report a vulnerability is in the README. The rules the code follows:
   - Data is in `%APPDATA%\com.rainacorp.prism\`; the log is in
     `%LOCALAPPDATA%\com.rainacorp.prism\logs\`.
 
+### Interface rules
+
+Set in the 2.5–2.6 overhaul; ESLint enforces the first.
+
+- **Type scale:** 12 / 13 / 14 / 16 / 20 / 24 px tokens. No `text-[Npx]`, and
+  no muted text below /80.
+- **One page layout:** the title once per page, `.page-container` for width.
+  Downloads is a centred column by choice (the Hybrid home, 2026-11-08).
+- **Sidebar:** the large logo, "by RainaCorp" and the RainaCorp mark at its
+  foot stay. Below 1000 px it collapses to icons.
+- **Empty states** offer the action as a button ("Add a link", "Play a file").
+- **Destructive actions:** an undo toast when it can be undone, a confirm
+  dialog only for deleting files.
+- **Disabled controls** say why in a tooltip.
+- **Vocabulary:** Downloads, Library, Subscriptions, Cancelled; sentence case.
+
+### Text and translation
+
+- All UI text, aria labels, tooltips, toasts and store messages come from
+  `src/locales/en/<area>.json` (`add.json` → `add.*`) through `t()` from
+  `src/i18n.ts`, with `_one`/`_other` plurals. The language is fixed at
+  startup. Byte sizes, speeds and ETAs format through the catalog and `Intl`;
+  dates keep the OS locale on purpose.
+- Error suggestions are looked up by `PrismError.code` (`errors.*`).
+- Rust's menus, tray, quit dialog, notifications and window titles come from
+  `src/locales/en/native.json`, compiled in by `src-tauri/src/i18n.rs`.
+- Guards: ESLint `i18next/no-literal-string` on JSX text; a vitest that every
+  `t('…')` key exists; a Rust test that every `"native.…"` key exists; and an
+  e2e sweep under the pseudo-locale (`localStorage.prism_locale = "pseudo"`,
+  dev only).
+- The legal pages stay English: a translated policy is a legal text of its own.
+- To add a language: copy `src/locales/en` to `src/locales/<code>`, load it in
+  `src/i18n.ts` and `src-tauri/src/i18n.rs`, and add a picker.
+
 ---
 
 ## History
 
-What shipped is in git and in each release's notes. The folded-in documents can
-be read at commit `d48d7b7`, e.g. `git show d48d7b7:docs/REVIEW-2026-09-28.md`:
+What shipped is in git and in each release's notes.
+
+**Releases since 2.4:**
+
+- **2.7.0** (2026-11-11): every string through `src/locales/en`.
+- **2.6.4** (2026-11-11): the AirPods crash fix. mpv 0.41's CoreAudio output
+  left a device-change listener behind, and the next audio-device change
+  crashed Prism even with the player closed. macOS now starts with
+  `ao=avfoundation,coreaudio`. When the media toolchain moves to an mpv that
+  registers the listener after the steps that can fail, reconsider the order.
+  Also Prism's own About window, and rusqlite 0.41 (RUSTSEC-2026-0459).
+- **2.6.3** (2026-11-09): disabled actions say why, per-subscription options,
+  audio or quality chosen before a batch starts.
+- **2.6.0–2.6.2** (2026-11-08): the interface overhaul, Open With Prism on
+  macOS, the torrent space check, the private-network guards.
+- **2.5.x** (unreleased stages, shipped in 2.6.0): Downloads home (Dashboard
+  and Transfers merged), the Library as media with the Activity strip
+  (Statistics retired), Settings in 5 tabs with search, player round 2
+  (folder playlists, Recent files, frame step, screenshot, A-B loop, aspect,
+  `?` sheet).
+- **2.4.0** (2026-11-05): play any file, the yt-dlp self-update fix,
+  `defaultQuality`, the media mirror, Apple re-encode on macOS only.
+
+**Plans folded into the above.** The 2.4 hygiene list, player round 2 and the
+interface overhaul (its audit, target structure and stages) were checklists
+here until 2026-12-23. Every item shipped except those still under Next up.
+Their text is in this file's git history. The overhaul's standing rules are
+under [Interface rules](#interface-rules).
+
+**Older documents**, folded in on 2026-11-05, can be read at commit `d48d7b7`,
+e.g. `git show d48d7b7:docs/REVIEW-2026-09-28.md`:
 
 - `docs/AUDIT-2026-07.md`, `docs/AUDIT-2026-09.md`: the first audits.
 - `docs/REVIEW-2026-09-14.md`, `-09-23`, `-09-28`, `-11-01`, `-11-05`: the
   reviews behind 2.0.x to 2.4.
-- `docs/WORKPLAN-2026-11-01.md`: the checklist from the 11-01 review. Phase A
-  shipped in 2.3.4; the rest is above.
+- `docs/WORKPLAN-2026-11-01.md`: the checklist from the 11-01 review.
 - `docs/RELEASE-KEYS.md`, `SECURITY.md`: now [Releasing](#releasing) and
   [Security model](#security-model).
 - `docs/WINDOWS-TEST-PLAN.md`, `docs/WINDOWS-TEST-RESULTS-2026-09-26.md`: the

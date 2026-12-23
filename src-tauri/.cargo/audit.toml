@@ -48,4 +48,17 @@ ignore = [
   # Re-check with the rsa entry, and drop this when pgp moves to
   # crypto-bigint 0.7.
   "RUSTSEC-2026-0387",
+
+  # RUSTSEC-2026-0620 — curve25519-dalek 4.1.3: wrong scalar multiplication
+  # in the AVX-512 backend. Fixed in 5.1.0, a semver break.
+  #
+  # Reached as prism → pgp 0.20 → ed25519-dalek / x25519-dalek, the same S-6
+  # path as above. The AVX-512 backend is compiled only under `cfg(nightly)`
+  # (src/backend/mod.rs `get_selected_backend`), and releases build on stable,
+  # so the faulty code isn't in Prism. Nor would it be reached: the only key
+  # Prism verifies with is yt-dlp's pinned RSA key (src/keys/).
+  #
+  # Re-check when pgp moves to curve25519-dalek 5 (pgp 0.23 is out; 0.20 is
+  # pinned here), or if a release is ever built on nightly.
+  "RUSTSEC-2026-0620",
 ]
