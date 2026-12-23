@@ -92,6 +92,7 @@ const COMMANDS: &[&str] = &[
     "torrent_details",
     "open_file",
     "open_external",
+    "open_in_browser",
     "show_in_folder",
     "get_default_download_path",
     "get_launch_torrent_files",

@@ -17,6 +17,7 @@ import { consumeDeepLinks } from '@/lib/deep-link-bus';
 import { createLimiter } from '@/lib/limit';
 import { referrerFor } from '@/lib/referrers';
 import { COOKIES_SETTINGS_PATH, ENGINE_SETTINGS_PATH } from '@/lib/nav-bus';
+import { browserSignIn } from '@/lib/browser-sign-in';
 import { classifyError, conciseError, errorText, type ErrorText } from '@/services/errors';
 import { Loader2, Film, ListMusic } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -66,9 +67,10 @@ export function AddPanel() {
   // line, what to do, and the action that can fix it.
   const parseProblem = useMemo(() => {
     if (!parseError) return null;
-    const { suggestion, action } = classifyError(parseError.message, parseError.engineCode);
-    return { message: conciseError(parseError.message), suggestion, action };
-  }, [parseError]);
+    const problem = classifyError(parseError.message, parseError.engineCode);
+    const signIn = browserSignIn(service, preferences.cookiesFromBrowser, problem, parseError.engineCode, lastParsedUrlRef.current);
+    return { message: conciseError(parseError.message), suggestion: signIn?.hint ?? problem.suggestion, action: problem.action, signIn };
+  }, [parseError, preferences.cookiesFromBrowser, service]);
 
   // Ref indirection so the clipboard watcher callback stays stable
   const handleUrlSubmitRef = useRef<(url: string) => void>(() => {});
@@ -448,14 +450,17 @@ export function AddPanel() {
         isLoading={isParsing}
         error={parseProblem?.message ?? null}
         errorHint={parseProblem?.suggestion}
-        errorAction={parseProblem?.action === 'cookies'
-          ? { label: t('add.panel.setBrowserCookies'), onClick: () => navigate(COOKIES_SETTINGS_PATH) }
+        errorActions={parseProblem?.action === 'cookies'
+          ? [
+              ...(parseProblem.signIn ? [{ label: parseProblem.signIn.label, onClick: parseProblem.signIn.open }] : []),
+              { label: t('add.panel.setBrowserCookies'), onClick: () => navigate(COOKIES_SETTINGS_PATH) },
+            ]
           : parseProblem?.action === 'engine'
-            ? { label: t('add.panel.updateEngine'), onClick: () => navigate(ENGINE_SETTINGS_PATH) }
+            ? [{ label: t('add.panel.updateEngine'), onClick: () => navigate(ENGINE_SETTINGS_PATH) }]
             : parseError?.engineCode === 'unsupported' && lastParsedUrlRef.current
-              ? { label: t('add.panel.downloadAsAFile'), onClick: () => void downloadAsFile(lastParsedUrlRef.current) }
+              ? [{ label: t('add.panel.downloadAsAFile'), onClick: () => void downloadAsFile(lastParsedUrlRef.current) }]
               : parseProblem?.action === 'retry' && lastParsedUrlRef.current
-                ? { label: t('add.panel.retry'), onClick: () => handleUrlSubmit(lastParsedUrlRef.current) }
+                ? [{ label: t('add.panel.retry'), onClick: () => handleUrlSubmit(lastParsedUrlRef.current) }]
                 : undefined}
         onErrorClear={() => setParseError(null)}
         clearSignal={queuedCount}

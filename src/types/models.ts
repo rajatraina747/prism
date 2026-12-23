@@ -376,6 +376,9 @@ export function qualityFromStored(value: string | undefined): DefaultQuality | u
   return QUALITY_CHOICES.some(c => c.value === v) ? (v as DefaultQuality) : undefined;
 }
 
+/** Browsers Prism can take a sign-in from, and open (browsers.rs). */
+export type CookieBrowser = 'safari' | 'chrome' | 'firefox' | 'edge' | 'brave';
+
 export interface AppPreferences {
   defaultSaveFolder: string;
   maxConcurrentDownloads: number;
@@ -389,7 +392,7 @@ export interface AppPreferences {
   logLevel: 'error' | 'warn' | 'info' | 'debug';
   notificationsEnabled: boolean;
   soundEnabled: boolean;
-  cookiesFromBrowser: 'none' | 'safari' | 'chrome' | 'firefox' | 'edge' | 'brave';
+  cookiesFromBrowser: CookieBrowser | 'none';
   subscriptionCheckIntervalMinutes: number;
   // SponsorBlock (crowd-sourced sponsor-segment data): 'mark' adds chapter
   // markers for the segments, 'remove' cuts them out of the file. Read by the

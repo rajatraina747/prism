@@ -85,6 +85,7 @@
     "allow-free-space",
     "allow-take-opened-media",
     "allow-open-external",
+    "allow-open-in-browser",
     "allow-show-in-folder",
     "allow-get-default-download-path",
     "allow-get-launch-torrent-files",

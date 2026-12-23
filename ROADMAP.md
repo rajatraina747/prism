@@ -68,6 +68,12 @@ From the 2026-12-23 review. The audit gates went in with #49.
 
 ### Bugs and robustness (review 2026-12-23)
 
+- [x] **A sign-in wall led nowhere if the cookie browser wasn't signed in**
+  (reported 2026-12-23). With Browser cookies on Chrome but YouTube only
+  signed in elsewhere, Prism just said to choose a browser. It now opens the
+  video in that browser (`browsers.rs`) from the failed row, the Add box and
+  the failure toast, and Settings has "Open YouTube in Chrome" beside the
+  choice.
 - [x] **A failed subscription check didn't say why** (reported 2026-12-23).
   Rust's error object was neither a string nor an `Error`, so every reason
   read "Check failed". The cause here was Safari's cookies without Full Disk

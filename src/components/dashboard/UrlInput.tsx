@@ -11,8 +11,8 @@ interface UrlInputProps {
   error?: string | null;
   /** What to do about `error`, shown beneath it. */
   errorHint?: string;
-  /** The one action that can fix `error` (Retry, Set browser cookies). */
-  errorAction?: { label: string; onClick: () => void };
+  /** What can fix `error` (Retry, Set browser cookies), likeliest first. */
+  errorActions?: { label: string; onClick: () => void }[];
   /** Called when the user edits the URL, so a stale parse error can be dismissed. */
   onErrorClear?: () => void;
   /** Bumped by the parent once what was typed is queued: the box clears.
@@ -27,7 +27,7 @@ function extractUrls(text: string): string[] {
     .filter(line => line.length > 4 && /^(https?:\/\/|magnet:\?)/i.test(line));
 }
 
-export function UrlInput({ onSubmit, onBatchSubmit, isLoading, error, errorHint, errorAction, onErrorClear, clearSignal }: UrlInputProps) {
+export function UrlInput({ onSubmit, onBatchSubmit, isLoading, error, errorHint, errorActions, onErrorClear, clearSignal }: UrlInputProps) {
   const [url, setUrl] = useState('');
   const [isDragOver, setIsDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -196,14 +196,15 @@ export function UrlInput({ onSubmit, onBatchSubmit, isLoading, error, errorHint,
             <p className="text-xs text-destructive break-words">{error}</p>
             {errorHint && <p className="text-xs text-muted-foreground mt-0.5">{errorHint}</p>}
           </div>
-          {errorAction && (
+          {errorActions?.map(({ label, onClick }) => (
             <button
-              onClick={errorAction.onClick}
+              key={label}
+              onClick={onClick}
               className="shrink-0 px-2 py-1 rounded-md bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors active:scale-[0.97]"
             >
-              {errorAction.label}
+              {label}
             </button>
-          )}
+          ))}
         </div>
       )}
 

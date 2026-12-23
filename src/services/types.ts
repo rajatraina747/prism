@@ -1,4 +1,4 @@
-import type { MediaMetadata, DownloadItem, HistoryItem, AppPreferences, DiagnosticsEntry, PlaylistInfo, InspectResult, Subscription, TorrentFileInfo, TorrentFileEntry, TorrentPeer, TorrentDetails, SessionStats, WhenDoneAction, GlobalShortcuts, ShortcutAction, ConvertPreset } from '@/types/models';
+import type { CookieBrowser, MediaMetadata, DownloadItem, HistoryItem, AppPreferences, DiagnosticsEntry, PlaylistInfo, InspectResult, Subscription, TorrentFileInfo, TorrentFileEntry, TorrentPeer, TorrentDetails, SessionStats, WhenDoneAction, GlobalShortcuts, ShortcutAction, ConvertPreset } from '@/types/models';
 
 export type { ConvertPreset };
 import type { EngineError } from '@/services/errors';
@@ -147,6 +147,10 @@ export interface IPrismService {
   /** Open an http(s) link in the user's browser — `target="_blank"` is inert
    *  inside the webview, so every outbound link goes through this. */
   openExternal(url: string): Promise<void>;
+  /** Open an http(s) link in one particular browser: the one whose cookies
+   *  Prism uses, so signing in there is what the next try sees. Rejects when
+   *  that browser isn't installed. */
+  openInBrowser(browser: CookieBrowser, url: string): Promise<void>;
   /** Native folder picker; `purpose` sets its title (default: the download folder). */
   pickDirectory(purpose?: 'download' | 'move' | 'category' | 'watch'): Promise<string | null>;
   getDefaultDownloadPath(): Promise<string>;

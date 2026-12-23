@@ -11,6 +11,7 @@ import { hydrateStats, recordCompletion, backfillFromHistory, resetStats as fres
 import { whenDoneLabel } from '@/stores/completion';
 import { syncCrashReporting } from '@/services/crash-reporting';
 import { useService } from '@/services/ServiceProvider';
+import { browserSignIn } from '@/lib/browser-sign-in';
 import { diagnostics } from '@/services/diagnostics';
 import { toast } from 'sonner';
 import { classifyError, errorText } from '@/services/errors';
@@ -148,6 +149,12 @@ export function useSettings() {
   const ctx = useContext(SettingsContext);
   if (!ctx) throw new Error('useSettings must be used within AppProvider');
   return ctx;
+}
+
+/** The browser Prism takes cookies from. Doesn't need the provider, so a
+ * failure note renders anywhere. */
+export function useCookieBrowser() {
+  return useContext(SettingsContext)?.preferences.cookiesFromBrowser ?? 'none';
 }
 
 export function useStats() {
@@ -322,10 +329,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const message = n.message ?? t('notices.failedGeneric');
           diagnostics.log('error', `Download failed: ${n.title}`, { error: message });
           if (!current.notificationsEnabled) return;
-          const { suggestion, action } = classifyError(message, n.engineCode);
+          const problem = classifyError(message, n.engineCode);
+          const { suggestion, action } = problem;
+          const url = queueRef.current.find(i => i.id === n.id)?.metadata.source.url;
+          const signIn = browserSignIn(service, current.cookiesFromBrowser, problem, n.engineCode, url);
           toast.error(t('notices.failed', { title: n.title }), {
-            description: suggestion,
-            action: action === 'cookies'
+            description: signIn?.hint ?? suggestion,
+            action: signIn
+              ? { label: signIn.label, onClick: signIn.open }
+              : action === 'cookies'
               ? { label: t('common.failure.setCookies'), onClick: () => requestNavigate(COOKIES_SETTINGS_PATH) }
               : action === 'engine'
                 ? { label: t('common.failure.updateEngine'), onClick: () => requestNavigate(ENGINE_SETTINGS_PATH) }

@@ -768,7 +768,7 @@ const LibraryRow = React.memo(function LibraryRow({
             )}
             <span title={formatWhen(item.completedAt)}>{grid ? formatDay(item.completedAt) : formatWhen(item.completedAt)}</span>
           </div>
-          {isFailed && item.error && <FailureNote error={item.error} onRetry={() => onRequeue(item)} />}
+          {isFailed && item.error && <FailureNote error={item.error} url={item.metadata.source.url} onRetry={() => onRequeue(item)} />}
           {/* Torrent: expandable per-file list with per-file actions */}
           {!grid && item.status === 'completed' && item.files && item.files.length > 0 && (
             <div className="mt-1.5">

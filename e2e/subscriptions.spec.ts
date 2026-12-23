@@ -63,3 +63,21 @@ test('a failed check says why, and offers the setting that fixes it', async ({ p
   await page.getByRole('button', { name: 'Set browser cookies' }).click();
   await expect(page).toHaveURL(/settings/);
 });
+
+test('a sign-in wall opens the page in the browser cookies come from', async ({ page }) => {
+  await page.addInitScript((sub) => {
+    localStorage.setItem('prism_splash_seen', '1');
+    localStorage.setItem('prism_subscriptions', JSON.stringify([sub]));
+    localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false, cookiesFromBrowser: 'chrome' }));
+    window.open = (url) => { document.title = `opened ${url}`; return null; };
+  }, { ...channel, lastError: 'Sign in to confirm your age', lastErrorCode: 'auth' });
+  await page.goto('/subscriptions');
+  await page.getByRole('button', { name: 'Open in Chrome' }).click();
+  await expect(page).toHaveTitle(`opened ${channel.url}`);
+  await page.getByRole('button', { name: 'Set browser cookies' }).click();
+  await page.getByRole('button', { name: 'Open YouTube in Chrome' }).click();
+  await expect(page).toHaveTitle('opened https://www.youtube.com/');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/open-youtube.png` });
+  await page.getByRole('combobox', { name: 'Browser cookies' }).selectOption('none');
+  await expect(page.getByRole('button', { name: /^Open YouTube/ })).toHaveCount(0);
+});

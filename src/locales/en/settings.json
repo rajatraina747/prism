@@ -87,6 +87,7 @@
     "access": "Access",
     "browserCookies": "Browser cookies",
     "useABrowsersSignIn": "Use a browser's sign-in for members-only, private and age-restricted videos",
+    "openYouTubeIn": "Open YouTube in {{browser}}",
     "off": "Off",
     "safari": "Safari",
     "chrome": "Chrome",
