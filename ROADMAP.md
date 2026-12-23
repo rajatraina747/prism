@@ -69,6 +69,14 @@ From the 2026-12-23 review. The first two are done on `review/2026-12-23`.
 
 ### Bugs and robustness (review 2026-12-23)
 
+- [x] **More torrents ran than the limit allowed** (reported 2026-12-23).
+  With 3 allowed, a 4th and 5th started after a few minutes. A torrent
+  stops holding a slot when it's slow (qBittorrent's "don't count slow
+  torrents"), but slow meant the speed at that instant: librqbit averages
+  over 5 seconds, healthy torrents go quiet that long all the time, and the
+  start check runs every second. The engine now counts `slowSecs`: five
+  minutes in a row under 1 KB/s, not counting file checks. A magnet that
+  never reports (no metadata yet) still frees its slot after five minutes.
 - [ ] **Files opened together from different folders lose track.**
   `player_now_playing` only follows mpv to a file in the same folder as the
   one Prism loaded. Files opened together from two folders play, but resume

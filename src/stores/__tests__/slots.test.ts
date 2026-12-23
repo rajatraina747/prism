@@ -54,3 +54,23 @@ describe('isSlowTorrent', () => {
     expect(isSlowTorrent(item('v', { kind: 'http', status: 'downloading', startedAt: ago(9999) }), NOW)).toBe(false);
   });
 });
+
+// Reported 2026-12-23: with 3 torrents allowed, a 4th and 5th started after a
+// few minutes, because one quiet 5-second window read as "slow".
+describe('a quiet moment is not a slow torrent', () => {
+  const now = new Date('2026-09-26T12:00:00Z');
+  const running = (slowSecs: number): DownloadItem => ({
+    id: 't', kind: 'torrent', status: 'downloading', speed: 0, slowSecs,
+    startedAt: '2026-09-26T11:50:00Z',
+  } as DownloadItem);
+
+  it('needs five minutes in a row under the threshold', () => {
+    expect(isSlowTorrent(running(4), now)).toBe(false);
+    expect(isSlowTorrent(running(SLOW_TORRENT_SECS), now)).toBe(true);
+  });
+
+  it('still frees a magnet that never reported after five minutes', () => {
+    const waiting = { id: 'm', kind: 'torrent', status: 'downloading', speed: 0, startedAt: '2026-09-26T11:50:00Z' } as DownloadItem;
+    expect(isSlowTorrent(waiting, now)).toBe(true);
+  });
+});
