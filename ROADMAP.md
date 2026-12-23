@@ -17,7 +17,7 @@ such as `REVIEW 2026-09-26 M4` refer to findings in those reviews.
   options, the torrent limit fix, yt-dlp 2026.12.12. Earlier releases are
   summarised in [History](#history).
 - **Releasing next:** 2.7.2 (bulk retry and edit, a speed limit per download,
-  presets), which finishes the [2.7](#27) plan. `RELEASE_NOTES.md` describes it.
+  presets, subscription check errors), which finishes the [2.7](#27) plan. `RELEASE_NOTES.md` describes it.
 
 Last full review: **2026-12-23**, of code, screens, performance, dependencies
 and housekeeping. No High or Critical findings. Rust still owns every trust
