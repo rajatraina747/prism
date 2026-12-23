@@ -3,7 +3,7 @@
   "network": "Check your connection, then retry",
   "auth": "This video needs you to be signed in — choose a browser where you're logged in under Browser cookies",
   "authInBrowser": "This video needs you to be signed in. Open it in {{browser}}, sign in there, then try again. Or choose another browser under Browser cookies",
-  "cookiesBlocked": "Prism isn't allowed to read that browser's cookies. On a Mac, turn on Full Disk Access for Prism in System Settings → Privacy & Security, or choose another browser under Browser cookies",
+  "cookiesBlocked": "Prism isn't allowed to read that browser's cookies. On a Mac, turn on Full Disk Access for Prism in System Settings → Privacy & Security, then reopen Prism. If it's already on, Prism has been updated since: remove it from the list and add it again. Or choose another browser under Browser cookies",
   "unavailable": "This video is no longer available",
   "geo": "Not available in your region",
   "rateLimited": "Rate limited by the site — wait a few minutes, then retry",

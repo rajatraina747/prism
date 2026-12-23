@@ -11,6 +11,9 @@ export interface ClassifiedError {
   category: DownloadError['category'];
   suggestion: string;
   action: FailureAction;
+  /** `blocked`: the system refused the browser's cookies, so signing in
+   * wouldn't help. */
+  reason?: 'blocked';
 }
 
 /** Codes from src-tauri/src/errors.rs (`ErrorCode`, snake_case). */
@@ -59,7 +62,7 @@ const CHECK_CONNECTION: ClassifiedError = { category: 'network', suggestion: t('
  * purpose: those fall back to reading the message. */
 const BY_CODE: Partial<Record<EngineErrorCode, ClassifiedError>> = {
   auth: { category: 'auth', suggestion: t('errors.auth'), action: 'cookies' },
-  cookies_blocked: { category: 'auth', suggestion: t('errors.cookiesBlocked'), action: 'cookies' },
+  cookies_blocked: { category: 'auth', suggestion: t('errors.cookiesBlocked'), action: 'cookies', reason: 'blocked' },
   unavailable: { category: 'parse', suggestion: t('errors.unavailable'), action: 'none' },
   geo: { category: 'parse', suggestion: t('errors.geo'), action: 'none' },
   rate_limited: { category: 'network', suggestion: t('errors.rateLimited'), action: 'retry' },
@@ -88,7 +91,7 @@ export function classifyError(msg: string, code?: EngineErrorCode): ClassifiedEr
   const lower = msg.toLowerCase();
   // The system refused the browser's cookie store (its path is redacted)
   if (/(operation not permitted|permission denied).*\[browser profile\]/.test(lower))
-    return { category: 'auth', suggestion: t('errors.cookiesBlocked'), action: 'cookies' };
+    return { category: 'auth', suggestion: t('errors.cookiesBlocked'), action: 'cookies', reason: 'blocked' };
   // Auth / access walls (yt-dlp phrases these many ways)
   if (lower.includes('sign in to confirm') || lower.includes('not a bot') || lower.includes('login required')
     || lower.includes('private video') || lower.includes('members-only') || lower.includes('age-restricted')

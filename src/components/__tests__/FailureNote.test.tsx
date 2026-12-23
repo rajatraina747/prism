@@ -8,6 +8,8 @@ import type { EngineErrorCode } from '@/services/errors';
 import type { AppPreferences } from '@/types/models';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+const platform = vi.hoisted(() => ({ IS_MAC: false }));
+vi.mock('@/lib/platform', () => ({ get IS_MAC() { return platform.IS_MAC; } }));
 let browser: AppPreferences['cookiesFromBrowser'];
 vi.mock('@/stores/AppProvider', () => ({ useCookieBrowser: () => browser }));
 
@@ -55,5 +57,12 @@ describe('FailureNote at a sign-in wall', () => {
     show(code, url);
     expect(screen.queryByRole('button', { name: /^Open in/ })).toBeNull();
     expect(screen.getByText('stored advice')).toBeTruthy();
+  });
+
+  it('offers Full Disk Access where macOS refused the cookies', () => {
+    platform.IS_MAC = true;
+    show('cookies_blocked');
+    expect(screen.getByRole('button', { name: 'Open Full Disk Access' })).toBeTruthy();
+    platform.IS_MAC = false;
   });
 });

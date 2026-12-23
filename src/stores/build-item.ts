@@ -1,5 +1,5 @@
-import type { AddOptions, DownloadItem, DownloadKind, DownloadSettings, MediaMetadata } from '@/types/models';
-import { generateId } from '@/services/utils';
+import type { AddOptions, HistoryItem, DownloadItem, DownloadKind, DownloadSettings, MediaMetadata } from '@/types/models';
+import { generateId, isDirectFileUrl, isTorrentUrl } from '@/services/utils';
 import { normalizeSha256 } from '@/stores/checksum';
 
 /** What a new queue item is made of: where it came from, and its settings. */
@@ -35,6 +35,17 @@ export function buildItem({ kind, metadata, settings, totalBytes }: NewItem): Do
     retryAttempt: 0,
     ...(kind ? { kind } : {}),
   };
+}
+
+/** A Library row as a new download, queued now whatever it was held for then. */
+export function queueAgain(item: HistoryItem): DownloadItem {
+  const { url } = item.metadata.source;
+  return buildItem({
+    metadata: item.metadata,
+    settings: { ...item.settings, startImmediately: true },
+    totalBytes: item.totalBytes || item.settings.format?.fileSize,
+    kind: isTorrentUrl(url) ? 'torrent' : isDirectFileUrl(url) ? 'direct' : undefined,
+  });
 }
 
 /** Metadata for a link nothing has looked up yet. */

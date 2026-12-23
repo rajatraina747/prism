@@ -68,6 +68,12 @@ From the 2026-12-23 review. The audit gates went in with #49.
 
 ### Bugs and robustness (review 2026-12-23)
 
+- [x] **Sign-in problems only showed up as failed downloads.** Settings has
+  "Check sign-in", which asks YouTube through the chosen browser and says
+  which of these it is: signed in, signed out, blocked by the system, locked,
+  in use, no cookies, or no answer (`sign_in.rs`). A blocked store on a Mac
+  gets a button to Full Disk Access. Back from signing in, everything on that
+  site that failed for want of it can be retried at once.
 - [x] **A sign-in wall led nowhere if the cookie browser wasn't signed in**
   (reported 2026-12-23). With Browser cookies on Chrome but YouTube only
   signed in elsewhere, Prism just said to choose a browser. It now opens the

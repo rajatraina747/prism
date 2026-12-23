@@ -57,7 +57,7 @@ test('a failed check says why, and offers the setting that fixes it', async ({ p
     localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false }));
   }, { ...channel, lastError: "[Errno 1] Operation not permitted: '[browser profile]'", lastErrorCode: 'cookies_blocked' });
   await page.goto('/subscriptions');
-  await expect(page.getByText(/Full Disk Access/)).toBeVisible();
+  await expect(page.getByText(/turn on Full Disk Access/)).toBeVisible();
   if (process.env.SHOTS) await page.waitForTimeout(800);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/sub-error.png` });
   await page.getByRole('button', { name: 'Set browser cookies' }).click();
@@ -80,4 +80,28 @@ test('a sign-in wall opens the page in the browser cookies come from', async ({ 
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/open-youtube.png` });
   await page.getByRole('combobox', { name: 'Browser cookies' }).selectOption('none');
   await expect(page.getByRole('button', { name: /^Open YouTube/ })).toHaveCount(0);
+});
+
+test('back from signing in, what failed can be retried at once', async ({ page }) => {
+  await page.addInitScript((sub) => {
+    localStorage.setItem('prism_splash_seen', '1');
+    if (!localStorage.getItem('prism_subscriptions')) localStorage.setItem('prism_subscriptions', JSON.stringify([sub]));
+    localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false, cookiesFromBrowser: 'chrome' }));
+    window.open = () => null;
+  }, { ...channel, lastError: 'Sign in to confirm your age', lastErrorCode: 'auth' });
+  await page.goto('/subscriptions');
+  const back = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await back();
+  await expect(page.getByText(/^Signed in\?/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Open in Chrome' }).click();
+  await back();
+  await expect(page.getByText('Signed in? 1 download or check can be tried again')).toBeVisible();
+  if (process.env.SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.SHOTS}/return.png` }); }
+  await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByRole('button', { name: 'Open in Chrome' })).toHaveCount(0);
+
+  await page.goto('/settings?section=video');
+  await page.getByRole('button', { name: 'Check sign-in' }).click();
+  await expect(page.getByRole('status').getByText(/Chrome is signed in to YouTube/)).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/check.png` });
 });

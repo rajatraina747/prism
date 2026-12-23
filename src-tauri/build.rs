@@ -93,6 +93,8 @@ const COMMANDS: &[&str] = &[
     "open_file",
     "open_external",
     "open_in_browser",
+    "check_sign_in",
+    "open_full_disk_access",
     "show_in_folder",
     "get_default_download_path",
     "get_launch_torrent_files",

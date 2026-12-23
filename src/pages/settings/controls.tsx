@@ -39,11 +39,13 @@ export function HelpTip({ term, text }: { term: string; text: string }) {
 }
 
 /** Bring torrents over from qBittorrent or Transmission (client_import.rs). */
-export function SettingRow({ label, description, help, children }: {
+export function SettingRow({ label, description, help, footer, children }: {
   label: string;
   description?: string;
   /** [term, explanation] for jargon in the label. */
   help?: [string, string];
+  /** Full width under the row, for what the control leads to. */
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const id = React.useId();
@@ -52,7 +54,7 @@ export function SettingRow({ label, description, help, children }: {
   const labelId = `${id}-label`;
   const descId = description ? `${id}-desc` : undefined;
   if (!matchesQuery(query, label, description, help?.[0], help?.[1], group)) return null;
-  return (
+  const row = (
     <div data-setting-row className="flex items-center justify-between py-2.5 min-h-[40px]">
       <div className="flex-1 min-w-0 mr-4">
         <p className="text-xs font-medium text-foreground flex items-center gap-1.5">
@@ -66,6 +68,7 @@ export function SettingRow({ label, description, help, children }: {
       </div>
     </div>
   );
+  return footer ? <div>{row}{footer}</div> : row;
 }
 
 export function SettingGroup({ title, children }: { title: string; children: React.ReactNode }) {

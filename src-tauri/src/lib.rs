@@ -1,5 +1,6 @@
 mod about;
 mod browsers;
+mod sign_in;
 mod audio;
 mod i18n;
 mod app_menu;
@@ -306,11 +307,16 @@ pub(crate) async fn run_ytdlp_capture(
 /// The network flags every lookup shares: address family, browser cookies
 /// and proxy, each already whitelisted by its accessor.
 pub(crate) fn lookup_network_args(app: &AppHandle) -> Vec<String> {
+    network_args(app, cookies_browser(app))
+}
+
+/// The same with the cookies of a given (whitelisted) browser.
+pub(crate) fn network_args(app: &AppHandle, cookies: Option<String>) -> Vec<String> {
     let mut args = Vec::new();
     if force_ipv4(app) {
         args.push("--force-ipv4".into());
     }
-    if let Some(browser) = cookies_browser(app) {
+    if let Some(browser) = cookies {
         args.push("--cookies-from-browser".into());
         args.push(browser);
     }
@@ -1623,7 +1629,11 @@ async fn ffmpeg_available(app: AppHandle) -> bool {
 pub fn cookies_browser(app: &AppHandle) -> Option<String> {
     read_setting(app, "cookiesFromBrowser")
         .and_then(|v| v.as_str().map(str::to_string))
-        .filter(|b| matches!(b.as_str(), "safari" | "chrome" | "firefox" | "edge" | "brave"))
+        .filter(|b| is_cookie_browser(b))
+}
+
+pub(crate) fn is_cookie_browser(name: &str) -> bool {
+    matches!(name, "safari" | "chrome" | "firefox" | "edge" | "brave")
 }
 
 /// Read one key from the frontend's settings file. All consumers whitelist
@@ -2762,6 +2772,8 @@ pub fn run() {
             open_file,
             open_external,
             browsers::open_in_browser,
+            sign_in::check_sign_in,
+            sign_in::open_full_disk_access,
             show_in_folder,
             get_default_download_path,
             get_launch_torrent_files,

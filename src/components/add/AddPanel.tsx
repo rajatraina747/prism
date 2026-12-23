@@ -68,7 +68,7 @@ export function AddPanel() {
   const parseProblem = useMemo(() => {
     if (!parseError) return null;
     const problem = classifyError(parseError.message, parseError.engineCode);
-    const signIn = browserSignIn(service, preferences.cookiesFromBrowser, problem, parseError.engineCode, lastParsedUrlRef.current);
+    const signIn = browserSignIn(service, preferences.cookiesFromBrowser, problem, lastParsedUrlRef.current);
     return { message: conciseError(parseError.message), suggestion: signIn?.hint ?? problem.suggestion, action: problem.action, signIn };
   }, [parseError, preferences.cookiesFromBrowser, service]);
 
