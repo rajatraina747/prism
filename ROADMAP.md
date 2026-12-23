@@ -68,6 +68,12 @@ From the 2026-12-23 review. The audit gates went in with #49.
 
 ### Bugs and robustness (review 2026-12-23)
 
+- [x] **A failed subscription check didn't say why** (reported 2026-12-23).
+  Rust's error object was neither a string nor an `Error`, so every reason
+  read "Check failed". The cause here was Safari's cookies without Full Disk
+  Access, which was also misread as a sign-in wall: it has its own code now
+  (`cookies_blocked`). Lists saved as "Playlist (286 videos)" take their real
+  name at the next check.
 - [x] **More torrents ran than the limit allowed** (reported 2026-12-23).
   With 3 allowed, a 4th and 5th started after a few minutes. A torrent
   stops holding a slot when it's slow (qBittorrent's "don't count slow

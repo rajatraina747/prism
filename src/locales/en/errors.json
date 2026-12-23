@@ -2,6 +2,7 @@
   "unsupported": "This link may not be supported",
   "network": "Check your connection, then retry",
   "auth": "This video needs you to be signed in — choose a browser where you're logged in under Browser cookies",
+  "cookiesBlocked": "Prism isn't allowed to read that browser's cookies. On a Mac, turn on Full Disk Access for Prism in System Settings → Privacy & Security, or choose another browser under Browser cookies",
   "unavailable": "This video is no longer available",
   "geo": "Not available in your region",
   "rateLimited": "Rate limited by the site — wait a few minutes, then retry",

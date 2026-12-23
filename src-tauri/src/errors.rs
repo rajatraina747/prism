@@ -23,6 +23,9 @@ pub enum ErrorCode {
     Network,
     Timeout,
     Auth,
+    /// The browser chosen under Browser cookies keeps them where Prism isn't
+    /// allowed to look (Safari without Full Disk Access).
+    CookiesBlocked,
     Geo,
     Unavailable,
     RateLimited,
@@ -111,7 +114,11 @@ pub fn classify_output(raw: &str) -> PrismError {
     let lower = raw.to_lowercase();
     let has = |needles: &[&str]| needles.iter().any(|n| lower.contains(n));
 
-    let code = if has(&[
+    // Before the sign-in words: the cookie store's own path has "cookies" in
+    // it, so this read as a video that needs signing in.
+    let code = if cookies_blocked(raw) {
+        ErrorCode::CookiesBlocked
+    } else if has(&[
         "sign in to confirm",
         "not a bot",
         "login required",
@@ -152,6 +159,16 @@ pub fn classify_output(raw: &str) -> PrismError {
     let summary = concise_line(raw);
     let summary = if summary.is_empty() { "yt-dlp failed without an error message".to_string() } else { summary };
     PrismError::new(code, summary).with_detail(raw)
+}
+
+/// Whether the system refused to open a browser's cookie store. The line has
+/// to end with the store itself (or what `redact` leaves of it): a download
+/// folder that happens to be called Cookies isn't one.
+fn cookies_blocked(raw: &str) -> bool {
+    static REFUSED: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r#"(?im)(?:operation not permitted|permission denied).*(?:[/\\]cookies|cookies\.sqlite|cookies\.binarycookies|\[browser profile\])['"]?\s*$"#).unwrap()
+    });
+    REFUSED.is_match(raw)
 }
 
 /// The one line of engine output worth showing: the last `ERROR:` line (else
@@ -283,6 +300,22 @@ mod tests {
         assert!(!all.contains("/Cookies"), "{all}");
         assert!(all.contains("[browser profile]"), "{all}");
         assert!(all.contains("https://cdn.example.com/v.mp4?…"), "{all}");
+    }
+
+    // Safari's store without Full Disk Access: reported as "you need to be
+    // signed in" (2026-12-23).
+    #[test]
+    fn an_unreadable_cookie_store_is_not_a_sign_in_wall() {
+        for raw in [
+            "ERROR: [Errno 1] Operation not permitted: '/Users/a/Library/Containers/com.apple.Safari/Data/Library/Cookies/Cookies.binarycookies'",
+            "PermissionError: [Errno 13] Permission denied: '/home/a/.mozilla/firefox/x/cookies.sqlite'",
+            "[Errno 1] Operation not permitted: '[browser profile]'",
+        ] {
+            assert_eq!(code_of(raw), ErrorCode::CookiesBlocked, "{raw}");
+            assert!(!classify_output(raw).retryable);
+        }
+        assert_eq!(code_of("ERROR: unable to open for writing: [Errno 13] Permission denied: '/Movies/Trays/x.mp4'"), ErrorCode::Permission);
+        assert_ne!(code_of("[Errno 13] Permission denied: '/Movies/Cookies/x.mp4'"), ErrorCode::CookiesBlocked);
     }
 
     #[test]

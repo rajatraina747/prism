@@ -416,6 +416,10 @@ const SIGN_IN: Classified = Classified {
     category: "auth",
     suggestion: "This video needs you to be signed in — choose a browser where you're logged in under Browser cookies",
 };
+const COOKIES_BLOCKED: Classified = Classified {
+    category: "auth",
+    suggestion: "Prism isn't allowed to read that browser's cookies. On a Mac, turn on Full Disk Access for Prism in System Settings → Privacy & Security, or choose another browser under Browser cookies",
+};
 const GONE: Classified = Classified { category: "parse", suggestion: "This video is no longer available" };
 const REGION: Classified = Classified { category: "parse", suggestion: "Not available in your region" };
 const RATE: Classified = Classified { category: "network", suggestion: "Rate limited by the site — wait a few minutes, then retry" };
@@ -443,6 +447,7 @@ fn classify_code(code: &str) -> Classified {
 fn classify_with(code_in: Option<&str>, message: &str) -> Classified {
     match code_in {
         Some("auth") => return SIGN_IN,
+        Some("cookies_blocked") => return COOKIES_BLOCKED,
         Some("unavailable") => return GONE,
         Some("geo") => return REGION,
         Some("rate_limited") => return RATE,
@@ -892,6 +897,8 @@ mod tests {
     #[test]
     fn classifies_by_code_then_message() {
         assert_eq!(classify(Some("auth"), "").category, "auth");
+        assert!(classify(Some("cookies_blocked"), "").suggestion.contains("Full Disk Access"));
+        assert!(classify(None, "[Errno 1] Operation not permitted: '[browser profile]'").suggestion.contains("Full Disk Access"));
         assert_eq!(classify(None, "ERROR: Sign in to confirm you're not a bot").category, "auth");
         assert_eq!(classify(Some("unknown"), "HTTP Error 429: Too Many Requests").category, "network");
         assert_eq!(classify(None, "something odd").category, "unknown");

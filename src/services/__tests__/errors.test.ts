@@ -20,6 +20,13 @@ describe('classifyError', () => {
     }
   });
 
+  it('says when the browser’s cookies can’t be read, rather than asking to sign in', () => {
+    for (const c of [classifyError('x', 'cookies_blocked'), classifyError("[Errno 1] Operation not permitted: '[browser profile]'")]) {
+      expect(c.action).toBe('cookies');
+      expect(c.suggestion).toMatch(/Full Disk Access/);
+    }
+  });
+
   it('offers nothing when retrying cannot help', () => {
     expect(classifyError('ERROR: [youtube] abc: Video unavailable').action).toBe('none');
     expect(classifyError('The uploader has not made this video available in your country').action).toBe('none');

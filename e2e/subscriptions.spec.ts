@@ -49,3 +49,17 @@ test.describe('Subscription options', () => {
     await expect(page.getByRole('tooltip')).toHaveText('Paste a feed link first');
   });
 });
+
+test('a failed check says why, and offers the setting that fixes it', async ({ page }) => {
+  await page.addInitScript((sub) => {
+    localStorage.setItem('prism_splash_seen', '1');
+    localStorage.setItem('prism_subscriptions', JSON.stringify([sub]));
+    localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false }));
+  }, { ...channel, lastError: "[Errno 1] Operation not permitted: '[browser profile]'", lastErrorCode: 'cookies_blocked' });
+  await page.goto('/subscriptions');
+  await expect(page.getByText(/Full Disk Access/)).toBeVisible();
+  if (process.env.SHOTS) await page.waitForTimeout(800);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/sub-error.png` });
+  await page.getByRole('button', { name: 'Set browser cookies' }).click();
+  await expect(page).toHaveURL(/settings/);
+});

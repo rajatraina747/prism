@@ -1,12 +1,13 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo, type ReactNode } from 'react';
 import type { Subscription, PlaylistInfo } from '@/types/models';
-import { diffFeed, entryToDownloadItem, feedEntryAllowed, likelyFeedType, feedShowsNothingNew, youtubeVideoId } from '@/stores/subscription-check';
+import { betterTitle, diffFeed, entryToDownloadItem, feedEntryAllowed, likelyFeedType, feedShowsNothingNew, youtubeVideoId } from '@/stores/subscription-check';
 import { createLimiter } from '@/lib/limit';
 import { useQueueActions, useSettings } from '@/stores/AppProvider';
 import { useService } from '@/services/ServiceProvider';
 import { mergeSubscriptions } from '@/stores/backup';
 import { generateId } from '@/services/utils';
 import { diagnostics } from '@/services/diagnostics';
+import { errorText } from '@/services/errors';
 import { toast } from 'sonner';
 import { t } from '@/i18n';
 
@@ -84,11 +85,17 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
           // second, and when it shows nothing new the yt-dlp run is skipped.
           // A check by hand always runs in full.
           let feedIds: string[] | undefined;
+          let feedTitle: string | undefined;
           if (sub.feedUrl && (sub.type ?? 'channel') === 'channel') {
             try {
               const rss = await service.fetchRss(sub.feedUrl, POLL_WINDOW);
+              feedTitle = rss.title;
+              // Now, not with the full check: that one may fail.
+              if (betterTitle(sub.title, feedTitle) !== sub.title) {
+                setSubs(prev => prev.map(s => (s.id === sub.id ? { ...s, title: betterTitle(s.title, feedTitle) } : s)));
+              }
               if (!onlyId && feedShowsNothingNew(sub, rss.entries, new Date())) {
-                setSubs(prev => prev.map(s => (s.id === sub.id ? { ...s, lastCheckedAt: checkedAt, lastError: undefined } : s)));
+                setSubs(prev => prev.map(s => (s.id === sub.id ? { ...s, lastCheckedAt: checkedAt, lastError: undefined, lastErrorCode: undefined } : s)));
                 return;
               }
               feedIds = rss.entries.map(e => youtubeVideoId(e.url)).filter((id): id is string => id !== null);
@@ -127,16 +134,20 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
                   lastCheckedAt: checkedAt,
                   lastFullCheckAt: checkedAt,
                   lastError: undefined,
+                  lastErrorCode: undefined,
+                  title: betterTitle(s.title, feedTitle ?? feed.title),
                   feedUrl: s.feedUrl ?? feed.feedUrl,
                   feedIds: feedIds ?? s.feedIds,
                 }
               : s
           ));
         } catch (e) {
-          const msg = typeof e === 'string' ? e : e instanceof Error ? e.message : t('subscriptions.checkFailed');
-          diagnostics.log('warn', `Subscription check failed: ${sub.title}`, { error: msg });
+          // Rust rejects with its own error object, neither a string nor an
+          // Error: every reason was shown as "Check failed".
+          const { message, engineCode } = errorText(e, t('subscriptions.checkFailed'));
+          diagnostics.log('warn', `Subscription check failed: ${sub.title}`, { error: message });
           setSubs(prev => prev.map(s =>
-            s.id === sub.id ? { ...s, lastCheckedAt: checkedAt, lastError: msg } : s
+            s.id === sub.id ? { ...s, lastCheckedAt: checkedAt, lastError: message, lastErrorCode: engineCode } : s
           ));
         }
       };
