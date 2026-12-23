@@ -1,0 +1,59 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { FailureNote } from '../common/FailureNote';
+import { StaticServiceProvider } from '@/services/ServiceProvider';
+import { MockPrismService } from '@/services/mock';
+import { toast } from 'sonner';
+import type { EngineErrorCode } from '@/services/errors';
+import type { AppPreferences } from '@/types/models';
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+let browser: AppPreferences['cookiesFromBrowser'];
+vi.mock('@/stores/AppProvider', () => ({ useCookieBrowser: () => browser }));
+
+const VIDEO = 'https://www.youtube.com/watch?v=abc';
+
+function show(engineCode: EngineErrorCode = 'auth', url = VIDEO) {
+  const service = new MockPrismService();
+  const openInBrowser = vi.spyOn(service, 'openInBrowser').mockResolvedValue();
+  render(
+    <StaticServiceProvider service={service}>
+      <FailureNote
+        error={{ code: 'X', message: 'Sign in to confirm your age', category: 'auth', timestamp: '', engineCode, suggestion: 'stored advice' }}
+        url={url}
+        onRetry={vi.fn()}
+      />
+    </StaticServiceProvider>
+  );
+  return openInBrowser;
+}
+
+describe('FailureNote at a sign-in wall', () => {
+  beforeEach(() => { browser = 'chrome'; vi.mocked(toast.error).mockClear(); });
+
+  it('opens the video in the browser the cookies come from', () => {
+    const openInBrowser = show();
+    expect(screen.getByText(/Open it in Chrome, sign in there/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open in Chrome' }));
+    expect(openInBrowser).toHaveBeenCalledWith('chrome', VIDEO);
+    expect(screen.getByRole('button', { name: 'Set browser cookies' })).toBeTruthy();
+  });
+
+  it('says so when that browser won’t open', async () => {
+    show().mockRejectedValue('no');
+    fireEvent.click(screen.getByRole('button', { name: 'Open in Chrome' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't open Chrome. Is it installed?"));
+  });
+
+  it.each([
+    ['no browser is chosen', 'none', 'auth', VIDEO],
+    ['macOS refused the cookies', 'safari', 'cookies_blocked', VIDEO],
+    ['the failure isn’t a sign-in', 'chrome', 'geo', VIDEO],
+    ['there is no web page to open', 'chrome', 'auth', 'magnet:?xt=urn:btih:a'],
+  ] as const)('offers nothing to open when %s', (_why, chosen, code, url) => {
+    browser = chosen;
+    show(code, url);
+    expect(screen.queryByRole('button', { name: /^Open in/ })).toBeNull();
+    expect(screen.getByText('stored advice')).toBeTruthy();
+  });
+});

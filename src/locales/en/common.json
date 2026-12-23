@@ -17,7 +17,9 @@
   },
   "failure": {
     "setCookies": "Set browser cookies",
-    "updateEngine": "Update engine"
+    "updateEngine": "Update engine",
+    "openIn": "Open in {{browser}}",
+    "openInFailed": "Couldn't open {{browser}}. Is it installed?"
   },
   "quietHours": {
     "until": "Quiet hours until {{time}}.",

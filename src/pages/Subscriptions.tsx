@@ -295,6 +295,7 @@ export default function Subscriptions() {
                         timestamp: sub.lastCheckedAt ?? sub.addedAt,
                         engineCode: sub.lastErrorCode as EngineErrorCode | undefined,
                       }}
+                      url={sub.url}
                       onRetry={() => void checkNow(sub.id)}
                     />
                   )}

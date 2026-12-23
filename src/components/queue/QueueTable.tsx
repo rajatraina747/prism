@@ -342,7 +342,7 @@ const QueueRow = React.memo(function QueueRow({
           </div>
 
           {isFailed && item.error && (
-            <FailureNote error={item.error} onRetry={() => onRetry(item.id)} />
+            <FailureNote error={item.error} url={item.metadata.source.url} onRetry={() => onRetry(item.id)} />
           )}
 
           {/* Multi-file torrent breakdown (quick glance; the detail panel has the full tree) */}

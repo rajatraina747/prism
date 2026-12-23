@@ -1,4 +1,5 @@
 mod about;
+mod browsers;
 mod audio;
 mod i18n;
 mod app_menu;
@@ -1177,7 +1178,7 @@ async fn open_file(app: AppHandle, path: String) -> Result<(), String> {
 /// the webview — wry returns no new window unless the app installs a handler —
 /// so every outbound link in the UI routes through here. http(s) only: the
 /// webview must not be able to hand arbitrary schemes to the OS.
-fn validate_external_url(url: &str) -> Result<String, String> {
+pub(crate) fn validate_external_url(url: &str) -> Result<String, String> {
     let parsed = url::Url::parse(url).map_err(|_| "Not a valid URL".to_string())?;
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(format!("Refusing to open a {} link", parsed.scheme()));
@@ -2760,6 +2761,7 @@ pub fn run() {
             torrent_details,
             open_file,
             open_external,
+            browsers::open_in_browser,
             show_in_folder,
             get_default_download_path,
             get_launch_torrent_files,

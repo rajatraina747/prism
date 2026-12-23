@@ -1,4 +1,4 @@
-import type { MediaMetadata, FormatOption, DownloadItem, HistoryItem, AppPreferences, PlaylistInfo, InspectResult, Subscription, TorrentFileEntry, TorrentPeer, TorrentDetails, SessionStats, WhenDoneAction, GlobalShortcuts, ShortcutAction } from '@/types/models';
+import type { CookieBrowser, MediaMetadata, FormatOption, DownloadItem, HistoryItem, AppPreferences, PlaylistInfo, InspectResult, Subscription, TorrentFileEntry, TorrentPeer, TorrentDetails, SessionStats, WhenDoneAction, GlobalShortcuts, ShortcutAction } from '@/types/models';
 import type { IPrismService, RemoteQueue, ProgressCallback, CompletionCallback, EngineInfo, LinkProbe, TemplateVars, StorageSummary, ContentMatch, ConvertPreset } from './types';
 import { generateId } from './utils';
 import { MockQueue } from './mock-queue';
@@ -307,6 +307,10 @@ export class MockPrismService implements IPrismService {
   async openExternal(url: string): Promise<void> {
     // Web demo: a normal browser tab is exactly right here.
     window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  async openInBrowser(_browser: CookieBrowser, url: string): Promise<void> {
+    await this.openExternal(url);
   }
 
   async pickDirectory(): Promise<string | null> {
