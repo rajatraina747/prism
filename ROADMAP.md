@@ -22,9 +22,8 @@ such as `REVIEW 2026-09-26 M4` refer to findings in those reviews.
   hold), on `feat/add-time-options`. It's uncommitted and doesn't build yet
   (`applyAddOptions`, `isDirectFileUrl` and `AddOptionsFields` aren't wired
   in).
-- **Main's CI is red.** Two Windows port tests failed on the last push (see
-  Before 2.7.1). The audit gates would have failed the next PR too; fixed on
-  `review/2026-12-23`.
+- **Main's CI** failed on two flaky Windows port tests from 2026-11-11 until
+  the fix in Before 2.7.1.
 - **Next:** [Before 2.7.1](#before-271), then the rest of [2.7](#27).
 
 Last full review: **2026-12-23**, of code, screens, performance, dependencies
@@ -41,7 +40,7 @@ with no long tasks (details under Performance).
 
 ### Before 2.7.1
 
-From the 2026-12-23 review. The first two are done on `review/2026-12-23`.
+From the 2026-12-23 review. The audit gates went in with #49.
 
 - [x] **`cargo audit` fails.** Six advisories have fixes: serde_json ×3 (one
   is a stack overflow on untrusted input), url, cookie and quinn-udp. Updated
@@ -52,18 +51,24 @@ From the 2026-12-23 review. The first two are done on `review/2026-12-23`.
   advisories are server-side rendering and the turbo-stream data loader,
   neither of which this client-only app uses, but the gate fails anyway. Now
   7.18.8, and postcss-selector-parser is at 6.1.6.
-- [ ] **Fix the Windows port-test flake.** Run 42991523710 (main, 2026-11-11)
+- [x] **Fix the Windows port-test flake.** Run 42991523710 (main, 2026-11-11)
   failed `a_port_held_on_one_address_counts_as_taken` and
   `a_stopped_session_frees_its_port_for_the_next` together. The PR run of the
   same code passed. Both tests take an ephemeral port, let it go, and expect it
   still to be theirs. Retry on a fresh port, or hold it until the engine binds.
   Don't `#[ignore]` them: they guard the 2026-09-26 qBittorrent bug.
-- [ ] **Repin yt-dlp and Deno.** The bundled yt-dlp is 2026.08.19; upstream is
+  Cause: `port_in_use_elsewhere` checks UDP too, and the tests only made sure
+  the TCP port was free; other tests' DHT and uTP sockets held the UDP twin.
+  `free_port()` now finds a port free on both, and each test retries on a
+  fresh one if something grabs it in between.
+- [x] **Repin yt-dlp and Deno.** The bundled yt-dlp is 2026.08.19; upstream is
   at 2026.12.12. Automatic engine updates are off by default, so a new install
   starts with a four-month-old engine until the user presses Update. Deno is
   at v2.9.6; upstream is at v2.9.10. Run `scripts/update-sidecars.sh`. If the
   media pins move too, run `scripts/mirror-media.sh` (BtbN has already deleted
-  `autobuild-2026-11-01`, so builds rely on the mirror).
+  `autobuild-2026-11-01`, so builds rely on the mirror). Done: yt-dlp
+  2026.12.12 and Deno v2.9.10. The media pins stay put, so there's no new
+  mirror. The macOS build listed a real YouTube video's formats with Deno.
 - [ ] **README for 2.7.1.** "Audio your way: MP3, M4A, or Opus" predates the
   picker: say Original plus the MP3 rates.
 
