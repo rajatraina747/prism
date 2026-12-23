@@ -41,7 +41,7 @@
 - **Self-updating engine** — Update the bundled yt-dlp from Settings when sites change, no app update needed.
 - **Batch downloads** — Paste multiple URLs at once or import entire playlists with per-video selection.
 - **Resilient by default** — Automatic retries with backoff on network failures, disk-space checks before starting, and failures that say what happened and offer the fix (sign-in walls → browser cookies, removed videos, geo locks, rate limits).
-- **Browser cookie support** — Use cookies from Safari, Chrome, Firefox, Edge, or Brave for sign-in-required and age-restricted videos.
+- **Browser cookie support** — Use cookies from Safari, Chrome, Firefox, Edge, or Brave for sign-in-required and age-restricted videos. Prism checks whether the sign-in works, and opens the video in that browser when you need to sign in.
 - **Rich media files** — Thumbnails, metadata, and chapter markers embedded in downloads.
 - **SponsorBlock** — Optionally mark sponsor segments as chapters or cut them out entirely, using crowd-sourced data.
 - **Library** — A searchable poster grid of everything you've downloaded, with Play first and an Activity strip for your totals over time; stays fast with thousands of entries.
