@@ -15,11 +15,13 @@ const SECONDARY = 'px-2 py-1 rounded-md bg-secondary text-xs font-medium text-se
  * Retry is always offered — classification is a best guess — but the fix that
  * matters (browser cookies) comes first. Used on Transfers rows and in the
  * Library. */
-export function FailureNote({ error, url, onRetry, retryLabel }: {
+export function FailureNote({ error, url, onRetry, onChooseFolder, retryLabel }: {
   error: DownloadError;
   /** The page that failed, to open where a sign-in is needed. */
   url?: string;
   onRetry: () => void;
+  /** Retry into another folder: offered when this one can't be saved to. */
+  onChooseFolder?: () => void;
   retryLabel?: string;
 }) {
   const { t } = useTranslation();
@@ -29,15 +31,22 @@ export function FailureNote({ error, url, onRetry, retryLabel }: {
   const { suggestion, action } = problem;
   // Only macOS has the setting; elsewhere the advice to pick another browser stands.
   const canFixAccess = IS_MAC && problem.reason === 'blocked';
+  const chooseFolder = problem.category === 'permission' || problem.category === 'storage' ? onChooseFolder : undefined;
+  const folderHint = chooseFolder && (problem.category === 'permission' ? t('common.failure.cantWrite') : t('common.failure.diskFull'));
   const signIn = browserSignIn(service, cookieBrowser, problem, url);
   return (
     <div className="mt-1.5 space-y-1">
-      <p className="text-xs text-destructive">{signIn?.hint ?? error.suggestion ?? suggestion}</p>
+      <p className="text-xs text-destructive">{signIn?.hint ?? folderHint ?? error.suggestion ?? suggestion}</p>
       <p className="text-xs text-muted-foreground truncate" title={error.detail ?? error.message}>{conciseError(error.message)}</p>
       <div className="flex items-center gap-1.5 pt-0.5">
         {signIn && (
           <button type="button" onClick={signIn.open} className={PRIMARY}>
             {signIn.label}
+          </button>
+        )}
+        {chooseFolder && (
+          <button type="button" onClick={chooseFolder} className={PRIMARY}>
+            {t('common.failure.chooseFolder')}
           </button>
         )}
         {canFixAccess && (

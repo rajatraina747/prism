@@ -25,3 +25,18 @@ in-app updater notes. This comment block is invisible in rendered markdown.
   browser's YouTube sign-in, and what's in the way if it can't.
 - **Retry together.** Once you're signed in, everything that failed for want
   of it can be retried at once.
+
+### When something is in the way
+
+- **Missing files.** If you moved a file, press Locate in the Library and show
+  Prism where it is, or download it again.
+- **A folder Prism can't save to,** or a full disk: choose another folder right
+  on the failed download.
+- **A failed start** says what went wrong and lets you try again, instead of
+  loading forever.
+
+### Tidier
+
+- The numbers in Downloads line up from row to row, dates look the same
+  everywhere, and selecting in the Library no longer moves the list.
+- Settings changed just before quitting are saved.

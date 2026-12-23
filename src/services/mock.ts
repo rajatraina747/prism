@@ -72,7 +72,8 @@ export class MockPrismService implements IPrismService {
   }
 
   async missingFiles(paths: string[]): Promise<boolean[]> {
-    return paths.map(() => false);
+    // Nothing in the demo is on a disk; /gone/ is for trying the Missing rows.
+    return paths.map(p => p.startsWith('/gone/'));
   }
 
   async inspectUrl(url: string, _referer?: string): Promise<InspectResult> {
@@ -315,6 +316,10 @@ export class MockPrismService implements IPrismService {
 
   async checkSignIn(_browser: CookieBrowser): Promise<SignInState> {
     return 'signed_in';
+  }
+
+  async locateDownload(missing: string): Promise<string | null> {
+    return `/demo/found/${missing.split('/').pop()}`;
   }
 
   async pickConvertFiles(): Promise<{ path: string; title: string }[]> {

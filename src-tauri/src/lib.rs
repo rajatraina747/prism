@@ -2204,6 +2204,79 @@ fn picker_title(purpose: Option<&str>) -> &'static str {
     }
 }
 
+/// Make a folder the user chose an allowed root, unless it is one downloads
+/// must never go in. `resolved` is canonical.
+fn allow_picked_folder(app: &AppHandle, resolved: &std::path::Path) -> Result<(), String> {
+    if let Some(home) = dirs::home_dir().and_then(|h| h.canonicalize().ok()) {
+        if let Some(why) = denied_subtree(resolved, &home) {
+            return Err(format!(
+                "Prism can't use {} as a download folder — it's a system/config location.",
+                why
+            ));
+        }
+    }
+    if is_home_itself(resolved) {
+        return Err(HOME_ITSELF.into());
+    }
+    let home = dirs::home_dir().and_then(|h| h.canonicalize().ok());
+    if let Some(what) = system_location(resolved, &search_path_dirs(), home.as_deref()) {
+        return Err(format!("Prism can't save downloads in {what} — choose a folder of your own."));
+    }
+    if let Some(state) = app.try_state::<PickedDirs>() {
+        let mut guard = state.0.lock().map_err(|_| "State lock poisoned".to_string())?;
+        if !guard.iter().any(|d| d == resolved) {
+            log::info!("download folder allowed by user pick: {}", resolved.display());
+            guard.push(resolved.to_path_buf());
+            save_picked_dirs(&guard);
+        }
+    }
+    Ok(())
+}
+
+/// Whether `found` can stand in for a missing download: the same type of
+/// file, or at least something the player takes.
+fn stands_in_for(found: &std::path::Path, missing: &std::path::Path) -> bool {
+    let ext = |p: &std::path::Path| p.extension().map(|e| e.to_string_lossy().to_lowercase());
+    (ext(found).is_some() && ext(found) == ext(missing)) || player::is_playable(found)
+}
+
+/// Library → Locate: the user shows where a missing download went, and it
+/// counts as Prism's again. As with every picker, the dialog runs here: the
+/// page can't name a file, and can only ask about a recorded download that is
+/// really gone. A folder outside home (an external drive) becomes an allowed
+/// one, as if picked in Settings.
+#[tauri::command]
+async fn locate_download(app: AppHandle, window: tauri::Window, missing: String) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    if !ledger::missing(&app, std::slice::from_ref(&missing)).first().copied().unwrap_or(false) {
+        return Err("That file isn't missing".into());
+    }
+    let old = PathBuf::from(expand_tilde(&missing));
+    let name = old.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog().file().set_parent(&window).set_title(format!("Where is {name}?")).pick_file(move |picked| {
+        let _ = tx.send(picked);
+    });
+    let Some(picked) = rx.await.map_err(|_| "File picker was closed".to_string())? else {
+        return Ok(None);
+    };
+    let path = picked.into_path().map_err(|e| format!("Invalid file: {e}"))?;
+    let resolved = path.canonicalize().map_err(|e| format!("Invalid file: {e}"))?;
+    if !resolved.is_file() || !stands_in_for(&resolved, &old) {
+        return Err(format!("That isn't the same kind of file as {name}"));
+    }
+    if path_is_allowed(&resolved, &picked_dirs(&app)).is_err() {
+        if let Some(folder) = resolved.parent() {
+            allow_picked_folder(&app, folder)?;
+        }
+        path_is_allowed(&resolved, &picked_dirs(&app))?;
+    }
+    let found = canonical_string(&resolved);
+    ledger::record(&app, &found);
+    log::info!("library: a missing download was located");
+    Ok(Some(found))
+}
+
 #[tauri::command]
 async fn pick_download_dir(app: AppHandle, purpose: Option<String>) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
@@ -2225,29 +2298,7 @@ async fn pick_download_dir(app: AppHandle, purpose: Option<String>) -> Result<Op
     let resolved = path
         .canonicalize()
         .map_err(|e| format!("Invalid folder: {}", e))?;
-    if let Some(home) = dirs::home_dir().and_then(|h| h.canonicalize().ok()) {
-        if let Some(why) = denied_subtree(&resolved, &home) {
-            return Err(format!(
-                "Prism can't use {} as a download folder — it's a system/config location.",
-                why
-            ));
-        }
-    }
-    if is_home_itself(&resolved) {
-        return Err(HOME_ITSELF.into());
-    }
-    let home = dirs::home_dir().and_then(|h| h.canonicalize().ok());
-    if let Some(what) = system_location(&resolved, &search_path_dirs(), home.as_deref()) {
-        return Err(format!("Prism can't save downloads in {what} — choose a folder of your own."));
-    }
-    if let Some(state) = app.try_state::<PickedDirs>() {
-        let mut guard = state.0.lock().map_err(|_| "State lock poisoned".to_string())?;
-        if !guard.iter().any(|d| d == &resolved) {
-            log::info!("download folder allowed by user pick: {}", resolved.display());
-            guard.push(resolved.clone());
-            save_picked_dirs(&guard);
-        }
-    }
+    allow_picked_folder(&app, &resolved)?;
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
@@ -2731,6 +2782,7 @@ pub fn run() {
             lookup::inspect_url,
             thumbnails::cache_thumbnail,
             missing_files,
+            locate_download,
             log_store_problem,
             restart_torrent_engine,
             store::store_load,
@@ -2883,6 +2935,15 @@ mod tests {
         let missing = std::env::temp_dir().join("prism-free-space-probe/not/yet/made");
         assert!(!missing.exists());
         assert!(free_space_near(&missing).is_some_and(|f| f > 0));
+    }
+
+    #[test]
+    fn only_the_same_kind_of_file_replaces_a_missing_one() {
+        let yes = |a: &str, b: &str| stands_in_for(std::path::Path::new(a), std::path::Path::new(b));
+        assert!(yes("/x/disc.ISO", "/v/disc.iso"));
+        assert!(yes("/x/clip.mkv", "/v/clip.mp4"), "converted elsewhere");
+        assert!(!yes("/x/run.command", "/v/clip.mp4"));
+        assert!(!yes("/x/id_rsa", "/v/README"));
     }
 
     #[test]

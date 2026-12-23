@@ -50,6 +50,7 @@
     "allow-inspect-url",
     "allow-cache-thumbnail",
     "allow-missing-files",
+    "allow-locate-download",
     "allow-log-store-problem",
     "allow-store-load",
     "allow-store-update-history",

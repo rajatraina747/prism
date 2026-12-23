@@ -42,6 +42,7 @@ export type QueueAction =
   | { type: 'setStartAt'; id: string; startAt: string | null }
   | { type: 'setClip'; id: string; clipStart: string | null; clipEnd: string | null; splitChapters: boolean }
   | { type: 'setSpeedLimit'; id: string; bytesPerSec: number | null }
+  | { type: 'setDestination'; id: string; destination: string }
   | { type: 'remove'; id: string }
   | { type: 'removeMany'; ids: string[] }
   | { type: 'clearCompleted' }
@@ -239,6 +240,12 @@ export function queueReducer(queue: DownloadItem[], action: QueueAction): Downlo
         else delete settings.speedLimit;
         return { ...i, settings };
       });
+
+    case 'setDestination':
+      // Another folder for one that couldn't be saved. Nothing else moves:
+      // a running or paused download already has files where it is.
+      return update(queue, action.id, i =>
+        i.status === 'failed' ? { ...i, settings: { ...i.settings, destination: action.destination } } : i);
 
     case 'setClip':
       // Queued only, like the start time: a range describes which part of the

@@ -28,7 +28,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { ArrowDownToLine, Pause, Play, Search, ArrowUpDown, RefreshCw, RotateCcw, Trash2, Tag, Tags, X, SlidersHorizontal } from 'lucide-react';
-import type { TransfersFilter, TransfersSort } from '@/types/models';
+import type { DownloadItem, TransfersFilter, TransfersSort } from '@/types/models';
+import { useRetryElsewhere } from '@/hooks/use-retry-elsewhere';
 import { t } from '@/i18n';
 
 /** Up to this many transfers, the page has room for Recent Downloads too. */
@@ -38,7 +39,7 @@ const RECENT_COUNT = 3;
 export default function Queue() {
   const {
     items, pauseDownload, resumeDownload, cancelDownload, retryDownload, removeFromQueue,
-    startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, reannounceTorrent, recheckTorrent, removeWithData,
+    startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, retryInFolder, reannounceTorrent, recheckTorrent, removeWithData,
     moveToTop, moveToBottom,
   } = useQueue();
   const { preferences, updatePreference } = useSettings();
@@ -180,6 +181,11 @@ export default function Queue() {
   }, [service]);
 
   const forSelection = useCallback((fn: (id: string) => void) => selectedItems.forEach(i => fn(i.id)), [selectedItems]);
+
+  const retryElsewhere = useRetryElsewhere();
+  const retryItemElsewhere = useCallback((item: DownloadItem) => {
+    void retryElsewhere(item.settings.destination, folder => retryInFolder(item.id, folder));
+  }, [retryElsewhere, retryInFolder]);
 
   const shortcuts = useMemo<TransferShortcutHandlers>(() => ({
     moveSelection: (delta) => {
@@ -356,7 +362,7 @@ export default function Queue() {
       {selectedItems.length > 1 && (
         <div className="flex items-center gap-2 mb-2 px-3 py-1.5 rounded-lg bg-primary/8 border border-primary/20 text-xs animate-fade-in">
           <span className="text-foreground tabular-nums">{t('queue.selected', { count: selectedItems.length })}</span>
-          <BulkButton icon={Pause} label={t('queue.pause')} onClick={() => forSelection(id => { const it = items.find(i => i.id === id); if (it && (it.status === 'downloading' || it.status === 'seeding' || it.status === 'queued')) pauseDownload(id); })} />
+          <BulkButton icon={Pause} label={t('queue.pause')} onClick={() => forSelection(id => { const it = items.find(i => i.id === id); if (it && !(it.kind === 'convert' && it.status === 'downloading') && (it.status === 'downloading' || it.status === 'seeding' || it.status === 'queued')) pauseDownload(id); })} />
           <BulkButton icon={Play} label={t('queue.resume')} onClick={() => forSelection(id => { const it = items.find(i => i.id === id); if (it?.status === 'paused' || it?.status === 'ready') resumeDownload(id); })} />
           {retryable(selectedItems).length > 0 && (
             <BulkButton icon={RotateCcw} label={t('queue.retry')} onClick={retrySelected} />
@@ -396,6 +402,7 @@ export default function Queue() {
               onResume={resumeDownload}
               onCancel={cancelWithUndo}
               onRetry={retryDownload}
+              onRetryElsewhere={retryItemElsewhere}
               onRemove={removeFromQueue}
               onReorder={canReorder ? reorderVisible : undefined}
               onUpdateFiles={updateTorrentFiles}

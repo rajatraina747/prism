@@ -122,24 +122,20 @@ From the 2026-12-23 review. The audit gates went in with #49.
 
 From screenshots of every page at 1200×800 and 900×600 in both themes.
 
-- [ ] **One date format.** Recent Downloads shows "12/23/2026"
-  (`HomeSummary.tsx`, `toLocaleDateString()` with no options), the Library
-  and Activity show "Dec 23, 2026", and the Activity chart's axis shows
-  "2026-11-24". Use one helper, medium style, everywhere.
+- [x] **One date format.** "Dec 23, 2026" everywhere, from `lib/datetime.ts`.
 - [ ] **Sentence case, as the vocabulary rule says.** The status chip is CSS
   `uppercase` ("DOWNLOADING", `components/common/index.tsx`), and so are the
   section labels ("RECENT DOWNLOADS", "QUALITY & FORMAT"). "Update Engine" is
   title case. The Settings subtitle "Configure Prism preferences" says
   nothing: drop it or make it useful.
-- [ ] **Transfer rows don't line up.** Size, speed, ETA and percent sit in
-  free-flowing text, so they start at a different x on every row. Use fixed
-  widths and `tabular-nums`.
+- [x] **Transfer rows line up.** Percent, size, speed and ETA come first, in
+  fixed widths; what differs per row (quality, peers) comes after.
 - [ ] **Library cards.** Fixed-height grid cards (`GRID_CARD_HEIGHT` 228) leave
   about 40 px empty under the actions. The actions are three bare icons
   (copy link, download again, remove) with no label until hover.
-- [ ] **Selecting in the Library shifts the grid.** The selection bar is
-  inserted above the grid and pushes it down about 50 px. Float it over the
-  grid or keep its space reserved.
+- [x] **Selecting in the Library shifted the grid.** The selection bar now
+  sticks to the bottom of the window. (`.page-container` no longer has its own
+  `overflow`, which had stopped anything inside from sticking.)
 - [ ] **Small click targets** (under 24 px, WCAG 2.2 2.5.8): the Add sheet's
   close button (16×16), and "Back to Settings" on About and Licenses (16 px
   tall).
@@ -253,8 +249,12 @@ decided after 2.7.0.
     message says where to go instead.
 - [ ] Free-space forecast on Downloads (queued and active remaining bytes
   against each destination's free space).
-- [ ] Library: "Re-download" and "Locate…" for missing entries. Locate goes
-  through a Rust picker that records the new path in the ledger.
+- [x] **Missing files and unwritable folders.** A missing Library row offers
+  Locate… (`locate_download`: a Rust picker, same kind of file only, recorded
+  in the ledger; a drive outside home becomes an allowed folder) and Download
+  again. A download that failed because its folder can't be written to or the
+  disk is full offers "Choose another folder…", then to use it for all. Not
+  done: locating a multi-file torrent's folder.
 - [ ] Sequential "watch while downloading" per torrent. librqbit has no piece
   priorities yet; the stream already prioritizes what it reads.
 - [ ] Copy magnet / source link from the Library row menu.

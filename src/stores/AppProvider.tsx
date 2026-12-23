@@ -74,6 +74,8 @@ interface QueueActions {
   setItemSpeedLimit: (id: string, bytesPerSec: number | null) => void;
   /** Several settings changes at once (the bulk edit): one update per item. */
   changeItems: (changes: Array<QueueAction & { id: string }>) => void;
+  /** Retry a failed download into another folder. */
+  retryInFolder: (id: string, destination: string) => void;
   /** Torrent: fresh announce to trackers/DHT ("Update tracker"). */
   reannounceTorrent: (id: string) => void;
   /** Torrent: hash every piece on disk again ("Force re-check"). */
@@ -97,6 +99,8 @@ interface HistoryActions {
    * drops the record — the files are untouched — so this genuinely restores
    * everything that was lost. */
   restoreHistory: (item: HistoryItem) => void;
+  /** A moved file's new place (Library → Locate). */
+  relocateHistory: (id: string, filePath: string) => void;
   /** Merge a backup's Library into this one (see stores/backup.ts). */
   importHistory: (items: HistoryItem[]) => void;
   clearHistory: () => void;
@@ -453,6 +457,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [remote]);
 
+  const retryInFolder = useCallback((id: string, destination: string) => {
+    const item = queueRef.current.find(i => i.id === id);
+    if (!item) return;
+    const [next] = queueReducer([item], { type: 'setDestination', id, destination });
+    if (next === item) return;
+    // In order: a retry that overtook the change would use the old folder.
+    remote.setSettings(id, next.settings, item.status)
+      .then(() => remote.retry(id))
+      .catch(reportQueueError);
+  }, [remote]);
+
   const setItemCategory = useCallback((id: string, category: DownloadCategory | null) => {
     changeItem({ type: 'setCategory', id, category });
   }, [changeItem]);
@@ -538,6 +553,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ));
   }, []);
 
+  const relocateHistory = useCallback((id: string, filePath: string) => {
+    setHistory(prev => prev.map(i => (i.id === id ? { ...i, filePath } : i)));
+  }, []);
+
   const clearHistory = useCallback(() => { setHistory([]); }, []);
   const importHistory = useCallback((items: HistoryItem[]) => {
     setHistory(prev => mergeHistory(prev, items));
@@ -561,16 +580,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [settings, updatePreference, resetToDefaults, importSettings],
   );
   const queueActions = useMemo(
-    () => ({ addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine }),
-    [addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine],
+    () => ({ addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, retryInFolder, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine }),
+    [addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, retryInFolder, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine],
   );
   const queueValue = useMemo(
-    () => ({ items: queue, addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine }),
-    [queue, addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine],
+    () => ({ items: queue, addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, retryInFolder, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine }),
+    [queue, addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, retryInFolder, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine],
   );
   const historyValue = useMemo(
-    () => ({ items: history, removeFromHistory, removeManyFromHistory, restoreHistory, importHistory, clearHistory }),
-    [history, removeFromHistory, removeManyFromHistory, restoreHistory, importHistory, clearHistory],
+    () => ({ items: history, removeFromHistory, removeManyFromHistory, restoreHistory, relocateHistory, importHistory, clearHistory }),
+    [history, removeFromHistory, removeManyFromHistory, restoreHistory, relocateHistory, importHistory, clearHistory],
   );
   const resetStats = useCallback(() => setStats(freshStats()), []);
   const statsValue = useMemo(() => ({ stats, resetStats }), [stats, resetStats]);

@@ -1,4 +1,6 @@
 {
+  "savingElsewhere": "This download will be saved in {{folder}}",
+  "useForAll": "Use for all downloads",
   "queueFailed": "The queue could not do that",
   "updateAvailable": "Update available",
   "updateReady": "Version {{version}} is ready to install",

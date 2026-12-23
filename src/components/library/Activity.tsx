@@ -6,6 +6,7 @@ import { topBy, engineTotals, periodTotals, chartBuckets, ACTIVITY_PERIODS, type
 import { ConfirmDialog } from '@/components/common';
 import { cn } from '@/lib/utils';
 import { CheckCircle2, XCircle, Ban, HardDrive, ArrowUpFromLine, ChevronRight, BarChart3 } from 'lucide-react';
+import { formatBucket, formatDate } from '@/lib/datetime';
 import { t, locale } from '@/i18n';
 
 // Charts are drawn by hand, the way the player's speed graph is: a handful of
@@ -17,10 +18,6 @@ const ENGINE_LABELS: Record<StatsEngine, string> = {
   torrent: t('library.activity.engines.torrent'),
   direct: t('library.activity.engines.direct'),
 };
-
-function when(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' });
-}
 
 function Tile({ icon: Icon, label, value, hint }: {
   icon: React.ElementType;
@@ -89,7 +86,7 @@ export function ActivityPanel({ defaultOpen = false }: { defaultOpen?: boolean }
 
   const summary = finished === 0
     ? t('library.activity.nothingYet')
-    : t('library.activity.summary', { completed: stats.completed.toLocaleString(locale()), size: formatBytes(stats.bytes), since: when(stats.since) });
+    : t('library.activity.summary', { completed: stats.completed.toLocaleString(locale()), size: formatBytes(stats.bytes), since: formatDate(stats.since) });
 
   return (
     <section aria-label={t('library.activity.title')} className="mb-4 rounded-xl border border-border/30 bg-card/40">
@@ -148,7 +145,7 @@ export function ActivityPanel({ defaultOpen = false }: { defaultOpen?: boolean }
             icon={ArrowUpFromLine}
             label={t('library.activity.uploaded')}
             value={formatBytes(stats.uploadedBytes)}
-            hint={t('library.activity.uploadedHint', { since: when(stats.uploadedSince) })}
+            hint={t('library.activity.uploadedHint', { since: formatDate(stats.uploadedSince) })}
           />
         </div>
       )}
@@ -163,15 +160,15 @@ export function ActivityPanel({ defaultOpen = false }: { defaultOpen?: boolean }
               {days.map(d => (
                 <div
                   key={d.label}
-                  title={t('library.activity.bar', { label: d.label, size: formatBytes(d.bytes), count: d.items })}
+                  title={t('library.activity.bar', { label: formatBucket(d.label), size: formatBytes(d.bytes), count: d.items })}
                   className="flex-1 rounded-t bg-primary/60 hover:bg-primary transition-colors"
                   style={{ height: `${Math.max(d.bytes > 0 ? 4 : 1, (d.bytes / busiest) * 100)}%` }}
                 />
               ))}
             </div>
             <div className="flex justify-between text-xs text-muted-foreground mt-1">
-              <span>{days[0]?.label}</span>
-              <span>{days[days.length - 1]?.label}</span>
+              <span>{days[0] && formatBucket(days[0].label)}</span>
+              <span>{days.length > 0 && formatBucket(days[days.length - 1].label)}</span>
             </div>
           </>
         )}
