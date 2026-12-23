@@ -165,6 +165,9 @@ export interface IPrismService {
   /** Whether that browser's cookies are signed in to YouTube. Rejects when
    *  there was no answer (offline, engine missing), which isn't a "no". */
   checkSignIn(browser: CookieBrowser): Promise<SignInState>;
+  /** Ask where a missing Library file went. Null when cancelled; rejects when
+   *  the file chosen can't stand in for it. */
+  locateDownload(missing: string): Promise<string | null>;
   /** Show a dialog for files to convert. Rust remembers what was chosen;
    *  empty when cancelled. */
   pickConvertFiles(): Promise<{ path: string; title: string }[]>;

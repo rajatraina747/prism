@@ -66,3 +66,25 @@ describe('FailureNote at a sign-in wall', () => {
     platform.IS_MAC = false;
   });
 });
+
+describe('FailureNote when the folder is the problem', () => {
+  const note = (engineCode: EngineErrorCode, onChooseFolder?: () => void) => render(
+    <StaticServiceProvider service={new MockPrismService()}>
+      <FailureNote error={{ code: 'X', message: 'nope', category: 'unknown', timestamp: '', engineCode, suggestion: 'stored advice' }} onRetry={vi.fn()} onChooseFolder={onChooseFolder} />
+    </StaticServiceProvider>
+  );
+
+  it.each(['permission', 'disk_full'] as const)('offers another folder for %s', code => {
+    const choose = vi.fn();
+    note(code, choose);
+    fireEvent.click(screen.getByRole('button', { name: 'Choose another folder…' }));
+    expect(choose).toHaveBeenCalled();
+  });
+
+  it('does not for other failures, or where nothing can act on it', () => {
+    note('forbidden', vi.fn());
+    note('permission');
+    expect(screen.queryByRole('button', { name: 'Choose another folder…' })).toBeNull();
+    expect(screen.getAllByText('stored advice')).toHaveLength(2);
+  });
+});

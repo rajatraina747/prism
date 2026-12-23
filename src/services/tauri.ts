@@ -251,6 +251,10 @@ export class TauriPrismService implements IPrismService {
     return invoke<SignInState>('check_sign_in', { browser });
   }
 
+  async locateDownload(missing: string): Promise<string | null> {
+    return invoke('locate_download', { missing });
+  }
+
   async pickConvertFiles(): Promise<{ path: string; title: string }[]> {
     return invoke('pick_convert_files');
   }

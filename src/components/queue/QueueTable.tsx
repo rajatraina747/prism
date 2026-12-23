@@ -27,6 +27,8 @@ export interface QueueRowActions {
   onResume: (id: string) => void;
   onCancel: (id: string) => void;
   onRetry: (id: string) => void;
+  /** Retry into another folder, when this one can't be saved to. */
+  onRetryElsewhere?: (item: DownloadItem) => void;
   onRemove: (id: string) => void;
   onReorder?: (fromIndex: number, toIndex: number) => void;
   onUpdateFiles?: (id: string, onlyFiles: number[]) => void;
@@ -154,7 +156,7 @@ export function QueueTable({ items, selectedIds, onSelect, onReorder, heldUntil,
 
 const QueueRow = React.memo(function QueueRow({
   item, index, count, selected, focusable, heldUntil, labelNames, density = 'comfortable', onSelect,
-  onPause, onResume, onCancel, onRetry, onRemove, onReorder, onUpdateFiles,
+  onPause, onResume, onCancel, onRetry, onRetryElsewhere, onRemove, onReorder, onUpdateFiles,
   onReannounce, onRecheck, onRemoveWithData, onMoveTop, onMoveBottom, onShowInFolder, onOpenDetails,
 }: QueueRowActions & {
   item: DownloadItem; index: number; count: number;
@@ -195,6 +197,18 @@ const QueueRow = React.memo(function QueueRow({
   const [showFiles, setShowFiles] = useState(false);
   const files = item.files ?? [];
   const sizeKnown = item.totalBytes > 0;
+  // Showing live numbers, rather than waiting, converting or finishing up.
+  const isTransferring = isActive && !isConvert && !item.retryAt && item.stage !== 'processing';
+  const what = !isConvert && (
+    <>
+      {item.settings.audioOnly ? (
+        <span className="text-primary/80 whitespace-nowrap">{t('add.batch.audioOnly')}</span>
+      ) : item.settings.format ? (
+        <span className="whitespace-nowrap">{item.settings.format.resolution} · {item.settings.format.container.toUpperCase()}</span>
+      ) : null}
+      {item.settings.downloadSubtitles && <span>{t('queue.table.subs')}</span>}
+    </>
+  );
 
   const handleClick = (e: React.MouseEvent) => {
     // Clicks on controls inside the row shouldn't change the selection.
@@ -293,16 +307,9 @@ const QueueRow = React.memo(function QueueRow({
               They're all in the details panel. */}
           <div className={cn(
             'flex items-center gap-4 text-xs text-muted-foreground tabular-nums flex-wrap',
-            isActive && !item.retryAt && item.stage !== 'processing' && 'h-4 content-start overflow-hidden',
+            isTransferring && 'h-4 content-start overflow-hidden',
           )}>
-            {isConvert ? null : item.settings.audioOnly ? (
-              <span className="text-primary/80">{t('add.batch.audioOnly')}</span>
-            ) : item.settings.format ? (
-              <span>{item.settings.format.resolution} · {item.settings.format.container.toUpperCase()}</span>
-            ) : null}
-            {item.settings.downloadSubtitles && (
-              <span className="text-muted-foreground">{t('queue.table.subs')}</span>
-            )}
+            {!isTransferring && what}
             {isActive && item.retryAt ? (
               <RetryCountdown at={item.retryAt} reason={item.retryReason} />
             ) : isConvert && (isActive || isQueued) ? (
@@ -311,15 +318,18 @@ const QueueRow = React.memo(function QueueRow({
               <span className="text-primary/80">{t('queue.table.processing')}</span>
             ) : isActive && (
               <>
-                <span>
+                {/* Fixed columns, so they line up from row to row; what differs
+                    between rows comes after. */}
+                <span className="min-w-[2.75rem]">{item.progress.toFixed(1)}%</span>
+                <span className="min-w-[8.5rem] whitespace-nowrap">
                   {sizeKnown
                     ? t('queue.table.progressBytes', { done: formatBytes(item.downloadedBytes), total: formatBytes(item.totalBytes) })
                     : isTorrent ? t('queue.table.sizePending') : formatBytes(item.downloadedBytes)}
                 </span>
                 <span className="min-w-[4.5rem] whitespace-nowrap">{formatSpeed(item.speed)}</span>
-                {isTorrent && <span title={t('queue.table.uploadSpeed')} className="min-w-[5rem] whitespace-nowrap">{t('queue.table.up', { speed: formatSpeed(item.uploadSpeed ?? 0) })}</span>}
                 <span className="min-w-[5rem] whitespace-nowrap">{t('queue.table.eta', { eta: formatEta(item.eta) })}</span>
-                <span>{item.progress.toFixed(1)}%</span>
+                {isTorrent && <span title={t('queue.table.uploadSpeed')} className="min-w-[5rem] whitespace-nowrap">{t('queue.table.up', { speed: formatSpeed(item.uploadSpeed ?? 0) })}</span>}
+                {what}
                 {isTorrent && <SwarmHealth item={item} />}
                 {isTorrent && (item.ratio ?? 0) > 0 && <span title={t('queue.table.shareRatio')}>{t('queue.table.ratio', { ratio: (item.ratio ?? 0).toFixed(2) })}</span>}
               </>
@@ -346,7 +356,7 @@ const QueueRow = React.memo(function QueueRow({
           </div>
 
           {isFailed && item.error && (
-            <FailureNote error={item.error} url={item.metadata.source.url} onRetry={() => onRetry(item.id)} />
+            <FailureNote error={item.error} url={item.metadata.source.url} onRetry={() => onRetry(item.id)} onChooseFolder={onRetryElsewhere && (() => onRetryElsewhere(item))} />
           )}
 
           {/* Multi-file torrent breakdown (quick glance; the detail panel has the full tree) */}

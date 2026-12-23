@@ -15,3 +15,21 @@ export function fromLocalDateTimeInput(value: string): string | null {
   const at = new Date(value);
   return Number.isNaN(at.getTime()) ? null : at.toISOString();
 }
+
+// The one way Prism shows a date: medium ("Dec 23, 2026"), in the system's
+// own order. A stamp that won't parse shows as a dash, not "Invalid Date".
+function shown(at: Date, options: Intl.DateTimeFormatOptions): string {
+  return Number.isNaN(at.getTime()) ? '—' : at.toLocaleString(undefined, options);
+}
+
+export const formatDate = (iso: string) => shown(new Date(iso), { dateStyle: 'medium' });
+export const formatDateTime = (iso: string) => shown(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
+
+/** A statistics bucket, "2026-11-24" or "2026-11". Those are local days;
+ * `new Date` would read them as UTC and show the day before in the Americas. */
+export function formatBucket(key: string): string {
+  const [year, month, day] = key.split('-').map(Number);
+  return day
+    ? shown(new Date(year, month - 1, day), { dateStyle: 'medium' })
+    : shown(new Date(year, month - 1, 1), { month: 'short', year: 'numeric' });
+}

@@ -19,7 +19,7 @@ import { X, RefreshCw, FolderOpen, Play, MonitorPlay, Folder, ChevronRight } fro
 import { DisabledReason } from '@/components/common/DisabledReason';
 import { shortPeerAddress } from './peer-address';
 import { t, locale } from '@/i18n';
-import { toLocalDateTimeInput } from '@/lib/datetime';
+import { formatDateTime, toLocalDateTimeInput } from '@/lib/datetime';
 
 export interface DetailPanelProps {
   item: DownloadItem | null;
@@ -186,7 +186,7 @@ function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetCheck
   const isTorrent = item.kind === 'torrent';
   const isConvert = item.kind === 'convert';
   const dest = item.settings.destination || '~/Downloads/Prism';
-  const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+  const when = (iso?: string) => (iso ? formatDateTime(iso) : '—');
   return (
     <ScrollArea className="h-full pr-2">
       {isTorrent && item.pieces && item.pieces.length > 0 && (

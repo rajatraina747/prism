@@ -5,6 +5,7 @@ import { Panel, Thumb } from '@/components/common';
 import { useService } from '@/services/ServiceProvider';
 import { formatBytes, formatSpeed } from '@/services';
 import type { HistoryItem } from '@/types/models';
+import { formatDate } from '@/lib/datetime';
 import { t } from '@/i18n';
 
 function StatTile({ icon: Icon, value, label, delay }: { icon: React.ElementType; value: string; label: string; delay: number }) {
@@ -67,7 +68,7 @@ export function RecentDownloads({ items, playerAvailable }: { items: HistoryItem
             <div className="flex-1 min-w-0">
               <p className="text-xs font-medium text-foreground truncate">{item.metadata.title}</p>
               <p className="text-xs text-muted-foreground tabular-nums">
-                {formatBytes(item.fileSize)} · {new Date(item.completedAt).toLocaleDateString()}
+                {formatBytes(item.fileSize)} · {formatDate(item.completedAt)}
               </p>
             </div>
             {item.filePath && (

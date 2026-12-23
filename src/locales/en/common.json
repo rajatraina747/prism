@@ -20,6 +20,9 @@
     "home": "Return to Home"
   },
   "failure": {
+    "chooseFolder": "Choose another folder…",
+    "cantWrite": "Prism can't save to this folder. Choose another one",
+    "diskFull": "This disk is full. Free up space and retry, or choose a folder on another disk",
     "setCookies": "Set browser cookies",
     "updateEngine": "Update engine",
     "openIn": "Open in {{browser}}",

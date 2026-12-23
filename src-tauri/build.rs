@@ -51,6 +51,7 @@ const COMMANDS: &[&str] = &[
     "inspect_url",
     "cache_thumbnail",
     "missing_files",
+    "locate_download",
     "log_store_problem",
     "restart_torrent_engine",
     "store_load",

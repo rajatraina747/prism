@@ -30,6 +30,8 @@ import { toast } from 'sonner';
 import { TRASH_NAME } from '@/lib/platform';
 import type { HistoryItem, ListDensity } from '@/types/models';
 import { queueAgain } from '@/stores/build-item';
+import { formatDate, formatDateTime } from '@/lib/datetime';
+import { useRetryElsewhere } from '@/hooks/use-retry-elsewhere';
 import { t } from '@/i18n';
 
 /** The Library shows finished media ('media'); what didn't finish (failed
@@ -135,14 +137,6 @@ const NO_INPUT = { current: null };
 /** Height of every grid card; the grid's size estimate uses it too. */
 const GRID_CARD_HEIGHT = 228;
 
-function formatDay(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
-function formatWhen(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-}
-
 function playAFile() {
   import('@/lib/player-window')
     .then(({ pickAndPlay }) => pickAndPlay())
@@ -157,6 +151,8 @@ function playInPrism(path: string, title: string) {
 }
 
 const iconButton = 'p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors active:scale-[0.95]';
+
+const textButton = 'px-2 py-1 rounded-md bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors active:scale-[0.97]';
 
 function statusIcon(status: string) {
   if (status === 'completed') return <CheckCircle2 className="w-3 h-3 text-success" aria-label={t('library.page.completed')} />;
@@ -220,7 +216,7 @@ function LibraryActivity() {
 }
 
 export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?: boolean }) {
-  const { items: allItems, removeFromHistory, removeManyFromHistory, restoreHistory } = useHistory();
+  const { items: allItems, removeFromHistory, removeManyFromHistory, restoreHistory, relocateHistory } = useHistory();
   const items = useMemo(() => allItems.filter(i => inMode(i, mode)), [allItems, mode]);
   const { addToQueue } = useQueueActions();
   const { preferences, updatePreference } = useSettings();
@@ -253,6 +249,23 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
     if (item.status === 'failed') removeFromHistory(item.id);
     toast.success(item.status === 'failed' ? t('library.page.retrying', { title: item.metadata.title }) : t('library.page.queuedAgain', { title: item.metadata.title }));
   }, [addToQueue, removeFromHistory]);
+
+  const retryElsewhere = useRetryElsewhere();
+  const requeueElsewhere = useCallback((item: HistoryItem) => {
+    void retryElsewhere(item.settings.destination, destination =>
+      requeue({ ...item, settings: { ...item.settings, destination } }));
+  }, [retryElsewhere, requeue]);
+
+  const locate = useCallback((item: HistoryItem) => {
+    if (!item.filePath) return;
+    service.locateDownload(item.filePath)
+      .then(found => {
+        if (!found) return;
+        relocateHistory(item.id, found);
+        toast.success(t('library.page.located', { title: item.metadata.title }));
+      })
+      .catch(e => toast.error(errorText(e).message));
+  }, [service, relocateHistory]);
 
   // Files the convert dialog is open for, if it is.
   const [converting, setConverting] = useState<ConvertSource[] | null>(null);
@@ -493,7 +506,7 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
           <button
             type="button"
             onClick={pickAndConvert}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors active:scale-[0.97]"
+            className="whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors active:scale-[0.97]"
           >
             <FileOutput className="w-3 h-3" /> {t('convert.pick')}
           </button>
@@ -583,28 +596,6 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
           </div>
         )}
 
-        {/* One selected row too: it was the only way to move a download to the
-            Recycle Bin, and a single row had no way at all. */}
-        {selectedItems.length > 0 && (
-          <div className="flex items-center gap-2 mb-2 px-3 py-1.5 rounded-lg bg-primary/8 border border-primary/20 text-xs animate-fade-in">
-            <span className="text-foreground tabular-nums">{t('queue.selected', { count: selectedItems.length })}</span>
-            <BulkButton icon={RotateCcw} label={t('library.page.downloadAgain')} onClick={() => selectedItems.forEach(requeue)} />
-            {convertible.length > 0 && <BulkButton icon={FileOutput} label={t('convert.action')} onClick={() => setConverting(convertible)} />}
-            <BulkButton icon={FolderOpen} label={t('library.page.showInFolder')} onClick={revealSelected} />
-            <BulkButton icon={ListX} label={t('library.page.remove')} onClick={removeSelected} />
-            {trashTargets.length > 0 && (
-              <BulkButton icon={Trash2} label={t('library.page.moveToTrash', { trash: TRASH_NAME })} onClick={() => setConfirmTrash(true)} />
-            )}
-            <button
-              onClick={clearSelection}
-              aria-label={t('library.page.clearSelection')}
-              className="ml-auto p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
-
         <TabsContent ref={listRef} value={tab} className="mt-0 focus-visible:ring-0 focus-visible:ring-offset-0">
           {sorted.length === 0 ? (
             mode === 'attention' ? (
@@ -650,12 +641,42 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
                   onToggleExpanded={toggleExpanded}
                   onRequeue={requeue}
                   onConvert={setConverting}
+                  onRequeueElsewhere={requeueElsewhere}
+                  onLocate={locate}
                   onRemove={removeFromHistory}
                 />
               )}
             />
           )}
         </TabsContent>
+
+        {/* One selected row too: it was the only way to move a download to the
+            Recycle Bin, and a single row had no way at all.
+            After the list and stuck to the bottom of the window: above the
+            list it pushed every card down as it appeared. */}
+        {selectedItems.length > 0 && (
+          <div
+            role="toolbar"
+            aria-label={t('library.page.selectionActions')}
+            className="sticky bottom-4 z-20 mt-2 flex items-center gap-2 flex-wrap px-3 py-1.5 rounded-lg bg-popover border border-primary/30 shadow-lg text-xs"
+          >
+            <span className="text-foreground tabular-nums">{t('queue.selected', { count: selectedItems.length })}</span>
+            <BulkButton icon={RotateCcw} label={t('library.page.downloadAgain')} onClick={() => selectedItems.forEach(requeue)} />
+            {convertible.length > 0 && <BulkButton icon={FileOutput} label={t('convert.action')} onClick={() => setConverting(convertible)} />}
+            <BulkButton icon={FolderOpen} label={t('library.page.showInFolder')} onClick={revealSelected} />
+            <BulkButton icon={ListX} label={t('library.page.remove')} onClick={removeSelected} />
+            {trashTargets.length > 0 && (
+              <BulkButton icon={Trash2} label={t('library.page.moveToTrash', { trash: TRASH_NAME })} onClick={() => setConfirmTrash(true)} />
+            )}
+            <button
+              onClick={clearSelection}
+              aria-label={t('library.page.clearSelection')}
+              className="ml-auto p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </Tabs>
 
       {converting && (
@@ -695,7 +716,7 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
 
 const LibraryRow = React.memo(function LibraryRow({
   item, expanded, playerAvailable, labelNames, selected, density = 'comfortable', grid = false,
-  onSelect, onToggleExpanded, onRequeue, onConvert, onRemove, missing = false,
+  onSelect, onToggleExpanded, onRequeue, onRequeueElsewhere, onLocate, onConvert, onRemove, missing = false,
 }: {
   item: HistoryItem;
   /** Its file has been moved or deleted outside Prism. */
@@ -710,6 +731,8 @@ const LibraryRow = React.memo(function LibraryRow({
   onSelect?: (id: string, mods: { shift: boolean; meta: boolean }) => void;
   onToggleExpanded: (id: string) => void;
   onRequeue: (item: HistoryItem) => void;
+  onRequeueElsewhere: (item: HistoryItem) => void;
+  onLocate: (item: HistoryItem) => void;
   onConvert: (sources: ConvertSource[]) => void;
   onRemove: (id: string) => void;
 }) {
@@ -806,9 +829,9 @@ const LibraryRow = React.memo(function LibraryRow({
                 {t('queue.table.files', { count: item.files.length })}
               </button>
             )}
-            <span title={formatWhen(item.completedAt)}>{grid ? formatDay(item.completedAt) : formatWhen(item.completedAt)}</span>
+            <span title={formatDateTime(item.completedAt)}>{grid ? formatDate(item.completedAt) : formatDateTime(item.completedAt)}</span>
           </div>
-          {isFailed && item.error && <FailureNote error={item.error} url={item.metadata.source.url} onRetry={() => onRequeue(item)} />}
+          {isFailed && item.error && <FailureNote error={item.error} url={item.metadata.source.url} onRetry={() => onRequeue(item)} onChooseFolder={() => onRequeueElsewhere(item)} />}
           {/* Torrent: expandable per-file list with per-file actions */}
           {!grid && item.status === 'completed' && item.files && item.files.length > 0 && (
             <div className="mt-1.5">
@@ -826,7 +849,19 @@ const LibraryRow = React.memo(function LibraryRow({
           )}
         </div>
         <div className={cn('flex items-center gap-1 shrink-0', grid && 'mt-auto')}>
-          {item.status === 'completed' && (() => {
+          {/* The file is gone, so nothing that needs it is offered: find it, or
+              fetch it again. A torrent's folder can't be picked as a file. */}
+          {missing && (
+            <>
+              {(item.files?.length ?? 0) <= 1 && (
+                <button type="button" onClick={() => onLocate(item)} title={t('library.page.locateHint')} className={textButton}>
+                  {t('library.page.locate')}
+                </button>
+              )}
+              <button type="button" onClick={() => onRequeue(item)} className={textButton}>{again}</button>
+            </>
+          )}
+          {item.status === 'completed' && !missing && (() => {
             // Older torrent completions (flat multi-file torrents) were
             // recorded without a path — falling back to the destination
             // folder keeps the files reachable.
@@ -884,7 +919,7 @@ const LibraryRow = React.memo(function LibraryRow({
             );
           })()}
           {/* Failed rows retry from their failure note. */}
-          {!isFailed && (
+          {!isFailed && !missing && (
             <button type="button" onClick={() => onRequeue(item)} title={again} aria-label={again} className={iconButton}>
               <RotateCcw className="w-3.5 h-3.5" />
             </button>

@@ -49,7 +49,7 @@ test('one Library file is converted, smaller and trimmed', async ({ page }) => {
 test('several at once, leaving out what is not audio or video', async ({ page }) => {
   await page.getByRole('option', { name: /Alpha/ }).click();
   await page.getByRole('option', { name: /Disc image/ }).click({ modifiers: ['Shift'] });
-  await page.getByRole('button', { name: 'Convert…' }).first().click();
+  await page.getByRole('toolbar', { name: 'Selected items' }).getByRole('button', { name: 'Convert…' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('2 files, all to the same format')).toBeVisible();
   // A trim is for one file.
