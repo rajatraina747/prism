@@ -195,6 +195,8 @@ export default function Queue() {
       forSelection(id => {
         const it = items.find(i => i.id === id);
         if (!it) return;
+        // A conversion can't be paused, only stopped.
+        if (it.kind === 'convert' && it.status === 'downloading') return;
         if (it.status === 'downloading' || it.status === 'seeding' || it.status === 'queued') pauseDownload(id);
         else if (it.status === 'paused' || it.status === 'ready') resumeDownload(id);
       });

@@ -132,7 +132,7 @@ export class MockQueue implements RemoteQueue {
         this.running.delete(item.id);
         if (success) {
           this.apply({ type: 'completed', id: item.id, completedAt: new Date().toISOString(), filePath, fileSize, actualHeight, outputFolder });
-          this.notice({ kind: 'completed', id: item.id, title: item.metadata.title });
+          this.notice({ kind: 'completed', id: item.id, title: item.metadata.title, converted: item.kind === 'convert' });
           const requested = parseInt(item.settings.format?.resolution ?? '', 10);
           if (actualHeight && requested && actualHeight < requested) {
             this.notice({ kind: 'quality', id: item.id, title: item.metadata.title, requested, actual: actualHeight });
@@ -153,7 +153,7 @@ export class MockQueue implements RemoteQueue {
           ...(detail ? { detail } : {}),
         };
         this.apply({ type: 'failed', id: item.id, error: err });
-        this.notice({ kind: 'failed', id: item.id, title: item.metadata.title, message, engineCode });
+        this.notice({ kind: 'failed', id: item.id, title: item.metadata.title, converted: item.kind === 'convert', message, engineCode });
       },
     );
     if (this.running.has(item.id)) this.running.set(item.id, stop);

@@ -44,7 +44,7 @@ export function queueAgain(item: HistoryItem): DownloadItem {
     metadata: item.metadata,
     settings: { ...item.settings, startImmediately: true },
     totalBytes: item.totalBytes || item.settings.format?.fileSize,
-    kind: isTorrentUrl(url) ? 'torrent' : isDirectFileUrl(url) ? 'direct' : undefined,
+    kind: item.settings.convertPreset ? 'convert' : isTorrentUrl(url) ? 'torrent' : isDirectFileUrl(url) ? 'direct' : undefined,
   });
 }
 

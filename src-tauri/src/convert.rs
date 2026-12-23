@@ -8,15 +8,26 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
 use crate::download_manager::{DownloadComplete, DownloadProgress};
-use crate::encoders::{encoder_args, Codec};
+use crate::encoders::{bitrate_args, encoder_args, Codec, SourceInfo};
 use crate::errors::{ErrorCode, PrismError};
 use crate::spawn::{Child, CommandSpec, Event};
+
+/// A conversion in progress, so it can be stopped.
+#[derive(Default)]
+struct Running {
+    /// None between two passes (see `convert`).
+    child: Option<Child>,
+    stop: Arc<AtomicBool>,
+    /// This run's own file, removed if Prism quits before it's finished.
+    output: PathBuf,
+}
 
 /// Conversions currently running, so one can be stopped.
 ///
@@ -24,8 +35,8 @@ use crate::spawn::{Child, CommandSpec, Event};
 /// engines — none of which owns it — and ffmpeg would keep going with nothing
 /// left in the UI pointing at it. `Child::kill` takes the process group on
 /// unix and the Job Object on Windows, so nothing is left behind.
-fn running() -> &'static Mutex<HashMap<String, Child>> {
-    static RUNNING: OnceLock<Mutex<HashMap<String, Child>>> = OnceLock::new();
+fn running() -> &'static Mutex<HashMap<String, Running>> {
+    static RUNNING: OnceLock<Mutex<HashMap<String, Running>>> = OnceLock::new();
     RUNNING.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -34,22 +45,28 @@ fn running() -> &'static Mutex<HashMap<String, Child>> {
 #[tauri::command]
 pub async fn cancel_convert(id: String) -> Result<(), String> {
     crate::jobs::cancel(&id);
-    let child = running().lock().ok().and_then(|mut map| map.remove(&id));
-    if let Some(child) = child {
-        child.kill();
+    if let Some(run) = running().lock().ok().and_then(|mut map| map.remove(&id)) {
+        run.stop.store(true, Ordering::SeqCst);
+        if let Some(child) = run.child {
+            child.kill();
+        }
     }
     Ok(())
 }
 
-/// Stop every running conversion. Called on app exit: a conversion runs in its
+/// Stop every running conversion when Prism exits. Each ffmpeg runs in its
 /// own process group, so quitting Prism didn't take ffmpeg with it (REVIEW
-/// 2026-09-23 B-6).
+/// 2026-09-23 B-6). Its half-written file goes too: under its real name it
+/// would pass for a finished one.
 pub fn kill_all() {
-    let children: Vec<Child> = running()
-        .lock()
-        .map(|mut map| map.drain().map(|(_, child)| child).collect())
-        .unwrap_or_default();
-    crate::spawn::stop_all(&children.iter().collect::<Vec<_>>());
+    let runs: Vec<Running> = running().lock().map(|mut map| map.drain().map(|(_, r)| r).collect()).unwrap_or_default();
+    for run in &runs {
+        run.stop.store(true, Ordering::SeqCst);
+    }
+    crate::spawn::stop_all(&runs.iter().filter_map(|r| r.child.as_ref()).collect::<Vec<_>>());
+    for run in &runs {
+        let _ = std::fs::remove_file(&run.output);
+    }
 }
 
 /// The conversions offered. Deliberately a short list of destinations people
@@ -80,6 +97,10 @@ impl Preset {
         }
     }
 
+    pub fn is_audio(self) -> bool {
+        matches!(self, Preset::Mp3 | Preset::M4a | Preset::Opus)
+    }
+
     /// The video codec this preset encodes to, if it encodes video at all.
     pub fn video_codec(self) -> Option<Codec> {
         match self {
@@ -88,6 +109,91 @@ impl Preset {
             _ => None,
         }
     }
+}
+
+/// What a conversion changes besides the format.
+#[derive(Debug, Default, Clone, PartialEq)]
+struct Tweaks {
+    /// Seconds to skip, and how long to keep (None: to the end).
+    start: f64,
+    length: Option<f64>,
+    short_side: Option<u32>,
+    video_kbps: Option<u32>,
+    audio_kbps: Option<u32>,
+    no_subtitles: bool,
+}
+
+/// One conversion, as the queue asks for it.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Job {
+    pub input: String,
+    pub preset: Preset,
+    /// "1:23" or seconds, as typed (clip.rs).
+    #[serde(default)]
+    pub start: Option<String>,
+    #[serde(default)]
+    pub end: Option<String>,
+    /// The file must come out no larger than this.
+    #[serde(default)]
+    pub max_bytes: Option<u64>,
+    /// 1080, 720…: the most the picture's shorter side may be.
+    #[serde(default)]
+    pub max_height: Option<u32>,
+    /// What the item says the length is, for when ffprobe can't.
+    #[serde(default)]
+    pub duration_secs: f64,
+    /// Where the result goes when it can't go beside the original.
+    #[serde(default)]
+    pub fallback_dir: Option<String>,
+}
+
+/// Below these there is nothing worth watching or hearing.
+const MIN_VIDEO_KBPS: f64 = 80.0;
+const MIN_AUDIO_KBPS: f64 = 24.0;
+
+/// Bitrates that bring `secs` of `preset` in under `max_bytes`, and the
+/// picture size that still looks right at them.
+fn fit(preset: Preset, secs: f64, max_bytes: u64, short_side: Option<u32>) -> Result<Tweaks, String> {
+    if !(secs.is_finite() && secs > 0.0) {
+        return Err("Prism can't tell how long this file is, so it can't aim for a size".into());
+    }
+    let too_long = || Err("That's too long to fit in that size. Choose a larger size, or trim it".to_string());
+    // 5% kept back for the container and the encoder's overshoot.
+    let total = max_bytes as f64 * 8.0 / 1000.0 / secs * 0.95;
+    let Some(codec) = preset.video_codec() else {
+        if preset == Preset::Mp4Remux {
+            return Err("Changing only the container can't make a file smaller. Choose H.264 or HEVC".into());
+        }
+        if total < MIN_AUDIO_KBPS {
+            return too_long();
+        }
+        let usual = match preset {
+            Preset::Opus => 160.0,
+            _ => 256.0,
+        };
+        return Ok(Tweaks { audio_kbps: Some(total.min(usual) as u32), ..Default::default() });
+    };
+    let audio = if total > 1500.0 { 128.0 } else if total > 500.0 { 96.0 } else { 48.0 };
+    let video = total - audio;
+    if video < MIN_VIDEO_KBPS {
+        return too_long();
+    }
+    // HEVC looks about as good at two thirds of the rate.
+    let worth = if codec == Codec::Hevc { video * 1.5 } else { video };
+    let side = match worth as u32 {
+        0..=350 => 240,
+        351..=700 => 360,
+        701..=1300 => 480,
+        1301..=3000 => 720,
+        3001..=9000 => 1080,
+        9001..=20000 => 1440,
+        _ => 2160,
+    };
+    let side = short_side.map_or(side, |s| s.min(side));
+    // A short clip with a generous limit isn't padded out to fill it.
+    let usual = crate::encoders::kbps_for(codec, Some(side));
+    Ok(Tweaks { short_side: Some(side), video_kbps: Some((video as u32).min(usual)), audio_kbps: Some(audio as u32), ..Default::default() })
 }
 
 /// The full argument list for a conversion.
@@ -100,7 +206,7 @@ impl Preset {
 /// `encoder` is the video encoder `encoders::pick` found for the preset's
 /// codec (ignored by presets that don't encode video); `height` sizes the
 /// bitrate for encoders that only take one.
-pub fn preset_args(preset: Preset, encoder: &str, height: Option<u32>, input: &str, output: &str) -> Vec<String> {
+fn ffmpeg_args(preset: Preset, encoder: &str, height: Option<u32>, input: &str, output: &str, tweaks: &Tweaks) -> Vec<String> {
     let mut args: Vec<String> = vec![
         "-hide_banner".into(),
         "-nostdin".into(),
@@ -116,25 +222,45 @@ pub fn preset_args(preset: Preset, encoder: &str, height: Option<u32>, input: &s
         // 2026-09-26 M4). Must precede `-i` to apply to it.
         "-protocol_whitelist".into(),
         "file,pipe".into(),
-        "-i".into(),
-        input.into(),
     ];
+    // Before `-i`: seeks straight there instead of decoding up to it.
+    if tweaks.start > 0.0 {
+        args.extend(["-ss".into(), format!("{:.3}", tweaks.start)]);
+    }
+    args.extend(["-i".into(), input.into()]);
+    if let Some(length) = tweaks.length {
+        args.extend(["-t".into(), format!("{length:.3}")]);
+    }
+    if let Some(side) = tweaks.short_side {
+        // The shorter side, so a phone video turned upright shrinks the same
+        // way; never enlarged, and always even, as encoders need.
+        args.extend(["-vf".into(), format!("scale='if(gt(iw,ih),-2,min({side},trunc(iw/2)*2))':'if(gt(iw,ih),min({side},trunc(ih/2)*2),-2)'")]);
+    }
+    if tweaks.no_subtitles {
+        args.push("-sn".into());
+    }
+    let video = |codec| match tweaks.video_kbps {
+        Some(kbps) => bitrate_args(encoder, kbps),
+        None => encoder_args(encoder, codec, height, ""),
+    };
+    // A size limit sets the sound's rate too; otherwise each format's own.
+    let sound = |usual: &str| tweaks.audio_kbps.map_or_else(|| usual.to_string(), |k| format!("{k}k"));
 
     match preset {
         Preset::Mp4H264 => {
-            args.extend(encoder_args(encoder, Codec::H264, height, ""));
+            args.extend(video(Codec::H264));
             args.extend([
                 "-c:a".into(), "aac".into(),
-                "-b:a".into(), "192k".into(),
+                "-b:a".into(), sound("192k"),
                 // Lets a player start before the whole file has arrived.
                 "-movflags".into(), "+faststart".into(),
             ]);
         }
         Preset::Mp4Hevc => {
-            args.extend(encoder_args(encoder, Codec::Hevc, height, ""));
+            args.extend(video(Codec::Hevc));
             args.extend([
                 "-c:a".into(), "aac".into(),
-                "-b:a".into(), "192k".into(),
+                "-b:a".into(), sound("192k"),
                 // Without this tag QuickTime won't open an HEVC mp4 at all.
                 "-tag:v".into(), "hvc1".into(),
                 "-movflags".into(), "+faststart".into(),
@@ -147,17 +273,18 @@ pub fn preset_args(preset: Preset, encoder: &str, height: Option<u32>, input: &s
         Preset::Mp3 => args.extend([
             "-vn".into(),
             "-c:a".into(), "libmp3lame".into(),
-            "-q:a".into(), "2".into(),
+            if tweaks.audio_kbps.is_some() { "-b:a".into() } else { "-q:a".into() },
+            sound("2"),
         ]),
         Preset::M4a => args.extend([
             "-vn".into(),
             "-c:a".into(), "aac".into(),
-            "-b:a".into(), "256k".into(),
+            "-b:a".into(), sound("256k"),
         ]),
         Preset::Opus => args.extend([
             "-vn".into(),
             "-c:a".into(), "libopus".into(),
-            "-b:a".into(), "160k".into(),
+            "-b:a".into(), sound("160k"),
         ]),
     }
 
@@ -275,49 +402,211 @@ pub fn reserve_output(input: &Path, preset: Preset) -> std::io::Result<PathBuf> 
     Err(std::io::Error::other("no free name for the converted file"))
 }
 
-/// Convert a finished file, reporting through the same events a download uses.
-///
-/// The UI already understands `download-progress-{id}` and
-/// `download-complete-{id}`, so a conversion appears as another running item
-/// rather than needing a second channel and a second set of states.
-///
-/// `duration_secs` comes from the item being converted, because ffmpeg's
-/// progress stream reports a position but never a total. Zero means the
-/// percentage is left out rather than invented.
-#[tauri::command]
-pub async fn convert_file(
-    app: AppHandle,
-    id: String,
-    input: String,
+/// Reserve the result's file: beside the original, or in `fallback` when that
+/// folder can't be written to (a read-only drive, a camera's card) or isn't
+/// one Prism may open files in afterwards.
+fn reserve_somewhere(source: &Path, preset: Preset, beside: bool, fallback: Option<&Path>) -> std::io::Result<PathBuf> {
+    let first = if beside { reserve_output(source, preset) } else { Err(std::io::ErrorKind::PermissionDenied.into()) };
+    match (first, fallback) {
+        (Err(e), Some(dir)) => {
+            log::info!("convert: can't write beside the original ({e}); using the download folder");
+            std::fs::create_dir_all(dir)?;
+            reserve_output(&dir.join(source.file_name().unwrap_or_default()), preset)
+        }
+        (first, _) => first,
+    }
+}
+
+/// How one ffmpeg run ended.
+enum Pass {
+    Done,
+    Stopped,
+    Failed(PrismError),
+}
+
+/// Run ffmpeg once, reporting how far it has got.
+async fn pass(id: &str, ffmpeg: &str, args: &[String], secs: f64, on_progress: &(dyn Fn(&ConvertProgress, f64) + Send + Sync)) -> Pass {
+    let (mut events, child) = match CommandSpec::new(ffmpeg).args(args).spawn() {
+        Ok(pair) => pair,
+        Err(e) => return Pass::Failed(PrismError::new(ErrorCode::Unknown, format!("Couldn't start ffmpeg: {e}"))),
+    };
+    // Registered, or already stopped between two passes.
+    let unwanted = match running().lock() {
+        Ok(mut map) => match map.get_mut(id) {
+            Some(run) => {
+                run.child = Some(child);
+                None
+            }
+            None => Some(child),
+        },
+        Err(_) => Some(child),
+    };
+    if let Some(child) = unwanted {
+        child.kill();
+        return Pass::Stopped;
+    }
+
+    let mut state = ConvertProgress::default();
+    let mut stderr_tail = String::new();
+    let mut line = String::new();
+    let mut code: Option<i32> = None;
+    while let Some(event) = events.recv().await {
+        match event {
+            Event::Stdout(chunk) => {
+                line.push_str(&String::from_utf8_lossy(&chunk));
+                // ffmpeg writes one key=value per line; a chunk may hold
+                // several, or half of one.
+                while let Some(at) = line.find('\n') {
+                    let complete: String = line.drain(..=at).collect();
+                    if apply_progress_line(&complete, &mut state) {
+                        on_progress(&state, secs);
+                    }
+                }
+            }
+            Event::Stderr(chunk) => {
+                // Only the tail matters: ffmpeg puts the reason last.
+                stderr_tail.push_str(&String::from_utf8_lossy(&chunk));
+                if stderr_tail.len() > 4096 {
+                    let mut cut = stderr_tail.len() - 4096;
+                    while !stderr_tail.is_char_boundary(cut) {
+                        cut += 1;
+                    }
+                    stderr_tail.drain(..cut);
+                }
+            }
+            Event::Terminated(status) => {
+                code = status;
+                break;
+            }
+        }
+    }
+    // A killed ffmpeg exits non-zero, which is not a failure worth reporting
+    // as one — the user asked for it to stop.
+    let stopped = running().lock().map(|mut map| map.get_mut(id).map(|run| run.child = None).is_none()).unwrap_or(true);
+    if stopped {
+        return Pass::Stopped;
+    }
+    if code == Some(0) {
+        return Pass::Done;
+    }
+    Pass::Failed(ffmpeg_error(stderr_tail.trim()))
+}
+
+/// ffmpeg's own words, with the failures the user can act on told apart.
+fn ffmpeg_error(detail: &str) -> PrismError {
+    let lower = detail.to_lowercase();
+    if lower.contains("no space left") {
+        return PrismError::new(ErrorCode::DiskFull, "The disk is full").with_detail(detail);
+    }
+    if lower.contains("does not contain any stream") || lower.contains("matches no streams") {
+        return PrismError::new(ErrorCode::Format, "This file has nothing in it to make that format from").with_detail(detail);
+    }
+    PrismError::new(ErrorCode::Unknown, "ffmpeg couldn't convert that file").with_detail(detail)
+}
+
+/// Everything about one conversion that is settled before it runs.
+struct Plan {
+    ffmpeg: String,
+    source: PathBuf,
+    destination: PathBuf,
     preset: Preset,
-    duration_secs: f64,
-) -> Result<(), String> {
+    encoder: &'static str,
+    height: Option<u32>,
+    tweaks: Tweaks,
+    /// Length of the result, 0 when unknown.
+    secs: f64,
+    max_bytes: Option<u64>,
+}
+
+/// Run a plan, falling back where a plainer attempt can still give what was
+/// asked for: subtitles that MP4 can't hold are left out, and a result over
+/// the size limit is made again at a lower rate.
+async fn convert(id: &str, plan: &Plan, on_progress: &(dyn Fn(&ConvertProgress, f64) + Send + Sync)) -> Pass {
+    let mut tweaks = plan.tweaks.clone();
+    let mut resized = 0;
+    loop {
+        let args = ffmpeg_args(plan.preset, plan.encoder, plan.height, &plan.source.to_string_lossy(), &plan.destination.to_string_lossy(), &tweaks);
+        match pass(id, &plan.ffmpeg, &args, plan.secs, on_progress).await {
+            Pass::Failed(e) if plan.preset.extension() == "mp4" && !tweaks.no_subtitles && e.code != ErrorCode::DiskFull => {
+                log::info!("convert {id}: failed ({}); trying without subtitles", e.detail.as_deref().unwrap_or(&e.summary));
+                tweaks.no_subtitles = true;
+            }
+            Pass::Done => {
+                let size = plan.destination.metadata().map(|m| m.len()).unwrap_or(0);
+                let Some(max) = plan.max_bytes.filter(|max| size > *max) else { return Pass::Done };
+                if resized == 3 {
+                    return Pass::Failed(PrismError::new(ErrorCode::Unknown, "Prism couldn't get it under that size. Choose a larger size, or trim it"));
+                }
+                resized += 1;
+                let shrink = max as f64 / size as f64 * 0.95;
+                log::info!("convert {id}: {size} bytes is over {max}; again at {shrink:.2} of the rate");
+                let less = |k: Option<u32>, least: f64| k.map(|k| (k as f64 * shrink).max(least) as u32);
+                if tweaks.video_kbps.is_some() {
+                    tweaks.video_kbps = less(tweaks.video_kbps, MIN_VIDEO_KBPS / 2.0);
+                } else {
+                    tweaks.audio_kbps = less(tweaks.audio_kbps, 8.0);
+                }
+            }
+            other => return other,
+        }
+    }
+}
+
+/// Convert a file, reporting through the queue like any download.
+#[tauri::command]
+pub async fn convert_file(app: AppHandle, id: String, job: Job) -> Result<(), String> {
     // Taken before the first await, so a stop that arrives meanwhile is seen.
     let ticket = crate::jobs::begin(&id);
-    // Checked like every other path the webview names: inside the allowed
-    // roots, and really there. Without this the command would run ffmpeg on
-    // anything and write its output alongside, which is not a power the page
-    // is given anywhere else.
-    let input = crate::validate_open_path(&input, false, &crate::picked_dirs(&app))?;
-    crate::ledger::require_recorded(&app, &input)?;
-    let source = PathBuf::from(&input);
+    let source = PathBuf::from(crate::convert_source::allowed(&app, &job.input)?);
     if !source.is_file() {
         return Err("That file isn't there any more".into());
     }
     let ffmpeg = crate::find_ffmpeg_blocking(&app)
         .await
         .ok_or_else(|| "Converting needs ffmpeg, which isn't installed".to_string())?;
+    // Without an answer (no ffprobe beside this ffmpeg) the item's own length
+    // is used, and ffmpeg is left to say what it can't do.
+    let info = crate::encoders::probe(&ffmpeg, &source.to_string_lossy()).await.unwrap_or(SourceInfo {
+        duration_secs: job.duration_secs,
+        short_side: None,
+        has_video: true,
+        has_audio: true,
+    });
+    if job.preset.video_codec().is_some() && !info.has_video {
+        return Err("This file has no picture. Choose an audio format".into());
+    }
+    if job.preset.is_audio() && !info.has_audio {
+        return Err("This file has no sound to convert".into());
+    }
+
+    let (start, end) = crate::clip::range(job.start.as_deref(), job.end.as_deref())?;
+    let full = info.duration_secs;
+    if full > 0.0 && start >= full {
+        return Err("The start time is after the end of the file".into());
+    }
+    let stop = match end {
+        Some(end) if full > 0.0 => Some(end.min(full)),
+        end => end,
+    };
+    let secs = stop.unwrap_or(full) - start;
+    let secs = if secs.is_finite() { secs.max(0.0) } else { 0.0 };
+
+    let short_side = job.max_height.filter(|h| (100..=4320).contains(h));
+    let sized = match job.max_bytes.filter(|b| *b > 0) {
+        Some(max) => fit(job.preset, secs, max, short_side)?,
+        None => Tweaks { short_side: short_side.filter(|_| job.preset.video_codec().is_some()), ..Default::default() },
+    };
+    let tweaks = Tweaks { start, length: stop.map(|_| secs), ..sized };
 
     // The bundled ffmpeg is LGPL, so it has no x264/x265: find what it does
     // have that works on this machine (VideoToolbox, a GPU, OpenH264…).
-    let (encoder, height) = match preset.video_codec() {
-        Some(codec) => {
-            let encoder = crate::encoders::pick(&ffmpeg, codec)
-                .await
-                .ok_or_else(|| crate::encoders::missing(codec))?;
-            (encoder, crate::encoders::probe_height(&ffmpeg, &input).await)
-        }
-        None => ("", None),
+    let encoder = match job.preset.video_codec() {
+        Some(codec) => crate::encoders::pick(&ffmpeg, codec).await.ok_or_else(|| crate::encoders::missing(codec))?,
+        None => "",
+    };
+    let height = match (info.short_side, tweaks.short_side) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
     };
 
     if ticket.cancelled() {
@@ -326,115 +615,76 @@ pub async fn convert_file(
     }
     // From here the destination is this run's own file, so removing it on
     // failure can only ever remove what this run made.
-    let destination = reserve_output(&source, preset).map_err(|e| format!("Couldn't create the converted file: {e}"))?;
-    let args = preset_args(preset, encoder, height, &input, &destination.to_string_lossy());
+    let picked = crate::picked_dirs(&app);
+    let fallback = job.fallback_dir.as_deref().and_then(|d| crate::validate_download_path(d, &picked).ok()).map(PathBuf::from);
+    let beside = source.parent().is_some_and(|dir| crate::path_is_allowed(dir, &picked).is_ok());
+    let destination = reserve_somewhere(&source, job.preset, beside, fallback.as_deref())
+        .map_err(|e| format!("Couldn't create the converted file: {e}"))?;
+    let plan = Plan { ffmpeg, source, destination, preset: job.preset, encoder, height, tweaks, secs, max_bytes: job.max_bytes.filter(|b| *b > 0) };
 
-    let (mut events, child) = match CommandSpec::new(&ffmpeg).args(&args).spawn() {
-        Ok(pair) => pair,
-        Err(e) => {
-            let _ = std::fs::remove_file(&destination);
-            return Err(format!("Couldn't start ffmpeg: {e}"));
-        }
-    };
-
+    let stop = Arc::new(AtomicBool::new(false));
     if let Ok(mut map) = running().lock() {
-        map.insert(id.clone(), child);
+        map.insert(id.clone(), Running { child: None, stop, output: plan.destination.clone() });
     }
-
+    // A stop that came while the file was being made: the queue looks again
+    // once this returns (`stopped_while_starting`) and finds the entry above.
     tauri::async_runtime::spawn(async move {
-        let mut state = ConvertProgress::default();
-        let mut stderr_tail = String::new();
-        let mut line = String::new();
-        let mut code: Option<i32> = None;
-
-        while let Some(event) = events.recv().await {
-            match event {
-                Event::Stdout(chunk) => {
-                    line.push_str(&String::from_utf8_lossy(&chunk));
-                    // ffmpeg writes one key=value per line; a chunk may hold
-                    // several, or half of one.
-                    while let Some(at) = line.find('\n') {
-                        let complete: String = line.drain(..=at).collect();
-                        if apply_progress_line(&complete, &mut state) {
-                            let progress = percent(&state, duration_secs).unwrap_or(0.0);
-                            crate::queue::emit_progress(
-                                &app,
-                                &id,
-                                &DownloadProgress {
-                                    id: id.clone(),
-                                    downloaded_bytes: state.total_size,
-                                    total_bytes: 0,
-                                    progress,
-                                    speed: 0.0,
-                                    eta: 0.0,
-                                    stage: Some("processing"),
-                                },
-                            );
-                        }
-                    }
-                }
-                Event::Stderr(chunk) => {
-                    // Only the tail matters: ffmpeg puts the reason last.
-                    stderr_tail.push_str(&String::from_utf8_lossy(&chunk));
-                    if stderr_tail.len() > 4096 {
-                        let cut = stderr_tail.len() - 4096;
-                        stderr_tail.drain(..cut);
-                    }
-                }
-                Event::Terminated(status) => {
-                    code = status;
-                    break;
-                }
+        let _ticket = ticket;
+        let report = {
+            let (app, id) = (app.clone(), id.clone());
+            move |state: &ConvertProgress, secs: f64| {
+                let left = secs - state.out_time_us as f64 / 1_000_000.0;
+                crate::queue::emit_progress(
+                    &app,
+                    &id,
+                    &DownloadProgress {
+                        id: id.clone(),
+                        downloaded_bytes: state.total_size,
+                        total_bytes: 0,
+                        progress: percent(state, secs).unwrap_or(0.0),
+                        speed: 0.0,
+                        eta: if state.speed > 0.0 && left > 0.0 { left / state.speed } else { 0.0 },
+                        stage: Some("processing"),
+                    },
+                );
             }
-        }
-        // Whether it finished or was killed, it is no longer running.
-        let was_cancelled = running()
-            .lock()
-            .map(|mut map| map.remove(&id).is_none())
-            .unwrap_or(false);
-
-        // A killed ffmpeg exits non-zero, which is not a failure worth
-        // reporting as one — the user asked for it to stop.
-        let ok = !was_cancelled && code == Some(0) && destination.is_file();
+        };
+        let outcome = convert(&id, &plan, &report).await;
+        let still_wanted = running().lock().map(|mut map| map.remove(&id).is_some()).unwrap_or(true);
+        let ok = matches!(outcome, Pass::Done) && still_wanted && plan.destination.is_file();
+        let error = match outcome {
+            Pass::Failed(e) if still_wanted => Some(e),
+            _ => None,
+        };
         if ok {
-            crate::ledger::record(&app, &destination.to_string_lossy());
+            crate::ledger::record(&app, &plan.destination.to_string_lossy());
+        } else {
+            // A partial file is not a result anyone asked for.
+            let _ = std::fs::remove_file(&plan.destination);
         }
-        let size = destination.metadata().ok().map(|m| m.len());
-        let error = (!ok && !was_cancelled).then(|| {
-            let detail = stderr_tail.trim().to_string();
-            let message = if detail.is_empty() {
-                "ffmpeg couldn't convert that file".to_string()
-            } else {
-                detail
-            };
-            PrismError::new(ErrorCode::Unknown, message)
-        });
-        // A run that failed part-way leaves a partial file behind; it is not a
-        // result anyone asked for.
-        if !ok {
-            let _ = std::fs::remove_file(&destination);
-        }
-
         crate::finished::emit(
             &app,
             DownloadComplete {
                 id: id.clone(),
                 success: ok,
                 error,
-                file_path: ok.then(|| destination.to_string_lossy().into_owned()),
-                file_size: if ok { size } else { None },
+                file_path: ok.then(|| plan.destination.to_string_lossy().into_owned()),
+                file_size: if ok { plan.destination.metadata().ok().map(|m| m.len()) } else { None },
                 actual_height: None,
                 output_folder: None,
             },
         );
     });
-
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn preset_args(preset: Preset, encoder: &str, height: Option<u32>, input: &str, output: &str) -> Vec<String> {
+        ffmpeg_args(preset, encoder, height, input, output, &Tweaks::default())
+    }
 
     fn fold(lines: &[&str]) -> (ConvertProgress, usize) {
         let mut state = ConvertProgress::default();
@@ -581,5 +831,128 @@ mod tests {
         // ffmpeg can report a position slightly past the source duration.
         let p = ConvertProgress { out_time_us: 61_000_000, ..Default::default() };
         assert_eq!(percent(&p, 60.0), Some(100.0));
+    }
+
+    #[test]
+    fn a_trim_seeks_before_the_input_and_bounds_the_length() {
+        let t = Tweaks { start: 90.0, length: Some(30.5), ..Default::default() };
+        let a = ffmpeg_args(Preset::Mp4Remux, "", None, "in", "out", &t);
+        let at = |x: &str| a.iter().position(|y| y == x).unwrap();
+        assert_eq!((&*a[at("-ss") + 1], &*a[at("-t") + 1]), ("90.000", "30.500"));
+        assert!(at("-ss") < at("-i") && at("-i") < at("-t"));
+    }
+
+    #[test]
+    fn a_size_limit_sets_rates_that_add_up_to_it() {
+        for (preset, secs, mb) in [(Preset::Mp4H264, 60.0, 10), (Preset::Mp4Hevc, 600.0, 25), (Preset::Mp3, 3600.0, 50), (Preset::Mp4H264, 7200.0, 200)] {
+            let max = mb * 1_000_000;
+            let t = fit(preset, secs, max, None).unwrap();
+            let kbps = t.video_kbps.unwrap_or(0) + t.audio_kbps.unwrap();
+            assert!(kbps as f64 * 1000.0 / 8.0 * secs <= max as f64, "{preset:?} {secs}s in {mb} MB: {kbps} kbps");
+        }
+    }
+
+    #[test]
+    fn a_size_limit_that_cant_be_met_says_so() {
+        assert!(fit(Preset::Mp4H264, 7200.0, 10_000_000, None).unwrap_err().contains("too long"));
+        assert!(fit(Preset::Mp4H264, 0.0, 10_000_000, None).unwrap_err().contains("how long"));
+        assert!(fit(Preset::Mp4Remux, 60.0, 10_000_000, None).unwrap_err().contains("H.264"));
+    }
+
+    #[test]
+    fn a_generous_limit_is_not_padded_out_and_a_chosen_size_wins() {
+        let t = fit(Preset::Mp4H264, 10.0, 500_000_000, Some(720)).unwrap();
+        assert_eq!((t.short_side, t.video_kbps), (Some(720), Some(5000)));
+        let small = fit(Preset::Mp4H264, 300.0, 16_000_000, Some(1080)).unwrap();
+        assert!(small.short_side.unwrap() <= 480, "1080p at that rate would be mush: {small:?}");
+    }
+
+    #[test]
+    fn a_folder_that_cant_be_written_falls_back() {
+        let dir = std::env::temp_dir().join(format!("prism-convert-fallback-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let gone = dir.join("not-there").join("clip.mkv");
+        let out = reserve_somewhere(&gone, Preset::Mp3, true, Some(&dir.join("dl"))).unwrap();
+        assert_eq!(out, dir.join("dl").join("clip.mp3"));
+        assert!(reserve_somewhere(&gone, Preset::Mp3, true, None).is_err());
+        // Beside is possible but not allowed: the fallback is used.
+        let here = dir.join("clip.mkv");
+        assert_eq!(reserve_somewhere(&here, Preset::Mp4H264, false, Some(&dir.join("dl"))).unwrap(), dir.join("dl").join("clip.mp4"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The real thing (PRISM_TEST_FFMPEG): formats, a trim, a size limit, an
+    /// upright video, subtitles MP4 can't hold, and a stop.
+    #[test]
+    fn real_conversions() {
+        let Ok(ffmpeg) = std::env::var("PRISM_TEST_FFMPEG") else { return };
+        let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+        let dir = std::env::temp_dir().join(format!("prism-convert-real-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("s.srt"), "1\n00:00:01,000 --> 00:00:03,000\nhello\n").unwrap();
+        let make = |name: &str, size: &str, extra: &[&str]| {
+            let out = dir.join(name);
+            let mut c = std::process::Command::new(&ffmpeg);
+            c.args(["-v", "error", "-f", "lavfi", "-i", &format!("testsrc2=s={size}:r=30:d=20,noise=alls=30:allf=t"), "-f", "lavfi", "-i", "sine=d=20"]);
+            c.args(extra).args(["-c:v", "mpeg4", "-q:v", "3", "-c:a", "aac"]).arg(&out);
+            assert!(c.status().unwrap().success(), "{name}");
+            out
+        };
+        let wide = make("wide.mkv", "1920x1080", &["-i", dir.join("s.srt").to_str().unwrap(), "-map", "0", "-map", "1", "-map", "2", "-c:s", "srt"]);
+        let tall = make("tall.mkv", "1080x1920", &[]);
+        rt.block_on(async {
+            let go = |source: PathBuf, preset: Preset, tweaks: Tweaks, secs: f64, max: Option<u64>| {
+                let ffmpeg = ffmpeg.clone();
+                async move {
+                    let encoder = match preset.video_codec() {
+                        Some(c) => crate::encoders::pick(&ffmpeg, c).await.unwrap(),
+                        None => "",
+                    };
+                    let destination = reserve_output(&source, preset).unwrap();
+                    let id = destination.to_string_lossy().into_owned();
+                    running().lock().unwrap().insert(id.clone(), Running { output: destination.clone(), ..Default::default() });
+                    let plan = Plan { ffmpeg: ffmpeg.clone(), source, destination: destination.clone(), preset, encoder, height: Some(1080), tweaks, secs, max_bytes: max };
+                    let seen = Mutex::new(0.0f64);
+                    let outcome = convert(&id, &plan, &|p, secs| *seen.lock().unwrap() = percent(p, secs).unwrap_or(0.0)).await;
+                    if let Pass::Failed(e) = &outcome {
+                        panic!("{preset:?}: {e} {:?}", e.detail);
+                    }
+                    assert!(matches!(outcome, Pass::Done));
+                    let info = crate::encoders::probe(&ffmpeg, &destination.to_string_lossy()).await.unwrap();
+                    let size = destination.metadata().unwrap().len();
+                    eprintln!("{preset:?} {encoder}: {info:?} {size} bytes, last progress {:.0}%", seen.lock().unwrap());
+                    (info, size)
+                }
+            };
+            for preset in [Preset::Mp4H264, Preset::Mp4Hevc, Preset::Mp4Remux, Preset::Mp3, Preset::M4a, Preset::Opus] {
+                let (info, _) = go(wide.clone(), preset, Tweaks::default(), 20.0, None).await;
+                assert!((info.duration_secs - 20.0).abs() < 0.5 && info.has_video != preset.is_audio(), "{preset:?} {info:?}");
+            }
+            let trim = Tweaks { start: 5.0, length: Some(4.0), ..Default::default() };
+            let (info, _) = go(wide.clone(), Preset::Mp4H264, trim, 4.0, None).await;
+            assert!((info.duration_secs - 4.0).abs() < 0.3, "{info:?}");
+            for preset in [Preset::Mp4H264, Preset::Mp4Hevc, Preset::Mp3] {
+                for max in [1_000_000, 3_000_000] {
+                    let max = if preset.is_audio() { max / 10 } else { max };
+                    let (info, size) = go(tall.clone(), preset, fit(preset, 20.0, max, None).unwrap(), 20.0, Some(max)).await;
+                    assert!(size <= max, "{preset:?}: {size} is over {max}");
+                    assert!(info.short_side.is_none_or(|s| s < 1080 && s % 2 == 0), "{info:?}");
+                }
+            }
+            // A stop kills it, and the next pass never starts.
+            let id = "real-stop".to_string();
+            let destination = reserve_output(&wide, Preset::Mp4H264).unwrap();
+            running().lock().unwrap().insert(id.clone(), Running { output: destination.clone(), ..Default::default() });
+            let encoder = crate::encoders::pick(&ffmpeg, Codec::H264).await.unwrap();
+            let plan = Plan { ffmpeg: ffmpeg.clone(), source: wide.clone(), destination, preset: Preset::Mp4H264, encoder, height: None, tweaks: Tweaks::default(), secs: 20.0, max_bytes: None };
+            let stopper = async {
+                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                cancel_convert(id.clone()).await.unwrap();
+            };
+            let (outcome, ()) = tokio::join!(convert(&id, &plan, &|_, _| {}), stopper);
+            assert!(matches!(outcome, Pass::Stopped));
+        });
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -8,6 +8,7 @@ mod client_import;
 mod clip;
 mod content_index;
 mod convert;
+mod convert_source;
 mod download_manager;
 mod encoders;
 mod finished;
@@ -1849,7 +1850,7 @@ fn expand_tilde(path: &str) -> String {
 /// native folder dialog (`pick_download_dir` — external drives, NAS mounts,
 /// a symlinked Downloads). Minus `denied_subtree`, which no download or
 /// torrent file name may ever land in, whatever the destination.
-fn path_is_allowed(resolved: &std::path::Path, extra_roots: &[PathBuf]) -> Result<(), String> {
+pub(crate) fn path_is_allowed(resolved: &std::path::Path, extra_roots: &[PathBuf]) -> Result<(), String> {
     let canon = |p: &PathBuf| p.canonicalize().unwrap_or_else(|_| p.clone());
     let home = dirs::home_dir().map(|h| canon(&h));
     let mut roots: Vec<PathBuf> = Vec::new();
@@ -2824,6 +2825,8 @@ pub fn run() {
             set_progress,
             content_index::index_download,
             convert::convert_file,
+            convert_source::pick_convert_files,
+            convert_source::convert_source_info,
             convert::cancel_convert,
         ])
         .build(tauri::generate_context!())

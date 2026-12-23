@@ -33,6 +33,8 @@
   "notify": {
     "complete": "Download complete",
     "failed": "Download failed",
+    "converted": "Conversion finished",
+    "convertFailed": "Conversion failed",
     "untitled": "Download"
   }
 }

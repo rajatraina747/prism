@@ -145,6 +145,8 @@ const COMMANDS: &[&str] = &[
     "set_progress",
     "index_download",
     "convert_file",
+    "pick_convert_files",
+    "convert_source_info",
     "cancel_convert",
 ];
 

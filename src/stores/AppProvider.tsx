@@ -320,7 +320,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const current = settingsRef.current;
         if (n.kind === 'completed') {
           diagnostics.log('info', `Download completed: ${n.title}`);
-          if (current.notificationsEnabled) toast.success(t('notices.downloaded', { title: n.title }));
+          if (current.notificationsEnabled) toast.success(t(n.converted ? 'convert.done' : 'notices.downloaded', { title: n.title }));
           if (current.soundEnabled) playNotificationSound();
         } else if (n.kind === 'quality' && n.actual && n.requested) {
           diagnostics.log('warn', `Quality mismatch: requested ${n.requested}p, got ${n.actual}p`, { title: n.title });
@@ -333,7 +333,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const { suggestion, action } = problem;
           const url = queueRef.current.find(i => i.id === n.id)?.metadata.source.url;
           const signIn = browserSignIn(service, current.cookiesFromBrowser, problem, url);
-          toast.error(t('notices.failed', { title: n.title }), {
+          toast.error(t(n.converted ? 'convert.failed' : 'notices.failed', { title: n.title }), {
             description: signIn?.hint ?? suggestion,
             action: signIn
               ? { label: signIn.label, onClick: signIn.open }
@@ -382,13 +382,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // file). The default template leaves naming exactly as it was; torrents
     // keep the names their creators gave them.
     const template = settings.filenameTemplate.trim();
-    const stamped = item.kind === 'torrent' || item.settings.filenameTemplate || !template || template === '{title}'
+    const stamped = item.kind === 'torrent' || item.kind === 'convert' || item.settings.filenameTemplate || !template || template === '{title}'
       ? item
       : { ...item, settings: { ...item.settings, filenameTemplate: template } };
     // Sort it into a category, unless one was already chosen for it in the
     // details dialog. Also fixed now rather than looked up later, so editing
     // a category can't move a download that is already under way.
-    const category = stamped.settings.categoryId ? null : categoryFor(settings.categories, stamped);
+    const category = stamped.settings.categoryId || item.kind === 'convert' ? null : categoryFor(settings.categories, stamped);
     const filed = category ? applyCategory(stamped, category) : stamped;
     remote.add(filed).catch(e => toast.error(t('notices.addFailed', { title: item.metadata.title, error: errorText(e).message })));
   }, [settings.filenameTemplate, settings.categories, remote]);

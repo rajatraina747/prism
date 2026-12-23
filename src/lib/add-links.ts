@@ -1,4 +1,5 @@
 import { t } from '@/i18n';
+import { isMediaFile } from '@/stores/convert';
 // Turning whatever the user hands Prism — pasted text, a text file, a link
 // dragged from a browser, a .torrent file — into a list of addable links.
 
@@ -52,7 +53,9 @@ export async function linksFromDrop(
       } else if (TEXT_FILE_RE.test(file.name) || file.type === 'text/plain') {
         links.push(...extractLinks(await file.text()));
       } else {
-        errors.push(t('add.cantAddFile', { name: file.name }));
+        // The webview hides where a dropped file is, so it can't be converted
+        // from here; say where it can.
+        errors.push(t(isMediaFile(file.name) ? 'convert.dropHint' : 'add.cantAddFile', { name: file.name }));
       }
     }
   } else {

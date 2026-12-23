@@ -3,6 +3,15 @@ import type { CookieBrowser, MediaMetadata, DownloadItem, HistoryItem, AppPrefer
 export type { ConvertPreset };
 import type { EngineError } from '@/services/errors';
 
+export interface SourceInfo {
+  /** 0 when the file doesn't say. */
+  durationSecs: number;
+  /** The picture's shorter side. */
+  shortSide: number | null;
+  hasVideo: boolean;
+  hasAudio: boolean;
+}
+
 export type SignInState = 'signed_in' | 'signed_out' | 'blocked' | 'no_cookies' | 'locked' | 'in_use';
 
 export type ProgressCallback = (data: {
@@ -156,6 +165,12 @@ export interface IPrismService {
   /** Whether that browser's cookies are signed in to YouTube. Rejects when
    *  there was no answer (offline, engine missing), which isn't a "no". */
   checkSignIn(browser: CookieBrowser): Promise<SignInState>;
+  /** Show a dialog for files to convert. Rust remembers what was chosen;
+   *  empty when cancelled. */
+  pickConvertFiles(): Promise<{ path: string; title: string }[]>;
+  /** What a file holds. Null when it can't be read; rejects when it can't be
+   *  converted at all (gone, not Prism's, no ffmpeg). */
+  convertSourceInfo(path: string): Promise<SourceInfo | null>;
   /** macOS's Full Disk Access list. Rejects where it can't be opened. */
   openFullDiskAccess(): Promise<void>;
   /** Native folder picker; `purpose` sets its title (default: the download folder). */

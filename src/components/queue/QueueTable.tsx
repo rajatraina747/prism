@@ -3,6 +3,7 @@ import type { DownloadItem, ListDensity } from '@/types/models';
 import { StatusBadge, ProgressBar, Thumb } from '@/components/common';
 import { PiecesBar } from '@/components/queue/PiecesBar';
 import { formatBytes, formatSpeed, formatEta } from '@/services';
+import { presetName } from '@/stores/convert';
 import { FailureNote } from '@/components/common/FailureNote';
 import { INTERNAL_DRAG_TYPE } from '@/hooks/use-drop-to-add';
 import { useService } from '@/services/ServiceProvider';
@@ -13,7 +14,7 @@ import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/comp
 import {
   ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger,
 } from '@/components/ui/context-menu';
-import {
+import { FileOutput,
   Pause, Play, X, RotateCcw, Trash2, GripVertical, ArrowDownToLine, Link, Magnet, RefreshCw,
   ShieldCheck, ArrowUpToLine, ArrowDownToLine as ToBottom, FolderOpen, Info, Trash,
 } from 'lucide-react';
@@ -189,6 +190,7 @@ const QueueRow = React.memo(function QueueRow({
   const isQueued = item.status === 'queued';
   const isTerminal = item.status === 'completed' || item.status === 'canceled';
   const isTorrent = item.kind === 'torrent';
+  const isConvert = item.kind === 'convert';
   const isLive = isActive || isSeeding;
   const [showFiles, setShowFiles] = useState(false);
   const files = item.files ?? [];
@@ -253,7 +255,7 @@ const QueueRow = React.memo(function QueueRow({
         {/* Info */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <KindBadge torrent={isTorrent} />
+            <KindBadge kind={isConvert ? 'convert' : isTorrent ? 'torrent' : 'direct'} />
             <h4 className="text-xs font-medium text-foreground truncate">{item.metadata.title}</h4>
             {item.settings.categoryName && (
               <span
@@ -272,7 +274,7 @@ const QueueRow = React.memo(function QueueRow({
                 {name}
               </span>
             ))}
-            <StatusBadge status={item.status} />
+            <StatusBadge status={item.status} converting={isConvert} />
           </div>
 
           {/* Progress bar for active/paused/seeding, with the pieces map beneath for torrents */}
@@ -293,7 +295,7 @@ const QueueRow = React.memo(function QueueRow({
             'flex items-center gap-4 text-xs text-muted-foreground tabular-nums flex-wrap',
             isActive && !item.retryAt && item.stage !== 'processing' && 'h-4 content-start overflow-hidden',
           )}>
-            {item.settings.audioOnly ? (
+            {isConvert ? null : item.settings.audioOnly ? (
               <span className="text-primary/80">{t('add.batch.audioOnly')}</span>
             ) : item.settings.format ? (
               <span>{item.settings.format.resolution} · {item.settings.format.container.toUpperCase()}</span>
@@ -303,6 +305,8 @@ const QueueRow = React.memo(function QueueRow({
             )}
             {isActive && item.retryAt ? (
               <RetryCountdown at={item.retryAt} reason={item.retryReason} />
+            ) : isConvert && (isActive || isQueued) ? (
+              <ConvertStatus item={item} active={isActive} />
             ) : isActive && item.stage === 'processing' ? (
               <span className="text-primary/80">{t('queue.table.processing')}</span>
             ) : isActive && (
@@ -401,15 +405,18 @@ const QueueRow = React.memo(function QueueRow({
           {onOpenDetails && (
             <ActionButton icon={Info} onClick={() => onOpenDetails(item.id)} tooltip={t('queue.actions.details')} />
           )}
-          <ActionButton
-            icon={Link}
-            onClick={copyLink}
-            tooltip={isTorrent ? t('queue.actions.copyMagnet') : t('queue.actions.copySource')}
-          />
+          {!isConvert && (
+            <ActionButton
+              icon={Link}
+              onClick={copyLink}
+              tooltip={isTorrent ? t('queue.actions.copyMagnet') : t('queue.actions.copySource')}
+            />
+          )}
           {isTorrent && isLive && onReannounce && (
             <ActionButton icon={RefreshCw} onClick={() => onReannounce(item.id)} tooltip={t('queue.updateTracker')} />
           )}
-          {isLive && (
+          {/* A conversion can't pick up where it left off, only stop. */}
+          {isLive && !isConvert && (
             <ActionButton icon={Pause} onClick={() => onPause(item.id)} tooltip={t('queue.pause')} />
           )}
           {isPaused && (
@@ -434,7 +441,7 @@ const QueueRow = React.memo(function QueueRow({
       <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
       <ContextMenuContent className="w-56">
         {onOpenDetails && <ContextMenuItem onSelect={() => onOpenDetails(item.id)}><Info className="w-3.5 h-3.5 mr-2" />{t('queue.actions.details')}</ContextMenuItem>}
-        {isLive && <ContextMenuItem onSelect={() => onPause(item.id)}><Pause className="w-3.5 h-3.5 mr-2" />{t('queue.pause')}</ContextMenuItem>}
+        {isLive && !isConvert && <ContextMenuItem onSelect={() => onPause(item.id)}><Pause className="w-3.5 h-3.5 mr-2" />{t('queue.pause')}</ContextMenuItem>}
         {isPaused && <ContextMenuItem onSelect={() => onResume(item.id)}><Play className="w-3.5 h-3.5 mr-2" />{t('queue.resume')}</ContextMenuItem>}
         {isHeld && <ContextMenuItem onSelect={() => onResume(item.id)}><Play className="w-3.5 h-3.5 mr-2" />{t('queue.actions.start')}</ContextMenuItem>}
         {isFailed && <ContextMenuItem onSelect={() => onRetry(item.id)}><RotateCcw className="w-3.5 h-3.5 mr-2" />{t('common.retry')}</ContextMenuItem>}
@@ -448,7 +455,7 @@ const QueueRow = React.memo(function QueueRow({
         {onMoveTop && <ContextMenuItem disabled={index === 0} onSelect={() => onMoveTop(item.id)}><ArrowUpToLine className="w-3.5 h-3.5 mr-2" />{t('queue.actions.moveTop')}</ContextMenuItem>}
         {onMoveBottom && <ContextMenuItem disabled={index === count - 1} onSelect={() => onMoveBottom(item.id)}><ToBottom className="w-3.5 h-3.5 mr-2" />{t('queue.actions.moveBottom')}</ContextMenuItem>}
         <ContextMenuSeparator />
-        <ContextMenuItem onSelect={copyLink}><Link className="w-3.5 h-3.5 mr-2" />{isTorrent ? t('queue.actions.copyMagnet') : t('queue.actions.copySource')}</ContextMenuItem>
+        {!isConvert && <ContextMenuItem onSelect={copyLink}><Link className="w-3.5 h-3.5 mr-2" />{isTorrent ? t('queue.actions.copyMagnet') : t('queue.actions.copySource')}</ContextMenuItem>}
         {onShowInFolder && <ContextMenuItem onSelect={() => onShowInFolder(item.id)}><FolderOpen className="w-3.5 h-3.5 mr-2" />{t('queue.actions.showInFolder')}</ContextMenuItem>}
         <ContextMenuSeparator />
         {(isActive || isPaused || isSeeding || isQueued) && (
@@ -467,13 +474,31 @@ const QueueRow = React.memo(function QueueRow({
   );
 });
 
-function KindBadge({ torrent }: { torrent: boolean }) {
-  const Icon = torrent ? Magnet : Link;
+/** What a conversion is making, and how far along it is. The percentage is
+ * left out when the file's length isn't known. */
+function ConvertStatus({ item, active }: { item: DownloadItem; active: boolean }) {
+  const format = presetName(item.settings.convertPreset ?? 'mp4-h264');
+  if (!active) return <span>{format}</span>;
+  return (
+    <>
+      <span className="text-primary/80">
+        {item.progress > 0
+          ? t('convert.progress', { format, percent: Math.floor(item.progress) })
+          : t('convert.working', { format })}
+      </span>
+      {item.eta > 0 && <span>{t('convert.timeLeft', { time: formatEta(item.eta) })}</span>}
+    </>
+  );
+}
+
+function KindBadge({ kind }: { kind: 'torrent' | 'convert' | 'direct' }) {
+  const Icon = kind === 'torrent' ? Magnet : kind === 'convert' ? FileOutput : Link;
+  const label = kind === 'torrent' ? t('queue.table.bittorrent') : kind === 'convert' ? t('convert.badge') : t('queue.table.direct');
   return (
     <span
       className="inline-flex items-center justify-center w-4 h-4 rounded bg-secondary/70 text-muted-foreground shrink-0"
-      title={torrent ? t('queue.table.bittorrent') : t('queue.table.direct')}
-      aria-label={torrent ? t('queue.table.bittorrent') : t('queue.table.direct')}
+      title={label}
+      aria-label={label}
     >
       <Icon className="w-2.5 h-2.5" strokeWidth={2} />
     </span>

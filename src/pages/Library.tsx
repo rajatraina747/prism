@@ -4,6 +4,9 @@ import { useService } from '@/services/ServiceProvider';
 import { EmptyState, EmptyActions, Thumb, ConfirmDialog, BulkButton } from '@/components/common';
 import { torrentFilePath } from '@/stores/torrent-item';
 import { sortHistory, gridColumns, LIBRARY_SORTS, trashTarget, baseName } from '@/stores/library';
+import { ConvertDialog } from '@/components/convert/ConvertDialog';
+import { convertItem, convertSource, isMediaFile, presetName, type ConvertChoice, type ConvertSource } from '@/stores/convert';
+import { errorText } from '@/services/errors';
 import { FailureNote } from '@/components/common/FailureNote';
 import { VirtualList } from '@/components/common/VirtualList';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -12,7 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { formatBytes, isTorrentUrl } from '@/services';
 import { categoriesInUse, labelsInUse, nextSelection } from '@/stores/transfers';
-import {
+import { FileOutput,
   Clock, Search, Trash2, ListX, CheckCircle2, XCircle, Ban, RotateCcw,
   LayoutGrid, Rows3, ArrowUpDown, AlignJustify,
   FolderOpen, Play, Copy, AlertTriangle, MonitorPlay, ChevronRight, Tag, Tags, X,
@@ -72,7 +75,7 @@ function matchesTab(item: HistoryItem, tab: FilterTab, missing: Set<string>): bo
 
 /** A torrent's files with their own Play / Open / Show buttons. Inline in
  * list view; in grid view it opens in a dialog, so the card keeps its size. */
-function TorrentFiles({ item, playerAvailable }: { item: HistoryItem; playerAvailable: boolean }) {
+function TorrentFiles({ item, playerAvailable, onConvert }: { item: HistoryItem; playerAvailable: boolean; onConvert: (sources: ConvertSource[]) => void }) {
   const service = useService();
   return (
     <ul className="mt-1 space-y-0.5">
@@ -109,6 +112,17 @@ function TorrentFiles({ item, playerAvailable }: { item: HistoryItem; playerAvai
           >
             <FolderOpen className="w-3 h-3" />
           </button>
+          {isMediaFile(f.name) && (
+            <button
+              type="button"
+              onClick={() => onConvert([{ path: torrentFilePath(item, f.name), title: baseName(f.name) }])}
+              title={t('convert.action')}
+              aria-label={`${t('convert.action')} ${f.name}`}
+              className="p-1 rounded hover:bg-secondary hover:text-foreground transition-colors"
+            >
+              <FileOutput className="w-3 h-3" />
+            </button>
+          )}
         </li>
       ))}
     </ul>
@@ -240,6 +254,19 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
     toast.success(item.status === 'failed' ? t('library.page.retrying', { title: item.metadata.title }) : t('library.page.queuedAgain', { title: item.metadata.title }));
   }, [addToQueue, removeFromHistory]);
 
+  // Files the convert dialog is open for, if it is.
+  const [converting, setConverting] = useState<ConvertSource[] | null>(null);
+  const startConverting = useCallback((sources: ConvertSource[], choice: ConvertChoice) => {
+    setConverting(null);
+    for (const s of sources) addToQueue(convertItem(s, choice, preferences.defaultSaveFolder));
+    toast.success(t('convert.queued', { count: sources.length, title: sources[0].title }));
+  }, [addToQueue, preferences.defaultSaveFolder]);
+  const pickAndConvert = useCallback(() => {
+    service.pickConvertFiles()
+      .then(files => { if (files.length > 0) setConverting(files); })
+      .catch(e => toast.error(t('convert.pickFailed', { error: errorText(e).message })));
+  }, [service]);
+
   const categories = useMemo(() => categoriesInUse(items), [items]);
   // Survives a category being cleared out of the library entirely.
   const activeCategory = category && categories.some(c => c.id === category) ? category : null;
@@ -326,6 +353,10 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
   // Only what is both selected and currently visible: a filter or tab change
   // shouldn't act on rows the user can no longer see.
   const selectedItems = useMemo(() => sorted.filter(i => selected.has(i.id)), [sorted, selected]);
+  const convertible = useMemo(
+    () => selectedItems.flatMap(i => (missing.has(i.id) ? [] : convertSource(i) ?? [])),
+    [selectedItems, missing],
+  );
   const clearSelection = useCallback(() => { setSelected(new Set()); setAnchor(null); }, []);
 
   const revealSelected = useCallback(() => {
@@ -459,6 +490,13 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
               </button>
             </>
           )}
+          <button
+            type="button"
+            onClick={pickAndConvert}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors active:scale-[0.97]"
+          >
+            <FileOutput className="w-3 h-3" /> {t('convert.pick')}
+          </button>
           {playerAvailable && <PlayFileMenu />}
           {inTab.length > 0 && (
             <button
@@ -551,6 +589,7 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
           <div className="flex items-center gap-2 mb-2 px-3 py-1.5 rounded-lg bg-primary/8 border border-primary/20 text-xs animate-fade-in">
             <span className="text-foreground tabular-nums">{t('queue.selected', { count: selectedItems.length })}</span>
             <BulkButton icon={RotateCcw} label={t('library.page.downloadAgain')} onClick={() => selectedItems.forEach(requeue)} />
+            {convertible.length > 0 && <BulkButton icon={FileOutput} label={t('convert.action')} onClick={() => setConverting(convertible)} />}
             <BulkButton icon={FolderOpen} label={t('library.page.showInFolder')} onClick={revealSelected} />
             <BulkButton icon={ListX} label={t('library.page.remove')} onClick={removeSelected} />
             {trashTargets.length > 0 && (
@@ -610,6 +649,7 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
                   onSelect={onSelect}
                   onToggleExpanded={toggleExpanded}
                   onRequeue={requeue}
+                  onConvert={setConverting}
                   onRemove={removeFromHistory}
                 />
               )}
@@ -617,6 +657,10 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
           )}
         </TabsContent>
       </Tabs>
+
+      {converting && (
+        <ConvertDialog sources={converting} onClose={() => setConverting(null)} onConvert={choice => startConverting(converting, choice)} />
+      )}
 
       <ConfirmDialog
         open={confirmClear}
@@ -651,7 +695,7 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
 
 const LibraryRow = React.memo(function LibraryRow({
   item, expanded, playerAvailable, labelNames, selected, density = 'comfortable', grid = false,
-  onSelect, onToggleExpanded, onRequeue, onRemove, missing = false,
+  onSelect, onToggleExpanded, onRequeue, onConvert, onRemove, missing = false,
 }: {
   item: HistoryItem;
   /** Its file has been moved or deleted outside Prism. */
@@ -666,11 +710,14 @@ const LibraryRow = React.memo(function LibraryRow({
   onSelect?: (id: string, mods: { shift: boolean; meta: boolean }) => void;
   onToggleExpanded: (id: string) => void;
   onRequeue: (item: HistoryItem) => void;
+  onConvert: (sources: ConvertSource[]) => void;
   onRemove: (id: string) => void;
 }) {
   const service = useService();
   const isTorrent = isTorrentUrl(item.metadata.source.url);
   const isFailed = item.status === 'failed';
+  const source = missing ? null : convertSource(item);
+  const again = item.settings.convertPreset ? t('convert.again') : t('library.page.downloadAgain');
 
   // A click on one of the row's own controls is that control's, not a
   // selection — the same rule the Transfers rows follow.
@@ -734,7 +781,8 @@ const LibraryRow = React.memo(function LibraryRow({
               const label = actual ?? requested;
               return label ? <span>{label}</span> : null;
             })()}
-            {item.settings.audioOnly && <span>{t('library.tabs.audio')}</span>}
+            {item.settings.convertPreset && <span>{presetName(item.settings.convertPreset)}</span>}
+            {item.settings.audioOnly && !item.settings.convertPreset && <span>{t('library.tabs.audio')}</span>}
             {item.settings.categoryName && (
               <span className="px-1.5 rounded bg-secondary text-secondary-foreground">{item.settings.categoryName}</span>
             )}
@@ -773,7 +821,7 @@ const LibraryRow = React.memo(function LibraryRow({
                 <ChevronRight className={cn('w-3 h-3 transition-transform', expanded && 'rotate-90')} />
                 {item.files.length} {item.files.length === 1 ? 'file' : 'files'}
               </button>
-              {expanded && <TorrentFiles item={item} playerAvailable={playerAvailable} />}
+              {expanded && <TorrentFiles item={item} playerAvailable={playerAvailable} onConvert={onConvert} />}
             </div>
           )}
         </div>
@@ -818,7 +866,12 @@ const LibraryRow = React.memo(function LibraryRow({
                     <FolderOpen className="w-3.5 h-3.5" />
                   </button>
                 )}
-                <button
+                {source && (
+                  <button type="button" onClick={() => onConvert([source])} title={t('convert.action')} aria-label={t('convert.action')} className={iconButton}>
+                    <FileOutput className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                {!item.settings.convertPreset && <button
                   type="button"
                   onClick={() => service.copyToClipboard(item.metadata.source.url).then(() => toast.success(t('library.page.urlCopied'))).catch(() => toast.error(t('library.page.copyFailed')))}
                   title={t('library.page.copySourceUrl')}
@@ -826,13 +879,13 @@ const LibraryRow = React.memo(function LibraryRow({
                   className={iconButton}
                 >
                   <Copy className="w-3.5 h-3.5" />
-                </button>
+                </button>}
               </>
             );
           })()}
           {/* Failed rows retry from their failure note. */}
           {!isFailed && (
-            <button type="button" onClick={() => onRequeue(item)} title={t('library.page.downloadAgain')} aria-label={t('library.page.downloadAgain')} className={iconButton}>
+            <button type="button" onClick={() => onRequeue(item)} title={again} aria-label={again} className={iconButton}>
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
           )}
@@ -857,7 +910,7 @@ const LibraryRow = React.memo(function LibraryRow({
               <DialogDescription>{t('queue.table.files', { count: (item.files ?? []).length })}</DialogDescription>
             </DialogHeader>
             <div className="max-h-[60vh] overflow-y-auto">
-              <TorrentFiles item={item} playerAvailable={!!playerAvailable} />
+              <TorrentFiles item={item} playerAvailable={!!playerAvailable} onConvert={s => { setFilesOpen(false); onConvert(s); }} />
             </div>
           </DialogContent>
         </Dialog>

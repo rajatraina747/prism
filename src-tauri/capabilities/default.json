@@ -86,6 +86,8 @@
     "allow-take-opened-media",
     "allow-open-external",
     "allow-open-in-browser",
+    "allow-pick-convert-files",
+    "allow-convert-source-info",
     "allow-check-sign-in",
     "allow-open-full-disk-access",
     "allow-show-in-folder",

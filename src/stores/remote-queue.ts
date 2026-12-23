@@ -28,6 +28,8 @@ export interface QueueNotice {
   kind: 'completed' | 'failed' | 'quality' | 'skipped';
   id: string;
   title: string;
+  /** A conversion, not a download. */
+  converted?: boolean;
   message?: string;
   engineCode?: import('@/services/errors').EngineErrorCode;
   requested?: number;
