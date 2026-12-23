@@ -442,7 +442,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     for (const [id, actions] of byId) {
       const item = queueRef.current.find(i => i.id === id);
       if (!item) continue;
-      const [next] = actions.reduce((q, a) => queueReducer(q, a), [item]);
+      const [next] = actions.reduce<DownloadItem[]>((q, a) => queueReducer(q, a), [item]);
       if (JSON.stringify(next.settings) !== JSON.stringify(item.settings)) {
         remote.setSettings(item.id, next.settings, item.status).catch(reportQueueError);
       }
