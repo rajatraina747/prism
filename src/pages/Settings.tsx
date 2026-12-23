@@ -7,6 +7,7 @@ import { diagnostics } from '@/services/diagnostics';
 import { formatReleaseNotes, generateId, isSameFolder } from '@/services';
 import { QUALITY_CHOICES, type DownloadCategory } from '@/types/models';
 import { Panel, ConfirmDialog, CommitInput } from '@/components/common';
+import { PresetList } from './settings/PresetList';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { DAY_NAMES } from '@/stores/schedule';
@@ -239,6 +240,9 @@ export default function Settings() {
                     options={AUDIO_QUALITIES.map(q => ({ value: q, label: audioQualityLabel(q) }))}
                     onChange={v => updatePreference('audioQuality', v)}
                   />
+                </SettingRow>
+                <SettingRow label={t('presets.settings.label')} description={t('presets.settings.description')}>
+                  <PresetList />
                 </SettingRow>
                 <SettingRow label={t('settings.page.keepOriginalContainer')} help={HELP.container} description={t('settings.page.offEveryVideoBecomesMp4')}>
                   <Toggle checked={p.keepOriginalContainer} onChange={v => updatePreference('keepOriginalContainer', v)} />
