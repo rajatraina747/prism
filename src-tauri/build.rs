@@ -138,6 +138,7 @@ const COMMANDS: &[&str] = &[
     "player_seek",
     "player_set",
     "when_done",
+    "page_saved",
     "storage_summary",
     "move_to_trash",
     "rss_fetch",

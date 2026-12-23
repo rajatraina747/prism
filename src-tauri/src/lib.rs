@@ -1283,7 +1283,7 @@ async fn when_done(app: AppHandle, action: String) -> Result<(), String> {
     // Quitting is in-process; there is no command for it.
     if action == "quit" {
         log::info!("when-done: quitting");
-        app.exit(0);
+        lifecycle::quit_now(&app).await;
         return Ok(());
     }
     let (program, args) = when_done_command(&action)?;
@@ -2818,6 +2818,7 @@ pub fn run() {
             player::player_seek,
             player::player_set,
             when_done,
+            lifecycle::page_saved,
             storage_summary,
             move_to_trash,
             rss::rss_fetch,

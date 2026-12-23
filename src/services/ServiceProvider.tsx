@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
 import type { IPrismService } from './types';
+import { errorText } from './errors';
 import { MockPrismService } from './mock';
 import { publicAsset } from "@/lib/public-asset";
 import { t } from '@/i18n';
@@ -42,9 +43,37 @@ export function StaticServiceProvider({ service, children }: { service: IPrismSe
 export function ServiceProvider({ children }: { children: ReactNode }) {
   const [service, setService] = useState<IPrismService | null>(null);
 
+  const [failure, setFailure] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
-    createService().then(setService);
-  }, []);
+    let live = true;
+    createService()
+      .then(s => { if (live) setService(s); })
+      .catch(e => {
+        console.error('Prism could not start', e);
+        if (live) setFailure(errorText(e).message);
+      });
+    return () => { live = false; };
+  }, [attempt]);
+
+  if (failure !== null) {
+    return (
+      <div role="alert" className="flex h-screen w-full flex-col items-center justify-center gap-3 bg-background p-8 text-center">
+        <img src={publicAsset("logo-nobg.webp")} alt="" className="w-10 h-10" />
+        <h1 className="text-sm font-medium text-foreground">{t('common.startFailed.title')}</h1>
+        <p className="max-w-[420px] break-words text-xs text-muted-foreground">{failure}</p>
+        <p className="max-w-[420px] text-xs text-muted-foreground">{t('common.startFailed.hint')}</p>
+        <button
+          type="button"
+          onClick={() => { setFailure(null); setAttempt(n => n + 1); }}
+          className="px-4 py-2 rounded-lg bg-primary text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+        >
+          {t('common.tryAgain')}
+        </button>
+      </div>
+    );
+  }
 
   if (!service) {
     // Minimal loading state while service initializes
