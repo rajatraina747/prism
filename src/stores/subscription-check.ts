@@ -197,6 +197,15 @@ export function entryToDownloadItem(
   return ownFolder ? { ...filed, settings: { ...filed.settings, destination: ownFolder } } : filed;
 }
 
+/** The name to show for a feed. Lists without a title were called
+ * "Playlist (286 videos)", and a subscription kept that for good; the first
+ * check that learns the real name replaces it. Any other name stays. */
+export function betterTitle(current: string, found: string | undefined): string {
+  const placeholder = /^Playlist \(\d+ videos\)$/;
+  const name = found?.trim();
+  return name && placeholder.test(current) && !placeholder.test(name) ? name : current;
+}
+
 /** Which fetcher to try first for a feed URL.
  *
  * Only a guess, and deliberately a cheap one: the caller falls back to the

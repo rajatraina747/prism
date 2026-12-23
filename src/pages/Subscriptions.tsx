@@ -5,8 +5,10 @@ import { toast } from 'sonner';
 import { useSettings } from '@/stores/AppProvider';
 import { useService } from '@/services/ServiceProvider';
 import { QUALITY_CHOICES, type DefaultQuality, type Subscription } from '@/types/models';
-import { Rss, RefreshCw, Trash2, Music, Video, Loader2, AlertTriangle, Pause, Play, SlidersHorizontal, FolderOpen } from 'lucide-react';
+import { Rss, RefreshCw, Trash2, Music, Video, Loader2, Pause, Play, SlidersHorizontal, FolderOpen } from 'lucide-react';
 import { DisabledReason } from '@/components/common/DisabledReason';
+import { FailureNote } from '@/components/common/FailureNote';
+import { classifyError, conciseError, errorText, type EngineErrorCode } from '@/services/errors';
 import { t } from '@/i18n';
 
 /** A comma-separated list of words, edited as plain text.
@@ -182,7 +184,9 @@ export default function Subscriptions() {
       await addSubscription(trimmed);
       setUrl('');
     } catch (e) {
-      setAddError(typeof e === 'string' ? e : e instanceof Error ? e.message : t('subscriptions.unreadable'));
+      const { message, engineCode } = errorText(e, t('subscriptions.unreadable'));
+      // The advice only when the engine said what kind of failure it was.
+      setAddError(engineCode && engineCode !== 'unknown' ? classifyError(message, engineCode).suggestion : conciseError(message));
     } finally {
       setAdding(false);
     }
@@ -283,10 +287,16 @@ export default function Subscriptions() {
                     <SubscriptionOptions sub={sub} onChange={patch => updateSubscription(sub.id, patch)} />
                   )}
                   {sub.lastError && (
-                    <div className="mt-1.5 flex items-center gap-1.5 text-xs text-destructive">
-                      <AlertTriangle className="w-3 h-3 shrink-0" />
-                      <span className="truncate">{sub.lastError}</span>
-                    </div>
+                    <FailureNote
+                      error={{
+                        code: 'CHECK_FAILED',
+                        message: sub.lastError,
+                        category: 'unknown',
+                        timestamp: sub.lastCheckedAt ?? sub.addedAt,
+                        engineCode: sub.lastErrorCode as EngineErrorCode | undefined,
+                      }}
+                      onRetry={() => void checkNow(sub.id)}
+                    />
                   )}
                 </div>
                 <div className="flex items-center gap-1 shrink-0">

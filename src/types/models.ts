@@ -605,6 +605,8 @@ export interface Subscription {
   seenUrls: string[];
   lastCheckedAt?: string;
   lastError?: string;
+  /** Rust's code for that error (`EngineErrorCode`), which picks the advice. */
+  lastErrorCode?: string;
   // Which of a feed's videos to actually take. Matched against the title and
   // the URL — a flat feed entry carries nothing else to match on. Absent (or
   // empty) means take everything, so older subscriptions are unaffected.
