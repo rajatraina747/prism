@@ -379,7 +379,13 @@ fn start_engine(app: &AppHandle, item: Item, quiet_hours_limit: Option<u64>) {
         let st = |k: &str| settings.get(k).and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
         let flag = |k: &str| settings.get(k).and_then(Value::as_bool).unwrap_or(false);
         let dest = st("destination").unwrap_or_else(|| "~/Downloads/Prism".into());
-        let speed = quiet_hours_limit.or_else(|| settings.get("speedLimit").and_then(Value::as_u64).filter(|b| *b > 0));
+        // The item's own limit and quiet hours' cap, whichever is slower:
+        // quiet hours mustn't speed up a download limited on purpose.
+        let own = settings.get("speedLimit").and_then(Value::as_u64).filter(|b| *b > 0);
+        let speed = match (quiet_hours_limit, own) {
+            (Some(q), Some(o)) => Some(q.min(o)),
+            (q, o) => q.or(o),
+        };
         log::info!("queue: starting {id} ({})", rules::kind(&item));
 
         let result: Result<(), (String, Option<String>)> = match rules::kind(&item) {

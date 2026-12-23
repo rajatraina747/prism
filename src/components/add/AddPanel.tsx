@@ -20,7 +20,7 @@ import { COOKIES_SETTINGS_PATH, ENGINE_SETTINGS_PATH } from '@/lib/nav-bus';
 import { classifyError, conciseError, errorText, type ErrorText } from '@/services/errors';
 import { Loader2, Film, ListMusic } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { buildItem } from '@/stores/build-item';
+import { applyAddOptions, buildItem } from '@/stores/build-item';
 import { BATCH_LOOKUPS, pickFormatForQuality, qualityToFormat, buildDirectItem, watchWithListInfo, describeExternalLink, playlistEntryItem, mayBeVideo } from './add-items';
 import { BatchOptions } from './BatchOptions';
 import { t } from '@/i18n';
@@ -96,9 +96,10 @@ export function AddPanel() {
       setExternalLinks(q => [...q, ...urls.filter(u => !q.includes(u))]);
       return;
     }
-    // Several links at once (Add sheet, a drop): the batch flow, which
-    // parses and queues each with the selected preset.
-    if (urls.length > 1) {
+    // Several links at once (Add sheet, a drop), or one that came with
+    // choices (a file link with its checksum): the batch flow, which parses
+    // and queues each with them.
+    if (urls.length > 1 || choice) {
       handleBatchSubmitRef.current(urls, choice);
       return;
     }
@@ -243,7 +244,7 @@ export function AddPanel() {
   }, [service, preferences.defaultSaveFolder, preferences.bandwidthLimit, addToQueue]);
   downloadAsFileRef.current = downloadAsFile;
 
-  const runBatch = useCallback(async (urls: string[], { audioOnly, quality: batchQuality, audioQuality: chosenAudio }: BatchChoice) => {
+  const runBatch = useCallback(async (urls: string[], { audioOnly, quality: batchQuality, audioQuality: chosenAudio, options }: BatchChoice) => {
     const audioQuality = audioOnly ? chosenAudio ?? preferences.audioQuality : undefined;
     setParseError(null);
     setBatchProgress({ total: urls.length, done: 0 });
@@ -280,14 +281,14 @@ export function AddPanel() {
           continue;
         }
         if (isTorrentUrl(urls[i])) {
-          const t = buildTorrentItem(urls[i], preferences.defaultSaveFolder);
+          const t = applyAddOptions(buildTorrentItem(urls[i], preferences.defaultSaveFolder), options);
           added.push(t);
           addToQueue(t);
           setBatchProgress({ total: urls.length, done: i + 1 });
           continue;
         }
         if (isDirectFileUrl(urls[i])) {
-          const d = buildDirectItem(urls[i], preferences.defaultSaveFolder, speedLimitBytes || undefined);
+          const d = applyAddOptions(buildDirectItem(urls[i], preferences.defaultSaveFolder, speedLimitBytes || undefined), options);
           added.push(d);
           addToQueue(d);
           setBatchProgress({ total: urls.length, done: i + 1 });
@@ -302,7 +303,7 @@ export function AddPanel() {
               skipped++;
               continue;
             }
-            const item = playlistEntryItem(entry, listFormat, preferences.defaultSaveFolder, speedLimitBytes || undefined, audioOnly, audioQuality);
+            const item = applyAddOptions(playlistEntryItem(entry, listFormat, preferences.defaultSaveFolder, speedLimitBytes || undefined, audioOnly, audioQuality), options);
             added.push(item);
             addToQueue(item);
           }
@@ -317,7 +318,7 @@ export function AddPanel() {
           if (probe.contentType?.toLowerCase().startsWith('text/html')) {
             failed++;
           } else {
-            const d = buildDirectItem(urls[i], preferences.defaultSaveFolder, speedLimitBytes || undefined, probe.filename);
+            const d = applyAddOptions(buildDirectItem(urls[i], preferences.defaultSaveFolder, speedLimitBytes || undefined, probe.filename), options);
             if (probe.size) d.totalBytes = probe.size;
             added.push(d);
             addToQueue(d);
@@ -333,7 +334,7 @@ export function AddPanel() {
           continue;
         }
         const format = audioOnly ? null : pickFormatForQuality(metadata.formats, batchQuality) || metadata.formats[0];
-        const item = buildItem({
+        const item = applyAddOptions(buildItem({
           metadata,
           settings: {
             format,
@@ -344,7 +345,7 @@ export function AddPanel() {
             audioQuality,
           },
           totalBytes: format?.fileSize,
-        });
+        }), options);
         added.push(item);
         addToQueue(item);
       } catch {
@@ -425,7 +426,7 @@ export function AddPanel() {
     const format = qualityToFormat(choice.quality);
 
     for (const entry of entries) {
-      addToQueue(playlistEntryItem(entry, format, preferences.defaultSaveFolder, speedLimitBytes || undefined, choice.audioOnly, choice.audioQuality ?? preferences.audioQuality));
+      addToQueue(applyAddOptions(playlistEntryItem(entry, format, preferences.defaultSaveFolder, speedLimitBytes || undefined, choice.audioOnly, choice.audioQuality ?? preferences.audioQuality), choice.options));
     }
 
     setShowPlaylistModal(false);

@@ -9,6 +9,8 @@ import { useSettings } from '@/stores/AppProvider';
 import type { BatchChoice } from '@/types/models';
 import { BatchOptions } from './BatchOptions';
 import { mayBeVideo } from './add-items';
+import { AddOptionsFields } from './AddOptionsFields';
+import { isDirectFileUrl } from '@/services';
 import { t } from '@/i18n';
 
 export const MOD_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
@@ -33,6 +35,10 @@ export function AddSheet({ open, onOpenChange, onAdd }: {
   );
   const [choice, setChoice] = useState(defaultChoice);
   const askHow = links.length > 1 && links.some(mayBeVideo);
+  // One file link: it skips the details dialog, so its options (the checksum
+  // above all) are asked here. Several links without a video: options only.
+  const singleFile = links.length === 1 && isDirectFileUrl(links[0]);
+  const optionsOnly = !askHow && (singleFile || links.length > 1);
 
   React.useEffect(() => {
     if (!open) {
@@ -43,7 +49,7 @@ export function AddSheet({ open, onOpenChange, onAdd }: {
 
   const submit = (list: string[]) => {
     if (list.length === 0) return;
-    onAdd(list, list.length > 1 ? choice : undefined);
+    onAdd(list, list.length > 1 || singleFile ? choice : undefined);
     onOpenChange(false);
   };
 
@@ -103,6 +109,9 @@ export function AddSheet({ open, onOpenChange, onAdd }: {
         />
 
         {askHow && <BatchOptions value={choice} onChange={setChoice} />}
+        {optionsOnly && (
+          <AddOptionsFields value={choice.options ?? {}} onChange={options => setChoice({ ...choice, options })} checksum={singleFile} />
+        )}
 
         <div className="flex items-center gap-2 flex-wrap">
           <button

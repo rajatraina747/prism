@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { DEFAULT_PREFERENCES, QUALITY_CHOICES, type BatchChoice, type DefaultQuality } from '@/types/models';
 import { t } from '@/i18n';
 import { AudioQualitySelect } from './AudioQualitySelect';
+import { AddOptionsFields } from './AddOptionsFields';
 
 const kindClass = (on: boolean) => cn(
   'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors active:scale-[0.97] border',
@@ -13,6 +14,7 @@ const kindClass = (on: boolean) => cn(
  * a list or batch. */
 export function BatchOptions({ value, onChange }: { value: BatchChoice; onChange: (choice: BatchChoice) => void }) {
   return (
+    <div className="space-y-2">
     <div className="flex items-center gap-2 flex-wrap">
       <button type="button" aria-pressed={!value.audioOnly} onClick={() => onChange({ ...value, audioOnly: false })} className={kindClass(!value.audioOnly)}>
         <Film className="w-3 h-3" /> {t('add.batch.video')}
@@ -37,6 +39,8 @@ export function BatchOptions({ value, onChange }: { value: BatchChoice; onChange
           onChange={audioQuality => onChange({ ...value, audioQuality })}
         />
       )}
+    </div>
+    <AddOptionsFields value={value.options ?? {}} onChange={options => onChange({ ...value, options })} />
     </div>
   );
 }
