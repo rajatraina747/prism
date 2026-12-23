@@ -10,11 +10,10 @@
 export function createLatestWriter<T>(
   write: (value: T) => Promise<void>,
   onError: (error: unknown) => void,
-): (value: T) => void {
-  let running = false;
+): (value: T) => Promise<void> {
+  let running: Promise<void> | null = null;
   let waiting: { value: T } | null = null;
   const drain = async () => {
-    running = true;
     while (waiting) {
       const { value } = waiting;
       waiting = null;
@@ -24,11 +23,13 @@ export function createLatestWriter<T>(
         onError(e);
       }
     }
-    running = false;
+    running = null;
   };
+  // Settles once this value, or a newer one, has been written (or failed).
   return (value: T) => {
     waiting = { value };
-    if (!running) void drain();
+    running ??= drain();
+    return running;
   };
 }
 

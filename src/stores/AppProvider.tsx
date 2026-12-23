@@ -7,6 +7,7 @@ import { installAppUpdate } from '@/stores/app-update';
 import { mergeHistory, mergeSettings } from '@/stores/backup';
 import { applyCategory, categoryFor } from '@/stores/categories';
 import { migrateSettings } from '@/stores/settings-migrations';
+import { useDebouncedSave } from '@/lib/pending-saves';
 import { hydrateStats, recordCompletion, backfillFromHistory, resetStats as freshStats, type Stats } from '@/stores/stats';
 import { whenDoneLabel } from '@/stores/completion';
 import { syncCrashReporting } from '@/services/crash-reporting';
@@ -190,20 +191,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // History is rewritten in full on every completion (and can hold 2,000
   // rows) — debounce it like the queue so a burst of finishing playlist items
   // doesn't serialize the file once per item.
-  useEffect(() => {
-    const t = setTimeout(() => service.persistence.saveHistory(history), 300);
-    return () => clearTimeout(t);
-  }, [history, service]);
+  useDebouncedSave(history, service.persistence.saveHistory);
   // Settings too: text fields (proxy URL, tracker list) change on every
   // keystroke, and each change used to rewrite settings.json.
-  useEffect(() => {
-    const t = setTimeout(() => service.persistence.saveSettings(settings), 300);
-    return () => clearTimeout(t);
-  }, [settings, service]);
-  useEffect(() => {
-    const t = setTimeout(() => service.persistence.saveStats(stats), 300);
-    return () => clearTimeout(t);
-  }, [stats, service]);
+  useDebouncedSave(settings, service.persistence.saveSettings);
+  useDebouncedSave(stats, service.persistence.saveStats);
 
   // Seed the counters from whatever history exists, once. Older downloads are
   // the only record of themselves, and history is forgotten as it grows past
