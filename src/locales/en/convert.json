@@ -19,7 +19,7 @@
   "trimTo": "Keep to",
   "of": "of {{duration}}",
   "remuxTrim": "Without re-encoding, the cut lands on the nearest key frame, which can be a few seconds off.",
-  "keepsOriginal": "The original is kept. The new file goes beside it.",
+  "keepsOriginal": "The original is kept. The new file goes beside it, or in your download folder if Prism can't save there.",
   "unread": "Prism couldn't read this file's details, but it can still try.",
   "start": "Convert",
   "tooLong": "That's too long to fit in that size. Choose a larger size, or trim it",
