@@ -4,6 +4,8 @@ import { DEFAULT_PREFERENCES, QUALITY_CHOICES, type BatchChoice, type DefaultQua
 import { t } from '@/i18n';
 import { AudioQualitySelect } from './AudioQualitySelect';
 import { AddOptionsFields } from './AddOptionsFields';
+import { PresetPicker } from './PresetPicker';
+import { applyPreset, presetChoice } from '@/stores/presets';
 
 const kindClass = (on: boolean) => cn(
   'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors active:scale-[0.97] border',
@@ -15,6 +17,7 @@ const kindClass = (on: boolean) => cn(
 export function BatchOptions({ value, onChange }: { value: BatchChoice; onChange: (choice: BatchChoice) => void }) {
   return (
     <div className="space-y-2">
+    <PresetPicker current={presetChoice(value)} onPick={preset => onChange(applyPreset(value, preset))} />
     <div className="flex items-center gap-2 flex-wrap">
       <button type="button" aria-pressed={!value.audioOnly} onClick={() => onChange({ ...value, audioOnly: false })} className={kindClass(!value.audioOnly)}>
         <Film className="w-3 h-3" /> {t('add.batch.video')}

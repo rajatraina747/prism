@@ -3,6 +3,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { PlaylistModal, PRESELECT_LIMIT } from '../media-details/PlaylistModal';
 import type { PlaylistInfo } from '@/types/models';
 
+// The preset menu reads the saved presets; none here.
+vi.mock('@/stores/AppProvider', () => ({
+  useSettings: () => ({ preferences: { presets: [] }, updatePreference: vi.fn() }),
+}));
+
 function list(n: number): PlaylistInfo {
   return {
     title: `List of ${n}`,

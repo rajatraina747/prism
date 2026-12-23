@@ -1,0 +1,23 @@
+{
+  "label": "Preset",
+  "none": "None",
+  "unnamed": "Unnamed",
+  "saveAs": "Save as preset",
+  "name": "Preset name",
+  "save": "Save",
+  "replace": "Replace",
+  "nameFirst": "Type a name first",
+  "saved": "Saved the preset “{{name}}”",
+  "keeps": "Keeps the quality and, from More options, hold, when it finishes and speed limit.",
+  "hold": "Hold",
+  "speed": "{{mbps}} MB/s",
+  "unlimited": "Unlimited speed",
+  "settings": {
+    "label": "Presets",
+    "description": "Saved choices for adding downloads. Make one with “Save as preset” in the window that asks how to download",
+    "empty": "None saved yet",
+    "nameOf": "Preset {{n}} name",
+    "remove": "Remove preset {{name}}",
+    "taken": "There is already a preset called “{{name}}”"
+  }
+}

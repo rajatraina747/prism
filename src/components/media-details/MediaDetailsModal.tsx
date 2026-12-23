@@ -1,7 +1,7 @@
 import { IS_MAC } from '@/lib/platform';
 import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import type { AddOptions, AudioQuality, MediaMetadata, DownloadItem, FormatOption } from '@/types/models';
+import { qualityFromStored, type AddOptions, type AudioQuality, type BatchChoice, type DefaultQuality, type MediaMetadata, type DownloadItem, type FormatOption } from '@/types/models';
 import { formatBytes, formatDuration, sanitizeFilename } from '@/services';
 import { useSettings } from '@/stores/AppProvider';
 import { useService } from '@/services/ServiceProvider';
@@ -16,6 +16,9 @@ import { DisabledReason } from '@/components/common/DisabledReason';
 import { t } from '@/i18n';
 import { AudioQualitySelect } from '@/components/add/AudioQualitySelect';
 import { AddOptionsFields } from '@/components/add/AddOptionsFields';
+import { PresetPicker } from '@/components/add/PresetPicker';
+import { pickFormatForQuality } from '@/components/add/add-items';
+import { applyPreset, presetChoice, type PresetChoice } from '@/stores/presets';
 import { audioExtension, audioHint, sourceLabel } from '@/lib/audio-quality';
 
 const SUBTITLE_LANGUAGES = [
@@ -45,6 +48,9 @@ export function MediaDetailsModal({ open, onClose, metadata, onAddToQueue, prefe
   const { preferences } = useSettings();
   const service = useService();
   const [selectedFormat, setSelectedFormat] = useState<FormatOption | null>(null);
+  // The quality a preset asked for, which this video may not have: the row
+  // picked for it can be lower. Forgotten once a row is picked by hand.
+  const [presetQuality, setPresetQuality] = useState<DefaultQuality | null>(null);
   const [filename, setFilename] = useState('');
   const [startImmediately, setStartImmediately] = useState(true);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -69,6 +75,8 @@ export function MediaDetailsModal({ open, onClose, metadata, onAddToQueue, prefe
         pick = metadata.formats.find(f => f.resolution === preferredResolution) || null;
       }
       setSelectedFormat(pick || metadata.formats[0] || null);
+      setPresetQuality(null);
+      setStartImmediately(true);
       setFilename(sanitizeFilename(metadata.title));
       setAudioOnly(false);
       setAudioQuality(preferences.audioQuality);
@@ -89,6 +97,25 @@ export function MediaDetailsModal({ open, onClose, metadata, onAddToQueue, prefe
   const source = sourceLabel(metadata.audioSource);
   const listedSubtitles = metadata.subtitleLanguages ?? [];
   const audioTracks = metadata.audioTracks ?? [];
+
+  // The dialog's choices as a preset sees them.
+  const choice: BatchChoice = {
+    audioOnly,
+    quality: presetQuality ?? qualityFromStored(selectedFormat?.resolution) ?? 'best',
+    audioQuality,
+    options: { ...options, hold: !startImmediately },
+  };
+  const pickPreset = (preset: PresetChoice) => {
+    const { hold, ...rest } = applyPreset(choice, preset).options ?? {};
+    setAudioOnly(preset.audioOnly);
+    if (preset.audioQuality) setAudioQuality(preset.audioQuality);
+    setSelectedFormat(pickFormatForQuality(metadata.formats, preset.quality) ?? null);
+    setPresetQuality(preset.quality);
+    setOptions(rest);
+    setStartImmediately(!hold);
+    // Show what the preset set in there, rather than changing it unseen.
+    if (rest.whenComplete || rest.speedLimitMBps !== undefined) setShowAdvanced(true);
+  };
 
   const handleAdd = () => {
     if (!audioOnly && !selectedFormat) return;
@@ -139,6 +166,8 @@ export function MediaDetailsModal({ open, onClose, metadata, onAddToQueue, prefe
             </div>
           </div>
 
+          <PresetPicker current={presetChoice(choice)} onPick={pickPreset} />
+
           {/* Audio Only Toggle */}
           <div className="flex items-center gap-2">
             <button
@@ -180,7 +209,7 @@ export function MediaDetailsModal({ open, onClose, metadata, onAddToQueue, prefe
                 {metadata.formats.map(fmt => (
                   <button
                     key={fmt.label}
-                    onClick={() => setSelectedFormat(fmt)}
+                    onClick={() => { setSelectedFormat(fmt); setPresetQuality(null); }}
                     className={cn(
                       'flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-colors active:scale-[0.98]',
                       selectedFormat?.label === fmt.label
