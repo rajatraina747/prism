@@ -236,6 +236,8 @@ export interface DownloadItem {
   uploadedBytes?: number;
   /** Consecutive seconds with zero connected peers; 0 while connected. */
   peerlessSecs?: number;
+  /** Torrent: consecutive seconds under 1 KB/s (stores/slots.ts). */
+  slowSecs?: number;
   /** Have-pieces bitmap downsampled to ~200 buckets (0–255 fill). Not persisted. */
   pieces?: number[];
   /** When the item entered the queue (set by the reducer on add). */

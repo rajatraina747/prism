@@ -192,6 +192,11 @@ pub struct TorrentProgress {
     pub uploaded_bytes: u64,
     /// Consecutive seconds with zero connected peers (0 while connected).
     pub peerless_secs: u64,
+    /// Consecutive seconds downloading slower than
+    /// `queue_rules::SLOW_TORRENT_BPS` (0 while faster, finished, or checking
+    /// its files). What "slow" means for a slot: a sustained crawl, not one
+    /// quiet moment in librqbit's 5-second speed average.
+    pub slow_secs: u64,
     pub seeding: bool,
     /// The torrent's files with per-file progress. Omitted (not just empty) on
     /// ticks where we don't re-send the list, so the frontend keeps the last one.
@@ -938,6 +943,7 @@ impl TorrentManager {
             let mut handle = handle;
             let mut ticks: u64 = 0;
             let mut peerless = PeerlessWatch::new();
+            let mut slow_secs: u64 = 0;
             let mut seed_started: Option<Instant> = None;
             let mut cached_bytes = false;
             // Where the finished files are, worked out once when it finishes.
@@ -1052,6 +1058,7 @@ impl TorrentManager {
                     && !stats.finished
                     && peers == 0;
                 let peerless_secs = peerless.tick(stats.progress_bytes, starved);
+                slow_secs = slow_tick(slow_secs, stats.finished, matches!(stats.state, TorrentStatsState::Initializing { .. }), speed);
                 if let Some(limit) = cfg.give_up_after {
                     if peerless_secs >= limit.as_secs() {
                         active.lock().await.remove(&id);
@@ -1138,6 +1145,7 @@ impl TorrentManager {
                         ratio,
                         uploaded_bytes: uploaded,
                         peerless_secs,
+                        slow_secs,
                         seeding: stats.finished,
                         // Known once the add returns, so a finished file can be opened
                         // while the rest still downloads.
@@ -1979,6 +1987,17 @@ pub(crate) fn seeding_complete(
 /// the current consecutive peerless seconds; any progress or any non-starved
 /// tick resets it. `reannounce_due` fires every `REANNOUNCE_EVERY_SECS` of
 /// peerlessness; the caller acknowledges with `on_reannounce`.
+/// One second of the slow-torrent count: up while the torrent crawls, back to
+/// 0 the moment it moves properly. Checking its files (Initializing) is work,
+/// not slowness, and a finished torrent has nothing left to fetch.
+pub(crate) fn slow_tick(secs: u64, finished: bool, checking: bool, bytes_per_sec: f64) -> u64 {
+    if finished || checking || bytes_per_sec >= crate::queue_rules::SLOW_TORRENT_BPS {
+        0
+    } else {
+        secs + 1
+    }
+}
+
 pub(crate) struct PeerlessWatch {
     last_progress: u64,
     secs: u64,
@@ -2775,6 +2794,18 @@ mod tests {
         assert!(dest.join("Busy Magnet/part.bin").exists(), "anything with a file stays");
         assert!(dest.exists(), "never the destination");
         let _ = std::fs::remove_dir_all(&dest);
+    }
+
+    #[test]
+    fn slowness_counts_only_a_sustained_crawl() {
+        let mut secs = 0;
+        for _ in 0..10 {
+            secs = slow_tick(secs, false, false, 0.0);
+        }
+        assert_eq!(secs, 10);
+        assert_eq!(slow_tick(secs, false, false, 50_000.0), 0, "moving again: back to 0");
+        assert_eq!(slow_tick(secs, false, true, 0.0), 0, "checking files isn't slow");
+        assert_eq!(slow_tick(secs, true, false, 0.0), 0, "finished isn't slow");
     }
 
     // Windows test run 2026-09-26, D12: qBittorrent held the port on each

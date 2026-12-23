@@ -13,10 +13,15 @@ export const SLOW_TORRENT_SECS = 5 * 60;
 /** Below this download speed (bytes/s) a torrent isn't really moving. */
 export const SLOW_TORRENT_BPS = 1024;
 
-/** A running torrent that has stalled long enough not to hold a slot. */
+/** A running torrent that has stalled long enough not to hold a slot: five
+ * minutes without peers, or five minutes in a row under 1 KB/s (`slowSecs`).
+ * Mirrors src-tauri/src/queue_rules.rs, which runs the real queue; this one
+ * is the web demo's. */
 export function isSlowTorrent(item: DownloadItem, now: Date): boolean {
   if (item.kind !== 'torrent' || item.status !== 'downloading') return false;
   if ((item.peerlessSecs ?? 0) >= SLOW_TORRENT_SECS) return true;
+  if (item.slowSecs !== undefined) return item.slowSecs >= SLOW_TORRENT_SECS;
+  // Nothing reported yet (a magnet still fetching its metadata).
   const started = item.startedAt ? Date.parse(item.startedAt) : NaN;
   const runningFor = Number.isFinite(started) ? (now.getTime() - started) / 1000 : 0;
   return runningFor >= SLOW_TORRENT_SECS && item.speed < SLOW_TORRENT_BPS;

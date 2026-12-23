@@ -77,6 +77,10 @@ fn reset_counters(item: &mut Item) {
     for (key, value) in [("progress", 0), ("downloadedBytes", 0), ("speed", 0), ("eta", 0), ("peerlessSecs", 0)] {
         set(item, key, json!(value));
     }
+    // Removed, not zeroed: until the engine reports again, `is_slow_torrent`
+    // falls back to the time since it started (a magnet still fetching its
+    // metadata reports nothing).
+    item.remove("slowSecs");
     item.remove("stage");
 }
 
@@ -275,7 +279,14 @@ fn parse_time(s: &str) -> Option<DateTime<Utc>> {
 }
 
 /// A running torrent stalled long enough not to hold a slot (qBittorrent's
-/// "don't count slow torrents").
+/// "don't count slow torrents"), so the next one can start.
+///
+/// Slow means five minutes without peers, or five minutes in a row under
+/// 1 KB/s (`slowSecs`, counted by the engine). It used to be the speed at
+/// this instant: librqbit averages over 5 seconds, a healthy torrent goes
+/// quiet that long all the time, and the start check runs on every progress
+/// tick, so every quiet moment let one more torrent start and the limit
+/// crept past what the user set (reported 2026-12-23).
 pub fn is_slow_torrent(item: &Item, now: DateTime<Utc>) -> bool {
     if kind(item) != "torrent" || status(item) != "downloading" {
         return false;
@@ -283,6 +294,11 @@ pub fn is_slow_torrent(item: &Item, now: DateTime<Utc>) -> bool {
     if num(item, "peerlessSecs") >= SLOW_TORRENT_SECS {
         return true;
     }
+    if let Some(secs) = item.get("slowSecs").and_then(Value::as_f64) {
+        return secs >= SLOW_TORRENT_SECS;
+    }
+    // Nothing from the engine yet: a magnet still fetching its metadata, which
+    // with no peers can take forever. Five minutes of that frees the slot.
     let running_for = item
         .get("startedAt")
         .and_then(Value::as_str)
@@ -651,6 +667,7 @@ pub fn progress_fields(payload: &Value) -> (Item, bool) {
         ("ratio", "ratio"),
         ("uploaded_bytes", "uploadedBytes"),
         ("peerless_secs", "peerlessSecs"),
+        ("slow_secs", "slowSecs"),
         ("files", "files"),
         ("pieces", "pieces"),
         ("output_folder", "outputFolder"),
@@ -801,6 +818,37 @@ mod tests {
             .collect();
         items.push(item("v", "queued", json!({"kind": "http"})));
         assert_eq!(items_to_start(&items, 3, 3, now(), |_| true), ["v"]);
+    }
+
+    #[test]
+    fn a_quiet_moment_is_not_a_slow_torrent() {
+        // Running ten minutes, 0 B/s in this 5-second window, but moving
+        // properly a moment ago: it keeps its slot.
+        let dip = |slow: u64| item("t0", "downloading", json!({"kind": "torrent", "speed": 0, "slowSecs": slow, "startedAt": "2026-09-26T11:50:00Z"}));
+        assert!(!is_slow_torrent(&dip(4), now()));
+        assert!(!is_slow_torrent(&dip(299), now()));
+        assert!(is_slow_torrent(&dip(300), now()), "five minutes in a row is slow");
+        let mut items: Vec<Item> = (0..3).map(|n| {
+            let mut t = dip(4);
+            t.insert("id".into(), json!(format!("t{n}")));
+            t
+        }).collect();
+        items.push(item("t3", "queued", json!({"kind": "torrent"})));
+        assert!(items_to_start(&items, 3, 3, now(), |_| true).is_empty(), "the limit of 3 holds");
+    }
+
+    #[test]
+    fn a_magnet_that_never_reported_frees_its_slot_after_five_minutes() {
+        let waiting = |started: &str| item("m", "downloading", json!({"kind": "torrent", "speed": 0, "startedAt": started}));
+        assert!(!is_slow_torrent(&waiting("2026-09-26T11:58:00Z"), now()));
+        assert!(is_slow_torrent(&waiting("2026-09-26T11:50:00Z"), now()));
+    }
+
+    #[test]
+    fn a_retry_forgets_the_slow_count() {
+        let mut t = item("t", "downloading", json!({"kind": "torrent", "slowSecs": 400}));
+        reset_counters(&mut t);
+        assert!(t.get("slowSecs").is_none());
     }
 
     #[test]
