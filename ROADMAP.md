@@ -16,15 +16,9 @@ such as `REVIEW 2026-09-26 M4` refer to findings in those reviews.
 - **Latest release:** v2.7.0 (2026-11-11). Every string comes from
   `src/locales/en` (still English only). Earlier releases are summarised in
   [History](#history).
-- **On main, unreleased:** the audio quality picker (#48). `RELEASE_NOTES.md`
-  already describes it.
-- **In progress, local only:** add-time options (clip, start-after, checksum,
-  hold), on `feat/add-time-options`. It's uncommitted and doesn't build yet
-  (`applyAddOptions`, `isDirectFileUrl` and `AddOptionsFields` aren't wired
-  in).
-- **Main's CI** failed on two flaky Windows port tests from 2026-11-11 until
-  the fix in Before 2.7.1.
-- **Next:** [Before 2.7.1](#before-271), then the rest of [2.7](#27).
+- **Releasing next:** 2.7.1 (the audio quality picker, add-time options,
+  the torrent limit fix, yt-dlp 2026.12.12). `RELEASE_NOTES.md` describes it.
+- **Next:** bulk retry and edit, then presets (the rest of [2.7](#27)).
 
 Last full review: **2026-12-23**, of code, screens, performance, dependencies
 and housekeeping. No High or Critical findings. Rust still owns every trust
@@ -69,8 +63,9 @@ From the 2026-12-23 review. The audit gates went in with #49.
   `autobuild-2026-11-01`, so builds rely on the mirror). Done: yt-dlp
   2026.12.12 and Deno v2.9.10. The media pins stay put, so there's no new
   mirror. The macOS build listed a real YouTube video's formats with Deno.
-- [ ] **README for 2.7.1.** "Audio your way: MP3, M4A, or Opus" predates the
-  picker: say Original plus the MP3 rates.
+- [x] **README for 2.7.1.** "Audio your way: MP3, M4A, or Opus" predates the
+  picker: say Original plus the MP3 rates. Done, plus a line for add-time
+  options.
 
 ### Bugs and robustness (review 2026-12-23)
 

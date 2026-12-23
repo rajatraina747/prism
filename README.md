@@ -48,7 +48,8 @@
 - **Subscriptions** — Watch channels, playlists, and RSS/Atom feeds (podcasts, torrent feeds); new items are queued automatically on a configurable interval, with keyword rules.
 - **Clipboard auto-detect** — Copy a video URL, focus Prism, and get a one-click fetch prompt.
 - **Menu bar quick-add** — Tray icon with Paste & Download; drag a URL onto the window to fetch it.
-- **Audio your way** — Extract audio-only as MP3, M4A, or Opus.
+- **Audio your way** — Save audio only: the site's original audio untouched, MP3 at 128–320 kbps, M4A, or Opus. Prism shows what the source actually is, so you don't pay for a bigger file that sounds no better.
+- **Add-time options** — Hold a download, start it at a set time, give it its own speed limit or a when-finished action, clip a video to part of it or split it by chapter, and check a file link against its SHA-256.
 - **Browser integration** — Extensions for Firefox and Chrome/Edge, and a bookmarklet for any browser, send a page or link to Prism via the `prism://` scheme.
 - **Dark and light themes** — Follows your system preference or set manually.
 - **Cross-platform** — Native desktop apps for macOS (Apple Silicon), Windows, and Linux, with signed auto-updates.
