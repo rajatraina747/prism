@@ -94,7 +94,7 @@ export function ConvertDialog({ sources, onClose, onConvert }: {
             <select value={preset} onChange={e => setPreset(e.target.value as ConvertPreset)} aria-label={t('convert.format')} className={field}>
               {presets.map(p => <option key={p.id} value={p.id}>{presetName(p.id)}</option>)}
             </select>
-            <p className="basis-full text-xs text-muted-foreground">{t(`convert.about.${preset}`)}</p>
+            <p className="basis-full min-w-0 break-words text-xs text-muted-foreground">{t(`convert.about.${preset}`)}</p>
           </Field>
 
           {canResize && (
@@ -119,7 +119,7 @@ export function ConvertDialog({ sources, onClose, onConvert }: {
                   <span className="text-xs text-muted-foreground">{t('convert.mb')}</span>
                 </>
               )}
-              {limit && canResize && <p className="basis-full text-xs text-muted-foreground">{t('convert.limitHint')}</p>}
+              {limit && canResize && <p className="basis-full min-w-0 break-words text-xs text-muted-foreground">{t('convert.limitHint')}</p>}
             </Field>
           )}
 
@@ -129,12 +129,12 @@ export function ConvertDialog({ sources, onClose, onConvert }: {
               <span className="text-xs text-muted-foreground">–</span>
               <input inputMode="numeric" placeholder={t('options.to')} value={end} onChange={e => setEnd(e.target.value)} aria-label={t('convert.trimTo')} className={`${field} w-20`} />
               {duration > 0 && <span className="text-xs text-muted-foreground tabular-nums">{t('convert.of', { duration: formatDuration(duration) })}</span>}
-              {preset === 'mp4-remux' && (start || end) && <p className="basis-full text-xs text-muted-foreground">{t('convert.remuxTrim')}</p>}
+              {preset === 'mp4-remux' && (start || end) && <p className="basis-full min-w-0 break-words text-xs text-muted-foreground">{t('convert.remuxTrim')}</p>}
             </Field>
           )}
         </div>
 
-        <p role="status" className={problem ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
+        <p role="status" className={`min-w-0 break-words text-xs ${problem ? 'text-destructive' : 'text-muted-foreground'}`}>
           {problem ?? (unread ? t('convert.unread') : t('convert.keepsOriginal'))}
         </p>
 
