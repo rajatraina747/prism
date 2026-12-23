@@ -6,42 +6,29 @@ in-app updater notes. This comment block is invisible in rendered markdown.
 
 ## What's New
 
-### Audio
+### Presets
 
-- **Choose the audio quality.** Audio-only downloads now offer Original (the
-  site's own audio, untouched: the best quality there is, and the fastest),
-  MP3 at best/320/256/192/128 kbps, M4A or Opus. Pick it per download, or for
-  a whole batch or playlist; Settings → Downloads sets the default, and your
-  current format carries over.
-- **See what the site actually serves.** The details show the source, such as
-  "Source: Opus 106 kbps", and warn when a choice only makes a bigger file:
-  a 320 kbps MP3 of a 106 kbps source sounds no better.
+- **Save how you like to download.** Set up a video, playlist or batch, press
+  "Save as preset" and give it a name. Next time, pick it from the Preset
+  menu. A preset remembers video or audio, the quality, hold, what happens
+  when it finishes and the speed limit. Rename or remove them in Settings →
+  Downloads.
 
-### Adding downloads
+### Several downloads at once
 
-- **More options when you add something.** Hold it to start later by hand,
-  start it at a set time, choose what happens when it finishes, or give it a
-  speed limit of its own. A single video can be clipped to part of it or
-  split by chapter, and a file link can be checked against its SHA-256. It's
-  under "More options" in the Add window and the batch and playlist choices,
-  and under Advanced settings when you pick a quality.
+- **Edit them together.** Select two or more downloads and choose Edit to
+  change their category, labels, start time, speed limit or what happens when
+  they finish. Only what you change is changed, and Prism says when a change
+  can't reach all of them.
+- **Retry the failed ones.** Retry restarts the failed downloads in your
+  selection and leaves the rest alone.
 
-### Fixes
+### Speed limits
 
-- **The torrent limit holds.** With 3 torrents allowed, adding more could
-  still start a 4th and 5th after a few minutes. A torrent that's genuinely
-  stuck still makes room for the next one; one that's just quiet for a
-  moment no longer does.
-- **Quiet hours no longer speed anything up.** A download with its own,
-  lower speed limit keeps it during quiet hours.
-- **Tall windows fit the screen.** The quality window, with its advanced
-  settings open, could push Add to queue off a small screen. Every window
-  now scrolls inside instead.
+- **Change one download's limit after adding it,** in its details. It applies
+  from when the download next starts, so pause a running one first.
 
-### Under the hood
+### Changed
 
-- The bundled downloader engine is now yt-dlp 2026.12.12 (was 2026.08.19), so
-  a fresh install works with sites that have changed since August. Deno is
-  updated to 2.9.10.
-- Security updates to Prism's libraries (serde_json, url, cookie, quinn-udp,
-  react-router). None of the issues they fix were reachable in Prism.
+- "Start immediately" in the quality window is ticked again for each new
+  video, instead of keeping your last choice.
