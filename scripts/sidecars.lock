@@ -8,23 +8,23 @@
 # Format: plain KEY=VALUE lines, sourced by bash.
 
 # yt-dlp — https://github.com/yt-dlp/yt-dlp/releases (hashes from SHA2-256SUMS)
-YTDLP_VERSION=2026.08.19
+YTDLP_VERSION=2026.12.12
 # The "onedir" builds (a folder, unpacked once when Prism is installed), not
 # the one-file ones: those unpack ~70 MB into a temp folder on every single
 # run, which cost ~5 s per lookup and per download on macOS (REVIEW 2026-09-26).
-YTDLP_ZIP_SHA256_MACOS=07e54b0865303c864006925913bce2604f8ee8cc6f18699bac9c309f9328a6d8
+YTDLP_ZIP_SHA256_MACOS=29148ce37b511c90c7df1972b0c42746b20eef22dfc307224a1364ca3b5e1991
 # Linux keeps the one-file build: linuxdeploy (AppImage) resolves every
 # library it finds, and the onedir's Python modules only find libpython at
 # run time, the trap the bundled ffmpeg libraries once fell into.
-YTDLP_SHA256_LINUX=58162f9bfdc27458ea47bfcb311cf47028f17d8154a8bf7d689861d46399230a
-YTDLP_ZIP_SHA256_WINDOWS=30b4c14aafab6082becff7881e41b76df46dc43ea7633479410a91e29da492bf
+YTDLP_SHA256_LINUX=57fb976d662123be366065e364f0f4a8924007c2988c7b1ca3b309201333cc7a
+YTDLP_ZIP_SHA256_WINDOWS=838224680e56894d2873fad6441c29a6f52641d96f7ecfd03dd3c799be53a9d7
 
 # Deno — https://github.com/denoland/deno/releases (hashes from <asset>.zip.sha256sum)
-DENO_VERSION=v2.9.6
-DENO_SHA256_X86_64_APPLE_DARWIN=7d4524b82bcc557fe020a1a5b56956ed42b992ae5b28026e8ad5d17329533f5f
-DENO_SHA256_AARCH64_APPLE_DARWIN=213a2f304f04d3c9cb5220669afad138f60a5aab1fe80962abdeb8f35807a472
-DENO_SHA256_X86_64_PC_WINDOWS_MSVC=15e5300b0ba3c3695a7621d90160a746ec9e710228cee639afa9d580f6e3cd11
-DENO_SHA256_X86_64_UNKNOWN_LINUX_GNU=394f07f4da2bebe6ce6f1e7ce0fa16429b29b08c35e3fac3fe25972676dff4b2
+DENO_VERSION=v2.9.10
+DENO_SHA256_X86_64_APPLE_DARWIN=23cf3f22b41bed39eb3b417f75420125241a6813f82d2e13c582b3d7da54f26c
+DENO_SHA256_AARCH64_APPLE_DARWIN=ca251cc3a3e5372d6e3e45fe897f618b85b810996d23397d5c07c2581e7d0b85
+DENO_SHA256_X86_64_PC_WINDOWS_MSVC=a450f28de01bcad49005eb4a1963883e871c19a0a1f642292882e5d079f3482d
+DENO_SHA256_X86_64_UNKNOWN_LINUX_GNU=8ce63c0f2940d01c56d01c24669876398f2308ace98791f0648e882e09cb2b63
 
 # libmpv-wrapper — https://github.com/nini22P/libmpv-wrapper/releases (GitHub asset digests)
 LIBMPV_WRAPPER_VERSION=v0.1.1
