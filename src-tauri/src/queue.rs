@@ -266,13 +266,10 @@ fn tick(app: &AppHandle) {
     let (starts, progress, limits, fire) = {
         let mut inner = state.lock();
         let running = inner.running.clone();
-        let ids = if gate.block_starts {
-            Vec::new()
-        } else {
-            rules::items_to_start(&inner.items, prefs.max_transfers, prefs.max_torrents, now_utc, |i| {
-                !running.contains(rules::id(i)) && !rules::start_blocked(i, now_utc)
-            })
-        };
+        // Quiet hours are for the connection, which a conversion doesn't use.
+        let ids = rules::items_to_start(&inner.items, prefs.max_transfers, prefs.max_torrents, now_utc, |i| {
+            (!gate.block_starts || rules::kind(i) == "convert") && !running.contains(rules::id(i)) && !rules::start_blocked(i, now_utc)
+        });
         let mut starts = Vec::new();
         for id in ids {
             if let Some(item) = inner.find(&id) {
@@ -393,11 +390,17 @@ fn start_engine(app: &AppHandle, item: Item, quiet_hours_limit: Option<u64>) {
                 let only_files = settings.get("selectedFiles").and_then(|v| serde_json::from_value::<Vec<usize>>(v.clone()).ok());
                 crate::start_torrent(app.clone(), id.clone(), url, dest, only_files, speed).await.map_err(|e| (e, None))
             }
-            "convert" => match serde_json::from_value(json!(st("convertPreset").unwrap_or_else(|| "mp4-h264".into()))) {
-                Ok(preset) => {
-                    let duration = item.get("metadata").and_then(|m| m.get("duration")).and_then(Value::as_f64).unwrap_or(0.0);
-                    crate::convert::convert_file(app.clone(), id.clone(), url, preset, duration).await.map_err(|e| (e, None))
-                }
+            "convert" => match serde_json::from_value(json!({
+                "input": url,
+                "preset": st("convertPreset").unwrap_or_else(|| "mp4-h264".into()),
+                "start": st("clipStart"),
+                "end": st("clipEnd"),
+                "maxBytes": settings.get("convertMaxBytes").and_then(Value::as_u64),
+                "maxHeight": settings.get("convertMaxHeight").and_then(Value::as_u64),
+                "durationSecs": item.get("metadata").and_then(|m| m.get("duration")).and_then(Value::as_f64).unwrap_or(0.0),
+                "fallbackDir": dest,
+            })) {
+                Ok(job) => crate::convert::convert_file(app.clone(), id.clone(), job).await.map_err(|e| (e, None)),
                 Err(_) => Err(("Unknown conversion".into(), Some("invalid_input".into()))),
             },
             "direct" => crate::http_engine::start_http_download(
@@ -605,6 +608,8 @@ struct Notice {
     kind: &'static str,
     id: String,
     title: String,
+    /// A conversion, not a download: said differently.
+    converted: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     message: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -630,11 +635,19 @@ fn os_notify(app: &AppHandle, title: &str, body: &str) {
     let _ = app.notification().builder().title(title).body(body).show();
 }
 
+fn is_conversion(item: &Item) -> bool {
+    item.get("kind").and_then(Value::as_str) == Some("convert")
+}
+
+fn complete_key(converted: bool) -> &'static str {
+    if converted { "native.notify.converted" } else { "native.notify.complete" }
+}
+
 fn notice(app: &AppHandle, n: Notice, notifications: bool) {
     if notifications && !window_in_front(app) {
         match n.kind {
-            "completed" => os_notify(app, &crate::i18n::t("native.notify.complete"), &n.title),
-            "failed" => os_notify(app, &crate::i18n::t("native.notify.failed"), &n.title),
+            "completed" => os_notify(app, &crate::i18n::t(complete_key(n.converted)), &n.title),
+            "failed" => os_notify(app, &crate::i18n::t(if n.converted { "native.notify.convertFailed" } else { "native.notify.failed" }), &n.title),
             _ => {}
         }
     }
@@ -687,10 +700,10 @@ fn on_success(app: &AppHandle, complete: &DownloadComplete) {
         .and_then(|f| f.get("resolution"))
         .and_then(Value::as_str)
         .and_then(|r| r.trim_end_matches('p').parse::<u32>().ok());
-    notice(app, Notice { kind: "completed", id: complete.id.clone(), title: title.clone(), message: None, engine_code: None, requested: None, actual: None }, prefs.notifications);
+    notice(app, Notice { kind: "completed", id: complete.id.clone(), title: title.clone(), converted: is_conversion(&done), message: None, engine_code: None, requested: None, actual: None }, prefs.notifications);
     if let (Some(actual), Some(requested)) = (complete.actual_height, requested) {
         if actual < requested {
-            let _ = app.emit("queue-notice", Notice { kind: "quality", id: complete.id.clone(), title: title.clone(), message: None, engine_code: None, requested: Some(requested), actual: Some(actual) });
+            let _ = app.emit("queue-notice", Notice { kind: "quality", id: complete.id.clone(), title: title.clone(), converted: is_conversion(&done), message: None, engine_code: None, requested: Some(requested), actual: Some(actual) });
         }
     }
     // Whatever was asked for this download in particular, else the default.
@@ -701,7 +714,7 @@ fn on_success(app: &AppHandle, complete: &DownloadComplete) {
         .or_else(|| complete.output_folder.clone())
         .or_else(|| rules::setting_str(&done, "destination").map(str::to_string));
     match (after.as_str(), target) {
-        ("notify", _) => os_notify(app, &crate::i18n::t("native.notify.complete"), &title),
+        ("notify", _) => os_notify(app, &crate::i18n::t(complete_key(is_conversion(&done))), &title),
         ("open", Some(path)) => {
             let app = app.clone();
             tauri::async_runtime::spawn(async move { let _ = crate::open_file(app, path).await; });
@@ -787,6 +800,7 @@ fn on_failure(app: &AppHandle, id: &str, message: &str, code: Option<&str>, deta
                 kind: "failed",
                 id: id.to_string(),
                 title: title_of(&item),
+                converted: is_conversion(&item),
                 message: Some(message.to_string()),
                 engine_code: code.map(str::to_string),
                 requested: None,

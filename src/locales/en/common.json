@@ -33,6 +33,7 @@
     "pause": "New downloads wait until then; running ones continue.",
     "limit": "Downloads start at up to {{mbps}} MB/s and torrents are capped to it."
   },
+  "close": "Close",
   "cancel": "Cancel",
   "openLinkFailed": "Couldn't open that link",
   "loading": "Loading...",
@@ -45,6 +46,7 @@
     "parsing": "Parsing",
     "ready": "Ready",
     "downloading": "Downloading",
+    "converting": "Converting",
     "seeding": "Seeding",
     "paused": "Paused",
     "completed": "Completed",

@@ -240,6 +240,18 @@ decided after 2.7.0.
 
 ### Features (later, roughly in order)
 
+- [x] **Convert, in the app.** The engine had been there since 2.3.6 with no
+  button. Library rows, a selection, a torrent's files and "Convert files…"
+  (any file picked in Rust's dialog) open `ConvertDialog`. Choices: six
+  formats, a smaller picture, a file-size limit, a trim. It runs as a queue
+  item (`stores/convert.ts`, `convert.rs`), and the original is kept.
+  - A size limit sets the bitrates and, when they get thin, the picture size;
+    an attempt that still comes out over is redone lower, up to three times.
+  - When it can't go to plan: a folder that can't be written to → the
+    download folder; subtitles MP4 can't hold → converted without them; an
+    unreadable file → every format is offered; no ffmpeg → the dialog says so.
+  - Dropped files can't be converted: the webview hides their paths. The
+    message says where to go instead.
 - [ ] Free-space forecast on Downloads (queued and active remaining bytes
   against each destination's free space).
 - [ ] Library: "Re-download" and "Locate…" for missing entries. Locate goes
@@ -338,7 +350,8 @@ How to report a vulnerability is in the README. The rules the code follows:
   - `ledger::require_recorded`: something Prism downloaded.
   - `is_openable_media`: media types only.
   - The exceptions are files the user picked in a dialog Rust showed, or dropped
-    on the player (`player::UserPicked`, session-only).
+    on the player (`player::UserPicked`, session-only), and files picked to
+    convert (`convert_source`, kept so a queued conversion survives a restart).
 - **Each window gets only its own commands.**
   - `capabilities/default.json` is the main window; `capabilities/player.json`
     is the player.

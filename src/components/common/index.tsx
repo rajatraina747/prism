@@ -180,11 +180,11 @@ const STATUS_CONFIG: Record<DownloadStatus, { label: string; className: string }
   canceled: { label: t('common.status.canceled'), className: 'bg-muted text-muted-foreground' },
 };
 
-export function StatusBadge({ status }: { status: DownloadStatus }) {
+export function StatusBadge({ status, converting = false }: { status: DownloadStatus; converting?: boolean }) {
   const config = STATUS_CONFIG[status];
   return (
     <span className={cn('inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium tracking-wide uppercase', config.className)}>
-      {config.label}
+      {converting && status === 'downloading' ? t('common.status.converting') : config.label}
     </span>
   );
 }

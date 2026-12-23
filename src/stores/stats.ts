@@ -168,7 +168,8 @@ export function recordCompletion(
 export function backfillFromHistory(stats: Stats, history: HistoryItem[]): Stats {
   const cutoff = stats.backfilledThrough;
   const ordered = [...history].sort((a, b) => a.completedAt.localeCompare(b.completedAt));
-  const fresh = cutoff ? ordered.filter(h => h.completedAt > cutoff) : ordered;
+  // Conversions aren't downloads here either (see recordCompletion).
+  const fresh = ordered.filter(h => !h.settings.convertPreset && (!cutoff || h.completedAt > cutoff));
   if (fresh.length === 0) return stats;
 
   let next = stats;

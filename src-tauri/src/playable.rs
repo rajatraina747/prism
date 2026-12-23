@@ -167,7 +167,7 @@ pub async fn make_playable(
         let enc = crate::encoders::pick(ffmpeg, Codec::H264)
             .await
             .ok_or_else(|| crate::encoders::missing(Codec::H264))?;
-        (enc, crate::encoders::probe_height(ffmpeg, path).await)
+        (enc, crate::encoders::probe(ffmpeg, path).await.and_then(|i| i.short_side))
     } else {
         ("", None)
     };

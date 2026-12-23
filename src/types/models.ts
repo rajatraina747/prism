@@ -171,6 +171,10 @@ export interface DownloadSettings {
   // Conversion items (`kind: 'convert'`) only: which preset to run. The source
   // file is the item's source URL, which for these is a path on disk.
   convertPreset?: ConvertPreset;
+  /** The most the picture's shorter side may be, and the file may weigh. A
+   * trim uses `clipStart` / `clipEnd`. */
+  convertMaxHeight?: number;
+  convertMaxBytes?: number;
 }
 
 export interface PlaylistEntry {

@@ -31,6 +31,20 @@ fn to_seconds(raw: &str) -> Option<f64> {
     Some(seconds)
 }
 
+/// Start and end in seconds for trimming a file. Both may be absent: unlike a
+/// download's clip, no range is simply the whole file.
+pub(crate) fn range(start: Option<&str>, end: Option<&str>) -> Result<(f64, Option<f64>), String> {
+    let read = |text: Option<&str>| match text.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(text) => to_seconds(text).map(Some).ok_or_else(|| format!("\"{text}\" isn't a time — try 1:23 or 0:01:23")),
+        None => Ok(None),
+    };
+    let (from, to) = (read(start)?.unwrap_or(0.0), read(end)?);
+    if to.is_some_and(|to| to <= from) {
+        return Err("The end time has to come after the start time".into());
+    }
+    Ok((from, to))
+}
+
 /// The `--download-sections` argument for a range, or the reason it isn't one.
 ///
 /// An absent end means "to the end of the video"; an absent start means "from

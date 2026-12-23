@@ -221,43 +221,87 @@ pub fn sibling_ffprobe(ffmpeg: &str) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(name))
 }
 
-/// The height of the first video stream, for sizing a bitrate. Local
-/// protocols only: the file is a download, and a playlist in disguise must
-/// not send ffprobe anywhere (REVIEW 2026-09-26 M4).
-pub async fn probe_height(ffmpeg: &str, input: &str) -> Option<u32> {
-    let probe = sibling_ffprobe(ffmpeg);
+/// What a file holds, for deciding what it can be turned into.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceInfo {
+    /// 0 when the file doesn't say.
+    pub duration_secs: f64,
+    /// The picture's shorter side: 1080 for 1920×1080 and for 1080×1920.
+    pub short_side: Option<u32>,
+    pub has_video: bool,
+    pub has_audio: bool,
+}
+
+/// Read ffprobe's JSON. Cover art is a video stream too, but not a video.
+fn source_info(json: &str) -> Option<SourceInfo> {
+    let v: serde_json::Value = serde_json::from_str(json).ok()?;
+    let streams = v.get("streams")?.as_array()?;
+    let is = |s: &serde_json::Value, kind: &str| s.get("codec_type").and_then(|t| t.as_str()) == Some(kind);
+    let video = streams.iter().find(|s| is(s, "video") && s.pointer("/disposition/attached_pic").and_then(|a| a.as_i64()) != Some(1));
+    let side = |k: &str| video.and_then(|s| s.get(k)).and_then(|n| n.as_u64()).filter(|n| *n > 0);
+    Some(SourceInfo {
+        duration_secs: v
+            .pointer("/format/duration")
+            .and_then(|d| d.as_str())
+            .and_then(|d| d.parse::<f64>().ok())
+            .filter(|d| d.is_finite() && *d > 0.0)
+            .unwrap_or(0.0),
+        short_side: side("width").zip(side("height")).map(|(w, h)| w.min(h) as u32),
+        has_video: video.is_some(),
+        has_audio: streams.iter().any(|s| is(s, "audio")),
+    })
+}
+
+/// What `input` holds, or None if ffprobe can't say. Local protocols only:
+/// the file is a download, and a playlist in disguise must not send ffprobe
+/// anywhere (REVIEW 2026-09-26 M4).
+pub async fn probe(ffmpeg: &str, input: &str) -> Option<SourceInfo> {
     let args: Vec<String> = [
         "-v",
         "error",
         "-protocol_whitelist",
         "file,pipe",
-        "-select_streams",
-        "v:0",
         "-show_entries",
-        "stream=height",
+        "format=duration:stream=codec_type,width,height:stream_disposition=attached_pic",
         "-of",
-        "csv=p=0",
+        "json",
         input,
     ]
     .map(String::from)
     .into();
-    let (mut events, _child) = CommandSpec::new(&probe).args(&args).spawn().ok()?;
-    let mut out = Vec::new();
-    while let Some(ev) = events.recv().await {
-        match ev {
-            Event::Stdout(b) => out.extend(b),
-            Event::Stderr(_) => {}
-            Event::Terminated(Some(0)) => break,
-            Event::Terminated(_) => return None,
-        }
+    match run(&sibling_ffprobe(ffmpeg).to_string_lossy(), &args).await? {
+        (out, Some(0)) => source_info(&out),
+        _ => None,
     }
-    String::from_utf8_lossy(&out)
-        .lines()
-        .next()?
-        .trim()
-        .parse()
-        .ok()
-        .filter(|&h| h > 0)
+}
+
+/// The same rate as `bitrate_for`, as a number.
+pub fn kbps_for(codec: Codec, height: Option<u32>) -> u32 {
+    let text = bitrate_for(codec, height);
+    match text.strip_suffix('M') {
+        Some(m) => m.parse::<u32>().unwrap_or(8) * 1000,
+        None => text.trim_end_matches('k').parse().unwrap_or(2500),
+    }
+}
+
+/// `encoder_args` aiming at a size instead of a quality.
+pub fn bitrate_args(encoder: &str, kbps: u32) -> Vec<String> {
+    let mut a: Vec<String> = vec!["-c:v".into(), encoder.into()];
+    let mut push = |xs: &[&str]| a.extend(xs.iter().map(|s| s.to_string()));
+    match encoder {
+        "libx264" | "libx265" => push(&["-preset", "medium"]),
+        e if e.ends_with("_nvenc") => push(&["-preset", "p5", "-rc", "vbr"]),
+        e if e.ends_with("_amf") => push(&["-rc", "vbr_peak"]),
+        _ => {}
+    }
+    push(&["-b:v", &format!("{kbps}k")]);
+    // Kvazaar has no peak rate of its own and refuses to be given one.
+    if encoder != "libkvazaar" {
+        push(&["-maxrate", &format!("{}k", kbps * 3 / 2), "-bufsize", &format!("{}k", kbps * 2)]);
+    }
+    push(&["-pix_fmt", if encoder.ends_with("_qsv") { "nv12" } else { "yuv420p" }]);
+    a
 }
 
 #[cfg(test)]
@@ -289,6 +333,15 @@ mod tests {
                 assert!(a.windows(2).any(|w| w[0] == "-pix_fmt"), "{enc}");
             }
         }
+    }
+
+    #[test]
+    fn cover_art_is_not_a_video() {
+        let song = r#"{"streams":[{"codec_type":"audio"},{"codec_type":"video","width":600,"height":600,"disposition":{"attached_pic":1}}],"format":{"duration":"181.5"}}"#;
+        assert_eq!(source_info(song), Some(SourceInfo { duration_secs: 181.5, short_side: None, has_video: false, has_audio: true }));
+        let phone = r#"{"streams":[{"codec_type":"video","width":1080,"height":1920,"disposition":{"attached_pic":0}}],"format":{}}"#;
+        assert_eq!(source_info(phone), Some(SourceInfo { duration_secs: 0.0, short_side: Some(1080), has_video: true, has_audio: false }));
+        assert_eq!(source_info("nonsense"), None);
     }
 
     #[test]

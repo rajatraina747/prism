@@ -1,5 +1,5 @@
 import type { CookieBrowser, MediaMetadata, FormatOption, DownloadItem, HistoryItem, AppPreferences, PlaylistInfo, InspectResult, Subscription, TorrentFileEntry, TorrentPeer, TorrentDetails, SessionStats, WhenDoneAction, GlobalShortcuts, ShortcutAction } from '@/types/models';
-import type { SignInState, IPrismService, RemoteQueue, ProgressCallback, CompletionCallback, EngineInfo, LinkProbe, TemplateVars, StorageSummary, ContentMatch, ConvertPreset } from './types';
+import type { SignInState, SourceInfo, IPrismService, RemoteQueue, ProgressCallback, CompletionCallback, EngineInfo, LinkProbe, TemplateVars, StorageSummary, ContentMatch } from './types';
 import { generateId } from './utils';
 import { MockQueue } from './mock-queue';
 
@@ -144,7 +144,7 @@ export class MockPrismService implements IPrismService {
     const isTorrent = item.kind === 'torrent';
     let downloaded = item.downloadedBytes || 0;
     const total = item.totalBytes || 500_000_000;
-    const failChance = isTorrent ? 0 : 0.08; // torrents self-heal via peers
+    const failChance = isTorrent || item.kind === 'convert' ? 0 : 0.08; // torrents self-heal via peers
     let seedTicks = 0; // once finished, a torrent seeds briefly before completing
 
     const interval = setInterval(() => {
@@ -174,7 +174,7 @@ export class MockPrismService implements IPrismService {
         : {};
 
       if (downloaded < total) {
-        onProgress({ downloadedBytes: downloaded, totalBytes: total, progress, speed, eta, ...swarm });
+        onProgress({ downloadedBytes: downloaded, totalBytes: total, progress, speed, eta, ...swarm, ...(item.kind === 'convert' ? { stage: 'processing' as const } : {}) });
         return;
       }
 
@@ -317,6 +317,14 @@ export class MockPrismService implements IPrismService {
     return 'signed_in';
   }
 
+  async pickConvertFiles(): Promise<{ path: string; title: string }[]> {
+    return [{ path: '/demo/Holiday.mov', title: 'Holiday' }];
+  }
+
+  async convertSourceInfo(_path: string): Promise<SourceInfo | null> {
+    return { durationSecs: 185, shortSide: 1080, hasVideo: true, hasAudio: true };
+  }
+
   async openFullDiskAccess(): Promise<void> {
     throw new Error('Not available in the demo');
   }
@@ -437,18 +445,6 @@ export class MockPrismService implements IPrismService {
   onMenuAction(_handler: (action: string) => void): () => void {
     // Web demo: a page has no application menu.
     return () => {};
-  }
-
-  async convertFile(
-    _id: string,
-    _input: string,
-    _preset: ConvertPreset,
-    _durationSecs: number,
-  ): Promise<void> {
-    // Web demo: no ffmpeg and no file on disk. Deliberately does nothing
-    // rather than emitting a completion — a converted file that isn't there
-    // would be a worse lie than an action that visibly doesn't happen.
-    throw new Error('Converting needs the desktop app');
   }
 
   async fetchRss(url: string, limit?: number): Promise<PlaylistInfo> {

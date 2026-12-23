@@ -6,6 +6,7 @@ import type {
 import { useService } from '@/services/ServiceProvider';
 import { useSettings } from '@/stores/AppProvider';
 import { normalizeSha256 } from '@/stores/checksum';
+import { presetName } from '@/stores/convert';
 import { torrentFilePath } from '@/stores/torrent-item';
 import { formatBytes, formatSpeed, formatEta } from '@/services/utils';
 import { PiecesBar } from '@/components/queue/PiecesBar';
@@ -50,9 +51,11 @@ type Tab = 'general' | 'files' | 'peers' | 'trackers' | 'speed';
 export function DetailPanel({ item, height, onHeightChange, onClose, onUpdateFiles, onReannounce, onSetCategory, onSetLabels, onSetChecksum, onSetWhenComplete, onSetStartAt, onSetClip, onSetSpeedLimit, playerAvailable }: DetailPanelProps) {
   const [tab, setTab] = React.useState<Tab>('general');
   const isTorrent = item?.kind === 'torrent';
+  const isConvert = item?.kind === 'convert';
   React.useEffect(() => {
     if (!isTorrent && (tab === 'files' || tab === 'peers' || tab === 'trackers')) setTab('general');
-  }, [isTorrent, tab]);
+    if (isConvert && tab === 'speed') setTab('general');
+  }, [isTorrent, isConvert, tab]);
 
   // Drag-to-resize from the top edge. The height is local while dragging
   // and saved once, on release: saving it per mouse move re-rendered every
@@ -115,7 +118,7 @@ export function DetailPanel({ item, height, onHeightChange, onClose, onUpdateFil
             {isTorrent && <TabsTrigger value="files" className="text-xs h-6">{t('details.tabs.files')}</TabsTrigger>}
             {isTorrent && <TabsTrigger value="peers" className="text-xs h-6">{t('details.tabs.peers')}</TabsTrigger>}
             {isTorrent && <TabsTrigger value="trackers" className="text-xs h-6">{t('details.tabs.trackers')}</TabsTrigger>}
-            <TabsTrigger value="speed" className="text-xs h-6">{t('details.tabs.speed')}</TabsTrigger>
+            {!isConvert && <TabsTrigger value="speed" className="text-xs h-6">{t('details.tabs.speed')}</TabsTrigger>}
           </TabsList>
           <span className="text-xs text-foreground truncate flex-1 min-w-0" title={item.metadata.title}>{item.metadata.title}</span>
           <button onClick={onClose} aria-label={t('details.close')} className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors">
@@ -181,6 +184,7 @@ function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetCheck
   const filedUnderMissing = !!item.settings.categoryId
     && !preferences.categories.some(c => c.id === item.settings.categoryId);
   const isTorrent = item.kind === 'torrent';
+  const isConvert = item.kind === 'convert';
   const dest = item.settings.destination || '~/Downloads/Prism';
   const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—');
   return (
@@ -193,25 +197,27 @@ function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetCheck
       )}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6">
         <div>
-          <Row label={t('details.status')}>{t(`common.status.${item.status}`)}{item.stage === 'processing' ? t('details.processing') : ''}</Row>
+          <Row label={t('details.status')}>{isConvert && item.status === 'downloading' ? t('common.status.converting') : t(`common.status.${item.status}`)}{!isConvert && item.stage === 'processing' ? t('details.processing') : ''}</Row>
           <Row label={t('details.size')}>{item.totalBytes > 0 ? formatBytes(item.totalBytes) : isTorrent ? t('details.sizePending') : '—'}</Row>
-          <Row label={t('details.downloaded')}>{t('details.downloadedValue', { size: formatBytes(item.downloadedBytes), percent: item.progress.toFixed(1) })}</Row>
+          {isConvert && item.settings.convertPreset && <Row label={t('convert.format')}>{presetName(item.settings.convertPreset)}</Row>}
+          {!isConvert && <Row label={t('details.downloaded')}>{t('details.downloadedValue', { size: formatBytes(item.downloadedBytes), percent: item.progress.toFixed(1) })}</Row>}
           {isTorrent && <Row label={t('details.uploaded')}>{t('details.uploadedValue', { size: formatBytes(item.uploadedBytes ?? 0), ratio: (item.ratio ?? 0).toFixed(2) })}</Row>}
-          <Row label={t('details.tabs.speed')}>{t('details.down', { speed: formatSpeed(item.speed) })}{isTorrent ? t('details.upSuffix', { speed: formatSpeed(item.uploadSpeed ?? 0) }) : ''}</Row>
+          {!isConvert && <Row label={t('details.tabs.speed')}>{t('details.down', { speed: formatSpeed(item.speed) })}{isTorrent ? t('details.upSuffix', { speed: formatSpeed(item.uploadSpeed ?? 0) }) : ''}</Row>}
           <Row label={t('queue.sorts.eta')}>{formatEta(item.eta)}</Row>
           {isTorrent && <Row label={t('details.tabs.peers')}>{t('details.peersValue', { connected: item.peers ?? 0, seen: item.peersSeen ?? 0 })}{(item.peerlessSecs ?? 0) >= 60 ? t('details.peerless', { time: formatEta(item.peerlessSecs ?? 0) }) : ''}</Row>}
         </div>
         <div>
-          <Row label={t('details.savePath')}>
+          {/* A conversion lands beside its original: known once it's done. */}
+          {(!isConvert || item.filePath) && <Row label={t('details.savePath')}>
             <button
               className="hover:text-primary transition-colors inline-flex items-center gap-1 max-w-full"
               onClick={() => service.showInFolder(item.filePath ?? dest).catch((e) => toast.error(String(e)))}
               title={t('queue.actions.showInFolder')}
             >
-              <FolderOpen className="w-3 h-3 shrink-0" /><span className="truncate">{dest}</span>
+              <FolderOpen className="w-3 h-3 shrink-0" /><span className="truncate">{isConvert ? item.filePath : dest}</span>
             </button>
-          </Row>
-          {onSetCategory && (
+          </Row>}
+          {onSetCategory && !isConvert && (
             <Row label={t('details.category')}>
               <select
                 value={item.settings.categoryId ?? ''}
@@ -273,7 +279,7 @@ function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetCheck
           )}
           {/* Read when the download starts, so it changes any time it isn't
               running; on one that is, it shows what it was started with. */}
-          {onSetSpeedLimit && item.status !== 'completed' && (
+          {onSetSpeedLimit && !isConvert && item.status !== 'completed' && (
             <Row label={t('details.speedLimit')}>
               {item.status === 'downloading' || item.status === 'seeding' ? (
                 item.settings.speedLimit ? formatSpeed(item.settings.speedLimit) : t('details.speedNone')
@@ -301,7 +307,7 @@ function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetCheck
               already downloading describes a cut of something being written.
               The range is checked again in Rust, which is what actually
               refuses an end before a start. */}
-          {onSetClip && item.status === 'queued' && item.kind !== 'torrent' && item.kind !== 'direct' && (
+          {onSetClip && item.status === 'queued' && !isTorrent && !isConvert && item.kind !== 'direct' && (
             <>
               <Row label={t('details.clip')}>
                 <span className="inline-flex items-center gap-1">
