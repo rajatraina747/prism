@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { diffFeed, entryToDownloadItem, entryMatches, likelyFeedType, feedEntryAllowed, sameSiteAsSubscription, feedShowsNothingNew, youtubeVideoId, FULL_CHECK_EVERY_MS } from '../subscription-check';
+import { betterTitle, diffFeed, entryToDownloadItem, entryMatches, likelyFeedType, feedEntryAllowed, sameSiteAsSubscription, feedShowsNothingNew, youtubeVideoId, FULL_CHECK_EVERY_MS } from '../subscription-check';
 import type { Subscription, PlaylistEntry, AppPreferences } from '@/types/models';
 import { DEFAULT_PREFERENCES } from '@/types/models';
 
@@ -321,5 +321,14 @@ describe('the RSS shortcut', () => {
     const stale = new Date(now.getTime() - FULL_CHECK_EVERY_MS).toISOString();
     expect(feedShowsNothingNew({ ...sub, lastFullCheckAt: stale }, rss(['a']), now)).toBe(false);
     expect(feedShowsNothingNew(makeSub({}), rss(['a']), now)).toBe(false);
+  });
+});
+
+describe('betterTitle', () => {
+  it('replaces only the placeholder, and only with a real name', () => {
+    expect(betterTitle('Playlist (286 videos)', 'What about it!?')).toBe('What about it!?');
+    expect(betterTitle('Playlist (286 videos)', 'Playlist (100 videos)')).toBe('Playlist (286 videos)');
+    expect(betterTitle('Playlist (286 videos)', ' ')).toBe('Playlist (286 videos)');
+    expect(betterTitle('My talks', 'Talks Channel')).toBe('My talks');
   });
 });

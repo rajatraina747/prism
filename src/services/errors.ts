@@ -15,7 +15,7 @@ export interface ClassifiedError {
 
 /** Codes from src-tauri/src/errors.rs (`ErrorCode`, snake_case). */
 export type EngineErrorCode =
-  | 'network' | 'timeout' | 'auth' | 'geo' | 'unavailable' | 'rate_limited'
+  | 'network' | 'timeout' | 'auth' | 'cookies_blocked' | 'geo' | 'unavailable' | 'rate_limited'
   | 'forbidden' | 'disk_full' | 'permission' | 'not_found' | 'unsupported'
   | 'format' | 'checksum' | 'engine_missing' | 'invalid_input' | 'busy'
   | 'cancelled' | 'already_downloaded' | 'unknown';
@@ -59,6 +59,7 @@ const CHECK_CONNECTION: ClassifiedError = { category: 'network', suggestion: t('
  * purpose: those fall back to reading the message. */
 const BY_CODE: Partial<Record<EngineErrorCode, ClassifiedError>> = {
   auth: { category: 'auth', suggestion: t('errors.auth'), action: 'cookies' },
+  cookies_blocked: { category: 'auth', suggestion: t('errors.cookiesBlocked'), action: 'cookies' },
   unavailable: { category: 'parse', suggestion: t('errors.unavailable'), action: 'none' },
   geo: { category: 'parse', suggestion: t('errors.geo'), action: 'none' },
   rate_limited: { category: 'network', suggestion: t('errors.rateLimited'), action: 'retry' },
@@ -85,6 +86,9 @@ export function classifyError(msg: string, code?: EngineErrorCode): ClassifiedEr
   const known = code ? BY_CODE[code] : undefined;
   if (known) return known;
   const lower = msg.toLowerCase();
+  // The system refused the browser's cookie store (its path is redacted)
+  if (/(operation not permitted|permission denied).*\[browser profile\]/.test(lower))
+    return { category: 'auth', suggestion: t('errors.cookiesBlocked'), action: 'cookies' };
   // Auth / access walls (yt-dlp phrases these many ways)
   if (lower.includes('sign in to confirm') || lower.includes('not a bot') || lower.includes('login required')
     || lower.includes('private video') || lower.includes('members-only') || lower.includes('age-restricted')
