@@ -1,7 +1,8 @@
 import type { DownloadError } from '@/types/models';
 import { classifyError, conciseError } from '@/services/errors';
 import { requestNavigate, COOKIES_SETTINGS_PATH, ENGINE_SETTINGS_PATH } from '@/lib/nav-bus';
-import { browserSignIn } from '@/lib/browser-sign-in';
+import { IS_MAC } from '@/lib/platform';
+import { browserSignIn, openFullDiskAccess } from '@/lib/browser-sign-in';
 import { useService } from '@/services/ServiceProvider';
 import { useCookieBrowser } from '@/stores/AppProvider';
 import { useTranslation } from 'react-i18next';
@@ -26,7 +27,9 @@ export function FailureNote({ error, url, onRetry, retryLabel }: {
   const cookieBrowser = useCookieBrowser();
   const problem = classifyError(error.message, error.engineCode);
   const { suggestion, action } = problem;
-  const signIn = browserSignIn(service, cookieBrowser, problem, error.engineCode, url);
+  // Only macOS has the setting; elsewhere the advice to pick another browser stands.
+  const canFixAccess = IS_MAC && problem.reason === 'blocked';
+  const signIn = browserSignIn(service, cookieBrowser, problem, url);
   return (
     <div className="mt-1.5 space-y-1">
       <p className="text-xs text-destructive">{signIn?.hint ?? error.suggestion ?? suggestion}</p>
@@ -37,11 +40,16 @@ export function FailureNote({ error, url, onRetry, retryLabel }: {
             {signIn.label}
           </button>
         )}
+        {canFixAccess && (
+          <button type="button" onClick={() => openFullDiskAccess(service)} className={PRIMARY}>
+            {t('common.failure.openFullDiskAccess')}
+          </button>
+        )}
         {action === 'cookies' && (
           <button
             type="button"
             onClick={() => requestNavigate(COOKIES_SETTINGS_PATH)}
-            className={signIn ? SECONDARY : PRIMARY}
+            className={signIn || canFixAccess ? SECONDARY : PRIMARY}
           >
             {t('common.failure.setCookies')}
           </button>

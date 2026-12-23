@@ -12,7 +12,7 @@ import { relaunch } from '@tauri-apps/plugin-process';
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
 
 import type { CookieBrowser, MediaMetadata, DownloadItem, HistoryItem, AppPreferences, DiagnosticsEntry, PlaylistInfo, InspectResult, Subscription, TorrentFileEntry, TorrentPeer, TorrentDetails, SessionStats, WhenDoneAction, GlobalShortcuts, ShortcutAction } from '@/types/models';
-import type { IPrismService, UpdateCheckResult, LinkOrigin, EngineInfo, LinkProbe, TemplateVars, StorageSummary, ContentMatch, RemoteQueue } from './types';
+import type { SignInState, IPrismService, UpdateCheckResult, LinkOrigin, EngineInfo, LinkProbe, TemplateVars, StorageSummary, ContentMatch, RemoteQueue } from './types';
 import type { QueuePatch, ArchivedEntry, QueueNotice } from '@/stores/remote-queue';
 import { isTorrentUrl, parsePrismDeepLink } from './utils';
 import { createWriteQueue } from '@/lib/write-queue';
@@ -229,6 +229,14 @@ export class TauriPrismService implements IPrismService {
 
   async openInBrowser(browser: CookieBrowser, url: string): Promise<void> {
     await invoke('open_in_browser', { browser, url });
+  }
+
+  async checkSignIn(browser: CookieBrowser): Promise<SignInState> {
+    return invoke<SignInState>('check_sign_in', { browser });
+  }
+
+  async openFullDiskAccess(): Promise<void> {
+    await invoke('open_full_disk_access');
   }
 
   async pickDirectory(purpose?: 'download' | 'move' | 'category' | 'watch'): Promise<string | null> {

@@ -88,6 +88,18 @@
     "browserCookies": "Browser cookies",
     "useABrowsersSignIn": "Use a browser's sign-in for members-only, private and age-restricted videos",
     "openYouTubeIn": "Open YouTube in {{browser}}",
+    "checkSignIn": "Check sign-in",
+    "checkingSignIn": "Checking…",
+    "checkingSignInWhy": "Asking YouTube. Your system may ask you to allow this first",
+    "signIn": {
+      "signed_in": "{{browser}} is signed in to YouTube, and Prism can use it.",
+      "signed_out": "{{browser}} isn't signed in to YouTube. Open YouTube there and sign in, wait half a minute, then check again.",
+      "no_cookies": "Prism found no {{browser}} cookies on this computer. Open {{browser}} once and sign in, or choose another browser.",
+      "locked": "Prism couldn't unlock {{browser}}'s cookies. Check again and allow it if your system asks, or choose another browser.",
+      "lockedWindows": "{{browser}} on Windows can keep its cookies locked away from other apps. Choose Firefox instead.",
+      "in_use": "{{browser}} is keeping its cookies to itself while it runs. Close it completely, then check again.",
+      "unknown": "No answer from YouTube. {{reason}}. Downloads will still try this browser's sign-in."
+    },
     "off": "Off",
     "safari": "Safari",
     "chrome": "Chrome",

@@ -24,8 +24,8 @@ interface SubscriptionActions {
   setAudioOnly: (id: string, audioOnly: boolean) => void;
   /** Change a subscription's own options: keyword rules, category, quality, folder. */
   updateSubscription: (id: string, patch: Partial<Subscription>) => void;
-  /** Check one subscription (or all enabled ones) immediately. */
-  checkNow: (id?: string) => Promise<void>;
+  /** Check one subscription, several, or all enabled ones immediately. */
+  checkNow: (ids?: string | readonly string[]) => Promise<void>;
   checking: boolean;
 }
 
@@ -71,12 +71,12 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
     [service],
   );
 
-  const runCheck = useCallback(async (onlyId?: string) => {
+  const runCheck = useCallback(async (only?: string | readonly string[]) => {
     if (checkingRef.current) return;
     checkingRef.current = true;
     setChecking(true);
     try {
-      const targets = subsRef.current.filter(s => (onlyId ? s.id === onlyId : s.enabled));
+      const targets = subsRef.current.filter(s => (only ? (typeof only === 'string' ? s.id === only : only.includes(s.id)) : s.enabled));
       const limit = createLimiter(PARALLEL_CHECKS);
       const checkOne = async (sub: Subscription) => {
         const checkedAt = new Date().toISOString();
@@ -94,7 +94,7 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
               if (betterTitle(sub.title, feedTitle) !== sub.title) {
                 setSubs(prev => prev.map(s => (s.id === sub.id ? { ...s, title: betterTitle(s.title, feedTitle) } : s)));
               }
-              if (!onlyId && feedShowsNothingNew(sub, rss.entries, new Date())) {
+              if (!only && feedShowsNothingNew(sub, rss.entries, new Date())) {
                 setSubs(prev => prev.map(s => (s.id === sub.id ? { ...s, lastCheckedAt: checkedAt, lastError: undefined, lastErrorCode: undefined } : s)));
                 return;
               }
@@ -243,7 +243,7 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
     setSubs(prev => prev.map(s => (s.id === id ? { ...s, ...patch } : s)));
   }, []);
 
-  const checkNow = useCallback((id?: string) => runCheck(id), [runCheck]);
+  const checkNow = useCallback((ids?: string | readonly string[]) => runCheck(ids), [runCheck]);
 
   // Memoised: a new object every render re-rendered every consumer (P-9).
   const value = useMemo(

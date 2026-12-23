@@ -10,7 +10,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { formatBytes, isTorrentUrl, isDirectFileUrl } from '@/services';
+import { formatBytes, isTorrentUrl } from '@/services';
 import { categoriesInUse, labelsInUse, nextSelection } from '@/stores/transfers';
 import {
   Clock, Search, Trash2, ListX, CheckCircle2, XCircle, Ban, RotateCcw,
@@ -26,7 +26,7 @@ import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { TRASH_NAME } from '@/lib/platform';
 import type { HistoryItem, ListDensity } from '@/types/models';
-import { buildItem } from '@/stores/build-item';
+import { queueAgain } from '@/stores/build-item';
 import { t } from '@/i18n';
 
 /** The Library shows finished media ('media'); what didn't finish (failed
@@ -235,15 +235,7 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
   // stale failure entry is dropped (a successful retry shouldn't leave it
   // behind); completed/canceled entries stay put.
   const requeue = useCallback((item: HistoryItem) => {
-    addToQueue(buildItem({
-      metadata: item.metadata,
-      // Queued again now, whatever it was held for then.
-      settings: { ...item.settings, startImmediately: true },
-      totalBytes: item.totalBytes || item.settings.format?.fileSize,
-      kind: isTorrentUrl(item.metadata.source.url)
-        ? 'torrent'
-        : isDirectFileUrl(item.metadata.source.url) ? 'direct' : undefined,
-    }));
+    addToQueue(queueAgain(item));
     if (item.status === 'failed') removeFromHistory(item.id);
     toast.success(item.status === 'failed' ? t('library.page.retrying', { title: item.metadata.title }) : t('library.page.queuedAgain', { title: item.metadata.title }));
   }, [addToQueue, removeFromHistory]);

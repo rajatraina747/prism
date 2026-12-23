@@ -164,7 +164,7 @@ pub fn classify_output(raw: &str) -> PrismError {
 /// Whether the system refused to open a browser's cookie store. The line has
 /// to end with the store itself (or what `redact` leaves of it): a download
 /// folder that happens to be called Cookies isn't one.
-fn cookies_blocked(raw: &str) -> bool {
+pub(crate) fn cookies_blocked(raw: &str) -> bool {
     static REFUSED: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r#"(?im)(?:operation not permitted|permission denied).*(?:[/\\]cookies|cookies\.sqlite|cookies\.binarycookies|\[browser profile\])['"]?\s*$"#).unwrap()
     });

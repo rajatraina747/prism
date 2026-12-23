@@ -418,7 +418,7 @@ const SIGN_IN: Classified = Classified {
 };
 const COOKIES_BLOCKED: Classified = Classified {
     category: "auth",
-    suggestion: "Prism isn't allowed to read that browser's cookies. On a Mac, turn on Full Disk Access for Prism in System Settings → Privacy & Security, or choose another browser under Browser cookies",
+    suggestion: "Prism isn't allowed to read that browser's cookies. On a Mac, turn on Full Disk Access for Prism in System Settings → Privacy & Security, then reopen Prism. If it's already on, Prism has been updated since: remove it from the list and add it again. Or choose another browser under Browser cookies",
 };
 const GONE: Classified = Classified { category: "parse", suggestion: "This video is no longer available" };
 const REGION: Classified = Classified { category: "parse", suggestion: "Not available in your region" };

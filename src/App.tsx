@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ServiceProvider } from "@/services/ServiceProvider";
 import { AppProvider } from "@/stores/AppProvider";
 import { SubscriptionsProvider } from "@/stores/SubscriptionsProvider";
+import { SignInReturn } from "@/components/layout/SignInReturn";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppShell } from "@/components/layout/AppShell";
 import { SplashScreen } from "@/components/SplashScreen";
@@ -85,6 +86,7 @@ const App = () => {
           <BrowserRouter basename={routerBasename()}>
             <AppProvider>
             <SubscriptionsProvider>
+            <SignInReturn />
             <AppShell>
               <ErrorBoundary>
               <Suspense fallback={null}>

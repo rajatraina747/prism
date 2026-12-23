@@ -19,7 +19,14 @@
     "setCookies": "Set browser cookies",
     "updateEngine": "Update engine",
     "openIn": "Open in {{browser}}",
-    "openInFailed": "Couldn't open {{browser}}. Is it installed?"
+    "openInFailed": "Couldn't open {{browser}}. Is it installed?",
+    "openFullDiskAccess": "Open Full Disk Access",
+    "fullDiskAccessFailed": "Couldn't open System Settings. Look under Privacy & Security → Full Disk Access",
+    "afterSignIn_one": "Signed in? {{count}} download or check can be tried again",
+    "afterSignIn_other": "Signed in? {{count}} downloads and checks can be tried again",
+    "afterSignInNote": "{{browser}} can take half a minute to save a new sign-in.",
+    "retryAll_one": "Retry {{count}} that failed",
+    "retryAll_other": "Retry {{count}} that failed"
   },
   "quietHours": {
     "until": "Quiet hours until {{time}}.",

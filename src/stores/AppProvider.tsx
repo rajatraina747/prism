@@ -332,7 +332,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const problem = classifyError(message, n.engineCode);
           const { suggestion, action } = problem;
           const url = queueRef.current.find(i => i.id === n.id)?.metadata.source.url;
-          const signIn = browserSignIn(service, current.cookiesFromBrowser, problem, n.engineCode, url);
+          const signIn = browserSignIn(service, current.cookiesFromBrowser, problem, url);
           toast.error(t('notices.failed', { title: n.title }), {
             description: signIn?.hint ?? suggestion,
             action: signIn

@@ -1,5 +1,5 @@
 import type { CookieBrowser, MediaMetadata, FormatOption, DownloadItem, HistoryItem, AppPreferences, PlaylistInfo, InspectResult, Subscription, TorrentFileEntry, TorrentPeer, TorrentDetails, SessionStats, WhenDoneAction, GlobalShortcuts, ShortcutAction } from '@/types/models';
-import type { IPrismService, RemoteQueue, ProgressCallback, CompletionCallback, EngineInfo, LinkProbe, TemplateVars, StorageSummary, ContentMatch, ConvertPreset } from './types';
+import type { SignInState, IPrismService, RemoteQueue, ProgressCallback, CompletionCallback, EngineInfo, LinkProbe, TemplateVars, StorageSummary, ContentMatch, ConvertPreset } from './types';
 import { generateId } from './utils';
 import { MockQueue } from './mock-queue';
 
@@ -311,6 +311,14 @@ export class MockPrismService implements IPrismService {
 
   async openInBrowser(_browser: CookieBrowser, url: string): Promise<void> {
     await this.openExternal(url);
+  }
+
+  async checkSignIn(_browser: CookieBrowser): Promise<SignInState> {
+    return 'signed_in';
+  }
+
+  async openFullDiskAccess(): Promise<void> {
+    throw new Error('Not available in the demo');
   }
 
   async pickDirectory(): Promise<string | null> {

@@ -3,6 +3,8 @@ import type { CookieBrowser, MediaMetadata, DownloadItem, HistoryItem, AppPrefer
 export type { ConvertPreset };
 import type { EngineError } from '@/services/errors';
 
+export type SignInState = 'signed_in' | 'signed_out' | 'blocked' | 'no_cookies' | 'locked' | 'in_use';
+
 export type ProgressCallback = (data: {
   downloadedBytes: number;
   totalBytes: number;
@@ -151,6 +153,11 @@ export interface IPrismService {
    *  Prism uses, so signing in there is what the next try sees. Rejects when
    *  that browser isn't installed. */
   openInBrowser(browser: CookieBrowser, url: string): Promise<void>;
+  /** Whether that browser's cookies are signed in to YouTube. Rejects when
+   *  there was no answer (offline, engine missing), which isn't a "no". */
+  checkSignIn(browser: CookieBrowser): Promise<SignInState>;
+  /** macOS's Full Disk Access list. Rejects where it can't be opened. */
+  openFullDiskAccess(): Promise<void>;
   /** Native folder picker; `purpose` sets its title (default: the download folder). */
   pickDirectory(purpose?: 'download' | 'move' | 'category' | 'watch'): Promise<string | null>;
   getDefaultDownloadPath(): Promise<string>;

@@ -2,7 +2,7 @@ import React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSettings } from '@/stores/AppProvider';
 import { useService } from '@/services/ServiceProvider';
-import { browserName, openInCookieBrowser } from '@/lib/browser-sign-in';
+import { BrowserCookies } from '@/pages/settings/BrowserCookies';
 import { useEngineStatus, publishEngineInfo } from '@/stores/engine-status';
 import { diagnostics } from '@/services/diagnostics';
 import { formatReleaseNotes, generateId, isSameFolder } from '@/services';
@@ -67,7 +67,6 @@ const kbpsToMbps = (kbps: number) => Math.round((kbps / 1024) * 100) / 100;
 const mbpsToKbps = (mbps: number) => Math.round(mbps * 1024);
 
 const HELP = {
-  cookies: [t('settings.help.cookies.term'), t('settings.help.cookies.text')],
   container: [t('settings.help.container.term'), t('settings.help.container.text')],
   sponsorblock: [t('settings.help.sponsorblock.term'), t('settings.help.sponsorblock.text')],
   ratio: [t('settings.help.ratio.term'), t('settings.help.ratio.text')],
@@ -94,7 +93,6 @@ const SAMPLE_TEMPLATE_VARS = {
 
 export default function Settings() {
   const { preferences: p, updatePreference, resetToDefaults } = useSettings();
-  const cookieBrowser = p.cookiesFromBrowser;
   const service = useService();
   const navigate = useNavigate();
   // `?section=` opens a specific section (e.g. "Set browser cookies" from a
@@ -213,31 +211,7 @@ export default function Settings() {
                 </div>
               )}
               <SettingGroup title={t('settings.page.access')}>
-                <SettingRow label={t('settings.page.browserCookies')} help={HELP.cookies} description={t('settings.page.useABrowsersSignIn')}>
-                  <div className="flex items-center gap-2">
-                    {cookieBrowser !== 'none' && (
-                      <button
-                        type="button"
-                        onClick={() => openInCookieBrowser(service, cookieBrowser, 'https://www.youtube.com/')}
-                        className="px-2 py-1 rounded-md bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors active:scale-[0.97]"
-                      >
-                        {t('settings.page.openYouTubeIn', { browser: browserName(cookieBrowser) })}
-                      </button>
-                    )}
-                    <Select
-                      value={p.cookiesFromBrowser}
-                      options={[
-                        { value: 'none', label: t('settings.page.off') },
-                        { value: 'safari', label: t('settings.page.safari') },
-                        { value: 'chrome', label: t('settings.page.chrome') },
-                        { value: 'firefox', label: t('settings.page.firefox') },
-                        { value: 'edge', label: t('settings.page.edge') },
-                        { value: 'brave', label: t('settings.page.brave') },
-                      ]}
-                      onChange={v => updatePreference('cookiesFromBrowser', v)}
-                    />
-                  </div>
-                </SettingRow>
+                <BrowserCookies value={p.cookiesFromBrowser} onChange={v => updatePreference('cookiesFromBrowser', v)} />
               </SettingGroup>
               <SettingGroup title={t('settings.page.files')}>
                 <SettingRow label={t('settings.page.defaultQuality')} description={t('settings.page.usedForPlaylistsAndBatches')}>
