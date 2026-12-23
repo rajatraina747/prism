@@ -70,6 +70,8 @@ interface QueueActions {
   setItemClip: (id: string, clipStart: string | null, clipEnd: string | null, splitChapters: boolean) => void;
   /** Bytes per second for this item from its next start; null = unlimited. */
   setItemSpeedLimit: (id: string, bytesPerSec: number | null) => void;
+  /** Several settings changes at once (the bulk edit): one update per item. */
+  changeItems: (changes: Array<QueueAction & { id: string }>) => void;
   /** Torrent: fresh announce to trackers/DHT ("Update tracker"). */
   reannounceTorrent: (id: string) => void;
   /** Torrent: hash every piece on disk again ("Force re-check"). */
@@ -431,6 +433,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (next !== item) remote.setSettings(item.id, next.settings, item.status).catch(reportQueueError);
   }, [remote]);
 
+  // Folded per item and sent once each: two changes to one item sent back to
+  // back would each start from the queue as it was, and the second would
+  // undo the first.
+  const changeItems = useCallback((changes: Array<QueueAction & { id: string }>) => {
+    const byId = new Map<string, QueueAction[]>();
+    for (const c of changes) byId.set(c.id, [...(byId.get(c.id) ?? []), c]);
+    for (const [id, actions] of byId) {
+      const item = queueRef.current.find(i => i.id === id);
+      if (!item) continue;
+      const [next] = actions.reduce((q, a) => queueReducer(q, a), [item]);
+      if (JSON.stringify(next.settings) !== JSON.stringify(item.settings)) {
+        remote.setSettings(item.id, next.settings, item.status).catch(reportQueueError);
+      }
+    }
+  }, [remote]);
+
   const setItemCategory = useCallback((id: string, category: DownloadCategory | null) => {
     changeItem({ type: 'setCategory', id, category });
   }, [changeItem]);
@@ -539,12 +557,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [settings, updatePreference, resetToDefaults, importSettings],
   );
   const queueActions = useMemo(
-    () => ({ addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine }),
-    [addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine],
+    () => ({ addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine }),
+    [addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine],
   );
   const queueValue = useMemo(
-    () => ({ items: queue, addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine }),
-    [queue, addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine],
+    () => ({ items: queue, addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine }),
+    [queue, addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine],
   );
   const historyValue = useMemo(
     () => ({ items: history, removeFromHistory, removeManyFromHistory, restoreHistory, importHistory, clearHistory }),

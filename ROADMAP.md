@@ -18,7 +18,8 @@ such as `REVIEW 2026-09-26 M4` refer to findings in those reviews.
   [History](#history).
 - **Releasing next:** 2.7.1 (the audio quality picker, add-time options,
   the torrent limit fix, yt-dlp 2026.12.12). `RELEASE_NOTES.md` describes it.
-- **Next:** bulk retry and edit, then presets (the rest of [2.7](#27)).
+- **Next:** bulk retry and edit (on a branch), then presets (the rest of
+  [2.7](#27)).
 
 Last full review: **2026-12-23**, of code, screens, performance, dependencies
 and housekeeping. No High or Critical findings. Rust still owns every trust
@@ -206,7 +207,14 @@ decided after 2.7.0.
   Advanced settings. `applyAddOptions` (`stores/build-item.ts`) puts each
   only where it means something. Per-item speed limits are read when the
   item starts, and quiet hours keep the slower of the two.
-- [ ] **Bulk retry and edit; per-item speed limit.**
+- [x] **Bulk retry and edit; per-item speed limit** (branch
+  `feat/bulk-retry-edit`). Selecting several downloads adds Retry (failed
+  ones only) and Edit…: category, labels (add or remove), when it finishes,
+  start after, speed limit, each "Leave as is" until set. `bulkEditPlan`
+  (`stores/bulk-edit.ts`) runs each change through the reducer's own guards,
+  so the dialog says "Applies to 2 of 5" when some can't take it, and
+  `changeItems` folds an item's changes into one update. The detail panel
+  edits one download's speed limit (not while it runs: read at start).
 - [ ] **Custom presets.** Last, because they save the choices above.
 
 ### Features (later, roughly in order)

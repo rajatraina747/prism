@@ -12,6 +12,8 @@ import { QueueTable, type SelectMods } from '@/components/queue/QueueTable';
 import { AddPanel } from '@/components/add/AddPanel';
 import { useFindShortcut } from '@/hooks/use-find-shortcut';
 import { DetailPanel } from '@/components/queue/DetailPanel';
+import { BulkEditDialog } from '@/components/queue/BulkEditDialog';
+import { retryable } from '@/stores/bulk-edit';
 import { SessionFooter } from '@/components/queue/SessionFooter';
 import { RecentDownloads, StatTiles } from '@/components/queue/HomeSummary';
 import { EmptyState, ConfirmDialog, BulkButton } from '@/components/common';
@@ -25,7 +27,7 @@ import {
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { ArrowDownToLine, Pause, Play, Search, ArrowUpDown, RefreshCw, Trash2, Tag, Tags, X } from 'lucide-react';
+import { ArrowDownToLine, Pause, Play, Search, ArrowUpDown, RefreshCw, RotateCcw, Trash2, Tag, Tags, X, SlidersHorizontal } from 'lucide-react';
 import type { TransfersFilter, TransfersSort } from '@/types/models';
 import { t } from '@/i18n';
 
@@ -36,7 +38,7 @@ const RECENT_COUNT = 3;
 export default function Queue() {
   const {
     items, pauseDownload, resumeDownload, cancelDownload, retryDownload, removeFromQueue,
-    startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, reannounceTorrent, recheckTorrent, removeWithData,
+    startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, reannounceTorrent, recheckTorrent, removeWithData,
     moveToTop, moveToBottom,
   } = useQueue();
   const { preferences, updatePreference } = useSettings();
@@ -146,6 +148,7 @@ export default function Queue() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [bulkEditOpen, setBulkEditOpen] = useState(false);
   latest.current.anchor = anchor;
   latest.current.selected = selected;
   // Worked out here, not inside a state updater: an updater must be pure,
@@ -220,6 +223,12 @@ export default function Queue() {
   // can't be seen or cleared and mustn't decide what shows.
   const showRecent = recentDownloads.length > 0 && filter !== 'errored'
     && (activeItems.length === 0 || (activeItems.length <= SHORT_QUEUE && !search));
+
+  const retrySelected = () => {
+    const failed = retryable(selectedItems);
+    failed.forEach(i => retryDownload(i.id));
+    toast.success(t('queue.retrying', { count: failed.length }));
+  };
 
   const removeSelectedNow = () => {
     selectedItems.forEach(i => {
@@ -347,6 +356,10 @@ export default function Queue() {
           <span className="text-foreground tabular-nums">{t('queue.selected', { count: selectedItems.length })}</span>
           <BulkButton icon={Pause} label={t('queue.pause')} onClick={() => forSelection(id => { const it = items.find(i => i.id === id); if (it && (it.status === 'downloading' || it.status === 'seeding' || it.status === 'queued')) pauseDownload(id); })} />
           <BulkButton icon={Play} label={t('queue.resume')} onClick={() => forSelection(id => { const it = items.find(i => i.id === id); if (it?.status === 'paused' || it?.status === 'ready') resumeDownload(id); })} />
+          {retryable(selectedItems).length > 0 && (
+            <BulkButton icon={RotateCcw} label={t('queue.retry')} onClick={retrySelected} />
+          )}
+          <BulkButton icon={SlidersHorizontal} label={t('queue.edit')} onClick={() => setBulkEditOpen(true)} />
           {selectedItems.some(i => i.kind === 'torrent') && (
             <BulkButton icon={RefreshCw} label={t('queue.updateTracker')} onClick={shortcuts.updateTracker} />
           )}
@@ -415,6 +428,7 @@ export default function Queue() {
             onSetWhenComplete={setItemWhenComplete}
             onSetStartAt={setItemStartAt}
             onSetClip={setItemClip}
+            onSetSpeedLimit={setItemSpeedLimit}
             playerAvailable={playerAvailable}
           />
         )}
@@ -442,6 +456,15 @@ export default function Queue() {
         confirmLabel="Remove"
         destructive
         onConfirm={removeSelectedNow}
+      />
+      <BulkEditDialog
+        open={bulkEditOpen}
+        onOpenChange={setBulkEditOpen}
+        items={selectedItems}
+        onApply={(changes, changed) => {
+          changeItems(changes);
+          toast.success(t('queue.bulkEdit.done', { count: changed }));
+        }}
       />
     </div>
   );

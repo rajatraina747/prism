@@ -37,6 +37,9 @@
     "open": "Open the file"
   },
   "startAfter": "Start after",
+  "speedLimit": "Speed limit",
+  "speedNone": "No limit",
+  "speedPaused": "MB/s · from when it next starts",
   "clip": "Clip",
   "clipFrom": "Clip from",
   "clipTo": "Clip to",
