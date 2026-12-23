@@ -16,8 +16,8 @@ such as `REVIEW 2026-09-26 M4` refer to findings in those reviews.
 - **Latest release:** v2.7.1 (2026-12-23): the audio quality picker, add-time
   options, the torrent limit fix, yt-dlp 2026.12.12. Earlier releases are
   summarised in [History](#history).
-- **Next:** a release with bulk retry and edit and presets, which finish
-  the [2.7](#27) plan.
+- **Releasing next:** 2.7.2 (bulk retry and edit, a speed limit per download,
+  presets, subscription check errors), which finishes the [2.7](#27) plan. `RELEASE_NOTES.md` describes it.
 
 Last full review: **2026-12-23**, of code, screens, performance, dependencies
 and housekeeping. No High or Critical findings. Rust still owns every trust
@@ -194,7 +194,7 @@ decided after 2.7.0.
 
 - [x] **2.7.0 i18n scaffold.** Released 2026-11-11. How it works is under
   [Developing → Text and translation](#text-and-translation).
-- [x] **Audio quality picker** (#48, on main, unreleased).
+- [x] **Audio quality picker** (#48, 2.7.1).
   - Original (no re-encode), MP3 V0/320/256/192/128, M4A, Opus. Per download
     in the details dialog and the batch/playlist options; Settings holds the
     default (`audioQuality`, settings version 2; `audioFormat` migrates and is
@@ -211,15 +211,14 @@ decided after 2.7.0.
   Advanced settings. `applyAddOptions` (`stores/build-item.ts`) puts each
   only where it means something. Per-item speed limits are read when the
   item starts, and quiet hours keep the slower of the two.
-- [x] **Bulk retry and edit; per-item speed limit** (branch
-  `feat/bulk-retry-edit`). Selecting several downloads adds Retry (failed
+- [x] **Bulk retry and edit; per-item speed limit** (#54). Selecting several downloads adds Retry (failed
   ones only) and Edit…: category, labels (add or remove), when it finishes,
   start after, speed limit, each "Leave as is" until set. `bulkEditPlan`
   (`stores/bulk-edit.ts`) runs each change through the reducer's own guards,
   so the dialog says "Applies to 2 of 5" when some can't take it, and
   `changeItems` folds an item's changes into one update. The detail panel
   edits one download's speed limit (not while it runs: read at start).
-- [x] **Custom presets** (branch `feat/presets`). A Preset menu and "Save as
+- [x] **Custom presets** (#55). A Preset menu and "Save as
   preset" in the batch and playlist choices and the details dialog; Settings
   → Downloads renames and removes them. A preset holds video or audio, the
   quality, hold, when it finishes and the speed limit, never a clip,
@@ -437,6 +436,8 @@ What shipped is in git and in each release's notes.
 
 **Releases since 2.4:**
 
+- **2.7.1** (2026-12-23): the audio quality picker, add-time options, the
+  torrent limit fix, yt-dlp 2026.12.12.
 - **2.7.0** (2026-11-11): every string through `src/locales/en`.
 - **2.6.4** (2026-11-11): the AirPods crash fix. mpv 0.41's CoreAudio output
   left a device-change listener behind, and the next audio-device change
