@@ -33,10 +33,12 @@ export interface DetailPanelProps {
   onSetWhenComplete?: (id: string, action: PostCompletionAction | null) => void;
   onSetStartAt?: (id: string, startAt: string | null) => void;
   onSetClip?: (id: string, clipStart: string | null, clipEnd: string | null, splitChapters: boolean) => void;
+  onSetSpeedLimit?: (id: string, bytesPerSec: number | null) => void;
   playerAvailable?: boolean;
 }
 
 const MIN_H = 160;
+const MIB = 1024 * 1024;
 const MAX_H = 600;
 type Tab = 'general' | 'files' | 'peers' | 'trackers' | 'speed';
 
@@ -45,7 +47,7 @@ type Tab = 'general' | 'files' | 'peers' | 'trackers' | 'speed';
  * while visible (peers every 2 s, details once per item), and the speed
  * graph keeps its own 60-sample ring buffer per item.
  */
-export function DetailPanel({ item, height, onHeightChange, onClose, onUpdateFiles, onReannounce, onSetCategory, onSetLabels, onSetChecksum, onSetWhenComplete, onSetStartAt, onSetClip, playerAvailable }: DetailPanelProps) {
+export function DetailPanel({ item, height, onHeightChange, onClose, onUpdateFiles, onReannounce, onSetCategory, onSetLabels, onSetChecksum, onSetWhenComplete, onSetStartAt, onSetClip, onSetSpeedLimit, playerAvailable }: DetailPanelProps) {
   const [tab, setTab] = React.useState<Tab>('general');
   const isTorrent = item?.kind === 'torrent';
   React.useEffect(() => {
@@ -121,7 +123,7 @@ export function DetailPanel({ item, height, onHeightChange, onClose, onUpdateFil
           </button>
         </div>
 
-        <TabsContent value="general" className="flex-1 min-h-0 mt-2"><GeneralTab item={item} onReannounce={onReannounce} onSetCategory={onSetCategory} onSetLabels={onSetLabels} onSetChecksum={onSetChecksum} onSetWhenComplete={onSetWhenComplete} onSetStartAt={onSetStartAt} onSetClip={onSetClip} /></TabsContent>
+        <TabsContent value="general" className="flex-1 min-h-0 mt-2"><GeneralTab item={item} onReannounce={onReannounce} onSetCategory={onSetCategory} onSetLabels={onSetLabels} onSetChecksum={onSetChecksum} onSetWhenComplete={onSetWhenComplete} onSetStartAt={onSetStartAt} onSetClip={onSetClip} onSetSpeedLimit={onSetSpeedLimit} /></TabsContent>
         {isTorrent && <TabsContent value="files" className="flex-1 min-h-0 mt-2"><FilesTab item={item} onUpdateFiles={onUpdateFiles} playerAvailable={playerAvailable} /></TabsContent>}
         {isTorrent && <TabsContent value="peers" className="flex-1 min-h-0 mt-2"><PeersTab item={item} active={tab === 'peers'} /></TabsContent>}
         {isTorrent && <TabsContent value="trackers" className="flex-1 min-h-0 mt-2"><TrackersTab item={item} onReannounce={onReannounce} /></TabsContent>}
@@ -159,7 +161,7 @@ function Row({ label, children, mono }: { label: string; children: React.ReactNo
   );
 }
 
-function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetChecksum, onSetWhenComplete, onSetStartAt, onSetClip }: {
+function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetChecksum, onSetWhenComplete, onSetStartAt, onSetClip, onSetSpeedLimit }: {
   item: DownloadItem;
   onReannounce?: (id: string) => void;
   onSetCategory?: (id: string, category: DownloadCategory | null) => void;
@@ -168,6 +170,7 @@ function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetCheck
   onSetWhenComplete?: (id: string, action: PostCompletionAction | null) => void;
   onSetStartAt?: (id: string, startAt: string | null) => void;
   onSetClip?: (id: string, clipStart: string | null, clipEnd: string | null, splitChapters: boolean) => void;
+  onSetSpeedLimit?: (id: string, bytesPerSec: number | null) => void;
 }) {
   const service = useService();
   const { preferences } = useSettings();
@@ -266,6 +269,31 @@ function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetCheck
                 aria-label={t('details.startAfter')}
                 className="bg-input border border-border/40 rounded-md px-1.5 py-0.5 text-xs text-foreground outline-none focus:border-primary/50 max-w-[180px]"
               />
+            </Row>
+          )}
+          {/* Read when the download starts, so it changes any time it isn't
+              running; on one that is, it shows what it was started with. */}
+          {onSetSpeedLimit && item.status !== 'completed' && (
+            <Row label={t('details.speedLimit')}>
+              {item.status === 'downloading' || item.status === 'seeding' ? (
+                item.settings.speedLimit ? formatSpeed(item.settings.speedLimit) : t('details.speedNone')
+              ) : (
+                <span className="inline-flex items-center gap-1.5">
+                  <CommitInput
+                    inputMode="decimal"
+                    placeholder={t('details.speedNone')}
+                    value={item.settings.speedLimit ? String(+(item.settings.speedLimit / MIB).toFixed(2)) : ''}
+                    onCommit={(v) => {
+                      const mbps = Number(v.replace(',', '.'));
+                      if (v.trim() !== '' && !(mbps >= 0)) return;
+                      onSetSpeedLimit(item.id, v.trim() === '' || mbps === 0 ? null : Math.round(mbps * MIB));
+                    }}
+                    aria-label={t('options.speedLabel')}
+                    className="bg-input border border-border/40 rounded-md px-1.5 py-0.5 text-xs text-foreground outline-none focus:border-primary/50 w-20"
+                  />
+                  <span className="text-muted-foreground">{t('details.speedPaused')}</span>
+                </span>
+              )}
             </Row>
           )}
           {/* yt-dlp only, and only before it starts: --download-sections means
