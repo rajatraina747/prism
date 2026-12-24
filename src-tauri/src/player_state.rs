@@ -52,6 +52,9 @@ pub struct Current {
 #[derive(Default)]
 pub struct PlayerState {
     current: Mutex<Option<Current>>,
+    /// Files opened together, which may sit in different folders. Rust queued
+    /// them, so the player may move between them.
+    opened_together: Mutex<Vec<PathBuf>>,
 }
 
 impl PlayerState {
@@ -69,6 +72,23 @@ impl PlayerState {
 
     pub fn current(&self) -> Option<Current> {
         self.current.lock().ok().and_then(|g| g.clone())
+    }
+
+    /// Replaced by every load: empty when the file wasn't opened with others.
+    pub fn set_opened_together(&self, files: Vec<PathBuf>) {
+        if let Ok(mut guard) = self.opened_together.lock() {
+            *guard = files;
+        }
+    }
+
+    /// Whether `now`, which mpv says it is playing, is one Prism queued after
+    /// `loaded`: opened together with it, or beside it in the same folder.
+    pub fn queued(&self, now: &Path, loaded: &Path) -> bool {
+        if self.opened_together.lock().is_ok_and(|files| files.iter().any(|f| f == now)) {
+            return true;
+        }
+        let folder = |p: &Path| p.parent().and_then(|d| d.canonicalize().ok());
+        folder(now).is_some_and(|d| folder(loaded) == Some(d))
     }
 }
 
@@ -199,6 +219,26 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("prism-player-state-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir.join("player-state.json")
+    }
+
+    #[test]
+    fn follows_files_prism_queued_and_no_others() {
+        let dir = std::env::temp_dir().join(format!("prism-player-queued-{}", std::process::id()));
+        for sub in ["a", "b", "c"] {
+            std::fs::create_dir_all(dir.join(sub)).unwrap();
+        }
+        let (first, beside, elsewhere, stranger) =
+            (dir.join("a/1.mp4"), dir.join("a/2.mp4"), dir.join("b/3.mp4"), dir.join("c/4.mp4"));
+        let state = PlayerState::new();
+        assert!(state.queued(&beside, &first));
+        assert!(!state.queued(&elsewhere, &first), "another folder, not opened with it");
+        state.set_opened_together(vec![first.clone(), elsewhere.clone()]);
+        assert!(state.queued(&elsewhere, &first));
+        assert!(state.queued(&first, &elsewhere), "and back with Previous");
+        assert!(!state.queued(&stranger, &first));
+        state.set_opened_together(Vec::new());
+        assert!(!state.queued(&elsewhere, &first), "a later load forgets the list");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

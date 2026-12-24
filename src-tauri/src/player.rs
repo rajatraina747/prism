@@ -607,6 +607,11 @@ async fn load_validated(app: &AppHandle, validated: String) -> Result<(), String
             .and_then(|s| s.0.lock().ok().and_then(|mut opened| opened.playlist_for(&validated)))
     };
     let plays_through = opened_together.is_some();
+    {
+        use tauri::Manager;
+        app.state::<crate::player_state::PlayerState>()
+            .set_opened_together(opened_together.as_ref().map(|(files, _)| files.clone()).unwrap_or_default());
+    }
     let queue = match opened_together {
         Some(list) => Some(list),
         None => {
@@ -661,8 +666,8 @@ pub async fn player_playlist_step(app: AppHandle, window: tauri::Window, forward
 /// The playlist moved on (Next, Previous, or the end of an episode): point
 /// Prism's idea of what's playing at the file mpv is actually playing, so
 /// resume positions, subtitles beside it and Recent files follow. The path
-/// comes from mpv, and only a playable file in the same folder as the one
-/// Prism loaded is accepted. Returns its name for the window title, or None
+/// comes from mpv, and only a playable file Prism queued is accepted: one in
+/// the same folder as the file it loaded, or opened together with it. Returns its name for the window title, or None
 /// when nothing changed.
 #[tauri::command]
 pub async fn player_now_playing(app: AppHandle, window: tauri::Window) -> Result<Option<String>, String> {
@@ -675,9 +680,9 @@ pub async fn player_now_playing(app: AppHandle, window: tauri::Window) -> Result
         .await?;
     let Some(now) = value.as_str().map(str::to_string) else { return Ok(None) };
     let (now_p, loaded_p) = (std::path::Path::new(&now), std::path::Path::new(&loaded));
-    let same_folder = now_p.parent().and_then(|d| d.canonicalize().ok()) == loaded_p.parent().and_then(|d| d.canonicalize().ok());
+    let queued = app.state::<crate::player_state::PlayerState>().queued(now_p, loaded_p);
     // Nothing to follow: still the file Prism loaded, or not one it queued.
-    if now == loaded || !same_folder || !now_p.is_file() || !is_playable(now_p) {
+    if now == loaded || !queued || !now_p.is_file() || !is_playable(now_p) {
         return Ok(None);
     }
     let canonical = now_p.canonicalize().map(|p| crate::canonical_string(&p)).unwrap_or(now.clone());
