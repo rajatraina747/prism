@@ -1,8 +1,8 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useService } from '@/services/ServiceProvider';
-import { Panel, OutboundLink } from '@/components/common';
-import { ExternalLink, Heart, Shield, BookOpen, Sparkles, Bug, ArrowLeft } from 'lucide-react';
+import { BackToSettings, Panel, OutboundLink } from '@/components/common';
+import { ExternalLink, Heart, Shield, BookOpen, Sparkles, Bug } from 'lucide-react';
 import { publicAsset } from "@/lib/public-asset";
 import { t } from '@/i18n';
 
@@ -18,13 +18,7 @@ export default function About() {
   return (
     <div className="page-container max-w-2xl">
       <div className="page-header">
-        <button
-          onClick={() => navigate('/settings?section=privacy')}
-          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mb-3"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          {t('about.backToSettings')}
-        </button>
+        <BackToSettings />
         <div className="flex items-center gap-4">
           <img src={publicAsset("logo-nobg.webp")} alt="" className="w-16 h-16 object-contain shrink-0" />
           <div>

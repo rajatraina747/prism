@@ -37,6 +37,11 @@
   },
   "page": {
     "playInPrism": "Play in Prism",
+    "play": "Play",
+    "open": "Open",
+    "folder": "Folder",
+    "moreActions": "More",
+    "moreActionsFor": "More actions for {{title}}",
     "openInDefaultPlayer": "Open in default player",
     "showInFolder": "Show in folder",
     "completed": "Completed",

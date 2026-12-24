@@ -156,7 +156,6 @@ export default function Settings() {
       <div className="page-header flex items-end justify-between gap-4 flex-wrap">
         <div>
           <h1 className="page-title">{t('shell.nav.settings')}</h1>
-          <p className="page-subtitle">{t('settings.page.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-input border border-border/40 w-72">
           <Search className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
@@ -696,7 +695,7 @@ export default function Settings() {
             <TabsContent value="general" forceMount={searching || undefined} className="mt-0 mb-6 last:mb-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
               <h2 className="text-sm font-semibold text-foreground mb-2">{t('settings.page.notifications')}</h2>
               <div className="divide-y divide-border/30">
-                <SettingRow label={t('settings.page.notifications')} description={t('settings.page.showNotificationsForDownloadEvents')}>
+                <SettingRow label={t('settings.page.showNotifications')} description={t('settings.page.showNotificationsForDownloadEvents')}>
                   <Toggle checked={p.notificationsEnabled} onChange={v => updatePreference('notificationsEnabled', v)} />
                 </SettingRow>
                 <SettingRow label={t('settings.page.soundEffects')} description={t('settings.page.playASoundWhenA')}>

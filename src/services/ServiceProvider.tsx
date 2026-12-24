@@ -2,7 +2,6 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from '
 import { isTauri } from '@tauri-apps/api/core';
 import type { IPrismService } from './types';
 import { errorText } from './errors';
-import { MockPrismService } from './mock';
 import { publicAsset } from "@/lib/public-asset";
 import { t } from '@/i18n';
 
@@ -27,6 +26,8 @@ async function createService(): Promise<IPrismService> {
     const { TauriPrismService } = await import('./tauri');
     service = new TauriPrismService();
   } else {
+    // …and the demo's stand-in only in the web demo.
+    const { MockPrismService } = await import('./mock');
     service = new MockPrismService();
   }
   // Preload persistence data before UI renders

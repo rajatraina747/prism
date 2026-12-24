@@ -38,6 +38,10 @@
   "track": "Track {{id}}",
   "trackChannels": "{{label}} ({{ch}}ch)",
   "windowTitle": "Prism Player",
+  "desktopOnly": {
+    "title": "The player is part of the desktop app",
+    "body": "The web demo can't play files. Prism for Mac and Windows can."
+  },
   "failed": "The player engine failed to start",
   "shortcutsTitle": "Keyboard shortcuts",
   "resumed": "Resumed from {{time}}",

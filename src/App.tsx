@@ -23,7 +23,9 @@ const About = lazy(() => import("@/pages/About"));
 const PrivacyPolicy = lazy(() => import("@/pages/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("@/pages/TermsOfService"));
 const OpenSourceLicenses = lazy(() => import("@/pages/OpenSourceLicenses"));
-import { routerBasename } from "@/lib/public-asset";
+import { publicAsset, routerBasename } from "@/lib/public-asset";
+import { isTauri } from "@tauri-apps/api/core";
+import { t } from "@/i18n";
 
 // Branded splash on the very first launch only — on every later launch the app
 // is ready almost immediately (persistence preloads before render), so a fixed
@@ -60,8 +62,22 @@ function FirstRunSplash() {
   return show ? <SplashScreen onFinished={finish} /> : null;
 }
 
+/** The player is mpv in a desktop window; a browser opening /player (the web
+ * demo) gets told so instead of an error. */
+function DesktopOnly() {
+  return (
+    <main className="flex h-screen w-full flex-col items-center justify-center gap-2 bg-background p-8 text-center">
+      <img src={publicAsset("logo-nobg.webp")} alt="" className="w-12 h-12" />
+      <h1 className="text-sm font-medium text-foreground">{t('player.desktopOnly.title')}</h1>
+      <p className="max-w-[360px] text-xs text-muted-foreground">{t('player.desktopOnly.body')}</p>
+      <a href={publicAsset("")} className="mt-1 text-xs text-primary underline">{t('common.notFound.home')}</a>
+    </main>
+  );
+}
+
 const App = () => {
   if (isPlayerWindow) {
+    if (!isTauri()) return <DesktopOnly />;
     return (
       <Suspense fallback={null}>
         <PlayerWindow />

@@ -32,7 +32,7 @@ import type { DownloadItem, TransfersFilter, TransfersSort } from '@/types/model
 import { useRetryElsewhere } from '@/hooks/use-retry-elsewhere';
 import { t } from '@/i18n';
 
-/** Up to this many transfers, the page has room for Recent Downloads too. */
+/** Up to this many transfers, the page has room for Recent downloads too. */
 const SHORT_QUEUE = 3;
 const RECENT_COUNT = 3;
 

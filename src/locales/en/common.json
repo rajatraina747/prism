@@ -17,7 +17,7 @@
   "notFound": {
     "code": "404",
     "title": "Oops! Page not found",
-    "home": "Return to Home"
+    "home": "Back to Downloads"
   },
   "failure": {
     "chooseFolder": "Choose another folder…",

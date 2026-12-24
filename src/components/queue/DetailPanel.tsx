@@ -664,7 +664,7 @@ function TrackersTab({ item, onReannounce }: { item: DownloadItem; onReannounce?
       )}
       {extra.length > 0 && (
         <div className="mt-3">
-          <p className="text-xs uppercase tracking-wider text-muted-foreground mb-1">{t('details.extraTrackers')}</p>
+          <p className="text-xs text-muted-foreground mb-1">{t('details.extraTrackers')}</p>
           <ul className="space-y-0.5">{extra.map(t => <li key={t} className="text-xs font-mono text-muted-foreground truncate" title={t}>{t}</li>)}</ul>
         </div>
       )}
