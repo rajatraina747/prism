@@ -16,8 +16,9 @@ such as `REVIEW 2026-09-26 M4` refer to findings in those reviews.
 - **Latest release:** v2.8.0 (2026-12-24): Convert, sign-in checks, presets,
   bulk retry and edit, locating missing files, saving on quit. Earlier releases
   are summarised in [History](#history).
-- **For 2.8.1:** the last small bugs and interface items from the 2026-12-23
-  review, and the free-space forecast. `RELEASE_NOTES.md` still describes 2.8.0.
+- **Releasing next:** 2.8.1 (the free-space forecast, and the last small bugs
+  and interface items from the 2026-12-23 review). `RELEASE_NOTES.md`
+  describes it.
 - **Not tried by hand yet:** the Convert dialog, Locate, Check sign-in with a
   signed-in browser, the torrent limit with real torrents, and converting on
   Windows or Linux.
