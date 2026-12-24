@@ -13,13 +13,14 @@ such as `REVIEW 2026-09-26 M4` refer to findings in those reviews.
 
 ## Status
 
-- **Latest release:** v2.7.1 (2026-12-23): the audio quality picker, add-time
-  options, the torrent limit fix, yt-dlp 2026.12.12. Earlier releases are
-  summarised in [History](#history).
-- **Releasing next:** 2.8.0 (Convert, sign-in checks, presets, bulk retry and
-  edit, locating missing files, saving on quit). `RELEASE_NOTES.md` describes
-  it. It includes 2.7.2, which was tagged but never published: GitHub had no
-  Mac machine to build it.
+- **Latest release:** v2.8.0 (2026-12-24): Convert, sign-in checks, presets,
+  bulk retry and edit, locating missing files, saving on quit. Earlier releases
+  are summarised in [History](#history).
+- **On main or in review, for 2.8.1:** the last small bugs and interface items
+  from the 2026-12-23 review. `RELEASE_NOTES.md` still describes 2.8.0.
+- **Not tried by hand yet:** the Convert dialog, Locate, Check sign-in with a
+  signed-in browser, the torrent limit with real torrents, and converting on
+  Windows or Linux.
 
 Last full review: **2026-12-23**, of code, screens, performance, dependencies
 and housekeeping. No High or Critical findings. Rust still owns every trust
@@ -96,11 +97,10 @@ From the 2026-12-23 review. The audit gates went in with #49.
   start check runs every second. The engine now counts `slowSecs`: five
   minutes in a row under 1 KB/s, not counting file checks. A magnet that
   never reports (no metadata yet) still frees its slot after five minutes.
-- [ ] **Files opened together from different folders lose track.**
-  `player_now_playing` only follows mpv to a file in the same folder as the
-  one Prism loaded. Files opened together from two folders play, but resume
-  positions, sibling subtitles and Recent files stay on the first. Accept any
-  path on the opened-together list.
+- [x] **Files opened together from different folders lost track.** Resume
+  positions, sibling subtitles and Recent files stayed on the first.
+  `PlayerState` now remembers the opened-together list, and
+  `player_now_playing` follows mpv to anything on it.
 - [ ] **A folder playlist plays files Prism didn't download.** Playing a
   recorded download queues every playable file in its folder, so in
   `~/Downloads` Next plays browser downloads that `require_recorded` would
@@ -113,36 +113,33 @@ From the 2026-12-23 review. The audit gates went in with #49.
   (and an update) now asks the page to save and waits up to 1.5 s for it
   (`lifecycle::quit_now`, `lib/pending-saves.ts`). Logging out or shutting
   down the computer still ends Prism without asking.
-- [ ] **The web demo's `/player` throws** (`getCurrentWindow` is undefined
-  outside Tauri). Show a "desktop only" panel there instead.
-- [ ] **Behind a LAN proxy Prism's setting doesn't know about** (an env or
-  system proxy named like `proxy.lan`), check whether `PublicOnlyResolver`
-  refuses the proxy's own name and so fails every public download. If it
-  does, skip the filter whenever reqwest will use a proxy.
+- [x] **The web demo's `/player` threw.** It says the player is part of the
+  desktop app.
+- [x] **Behind a LAN proxy Prism's setting doesn't know about** (`HTTPS_PROXY`
+  naming `proxy.lan`), `PublicOnlyResolver` did refuse the proxy's own name,
+  so every public file link and feed failed. That one name is now let through,
+  asked of the code reqwest itself uses. The filter stays on for the rest
+  (`NO_PROXY` hosts connect directly), and a site still can't redirect there.
 
 ### Interface (review 2026-12-23)
 
 From screenshots of every page at 1200×800 and 900×600 in both themes.
 
 - [x] **One date format.** "Dec 23, 2026" everywhere, from `lib/datetime.ts`.
-- [ ] **Sentence case, as the vocabulary rule says.** The status chip is CSS
-  `uppercase` ("DOWNLOADING", `components/common/index.tsx`), and so are the
-  section labels ("RECENT DOWNLOADS", "QUALITY & FORMAT"). "Update Engine" is
-  title case. The Settings subtitle "Configure Prism preferences" says
-  nothing: drop it or make it useful.
+- [x] **Sentence case, as the vocabulary rule says**, for the status chip,
+  section labels and buttons. Page names (Privacy Policy) and the Mac menu
+  keep their capitals. The Settings subtitle is gone.
 - [x] **Transfer rows line up.** Percent, size, speed and ETA come first, in
   fixed widths; what differs per row (quality, peers) comes after.
-- [ ] **Library cards.** Fixed-height grid cards (`GRID_CARD_HEIGHT` 228) leave
-  about 40 px empty under the actions. The actions are three bare icons
-  (copy link, download again, remove) with no label until hover.
+- [x] **Library cards.** No empty strip (`GRID_CARD_HEIGHT` 214). A card leads
+  with a labelled Play or Open, then folder and Convert, with the rest named
+  under More. List rows keep every button.
 - [x] **Selecting in the Library shifted the grid.** The selection bar now
   sticks to the bottom of the window. (`.page-container` no longer has its own
   `overflow`, which had stopped anything inside from sticking.)
-- [ ] **Small click targets** (under 24 px, WCAG 2.2 2.5.8): the Add sheet's
-  close button (16×16), and "Back to Settings" on About and Licenses (16 px
-  tall).
-- [ ] **Collapsed sidebar** (under 1000 px): the Downloads count badge overlaps
-  its icon.
+- [x] **Small click targets** (under 24 px, WCAG 2.2 2.5.8): every dialog's
+  close button, and "Back to Settings".
+- [x] **Collapsed sidebar** (under 1000 px): the counts sit clear of the icons.
 
 ### Performance (review 2026-12-23)
 
@@ -153,13 +150,10 @@ loading (99 ms at worst), none while scrolling, about 735 DOM nodes. With a
 Virtualization holds, and progress events are batched every 250 ms in Rust.
 "Progress in its own store" stays shelved.
 
-- [ ] **The demo's mock service ships in the desktop bundle.**
-  `ServiceProvider.tsx` imports `MockPrismService` statically. Import it
-  dynamically, as it already does for `TauriPrismService`. The main chunk is
-  804 KB (250 KB gzip), mostly react-dom.
-- [ ] **A pointless dynamic import.** `components/common/index.tsx` imports
-  `@/lib/nav-bus` dynamically, but five other modules import it statically,
-  so Vite warns on every build. Make it static.
+- [x] **The demo's mock service loaded with the desktop app.** It's its own
+  chunk now, fetched only by the web demo.
+- [x] **A pointless dynamic import** of `@/lib/nav-bus`, which Vite warned
+  about on every build.
 
 ### Dependencies (review 2026-12-23)
 
@@ -314,6 +308,24 @@ decided after 2.7.0.
    `Casks/prism-downloader.rb`: set `version`, and `sha256` to the
    `shasum -a 256` of `Prism_X.Y.Z_aarch64.dmg`.
 
+### When GitHub has no Mac runner
+
+As for 2.8.0. Cancel the Mac job, then build at the tag, in a separate worktree:
+
+1. `npm ci`, then `scripts/fetch-sidecars.sh macos --player`.
+2. `CI=true APPLE_SIGNING_IDENTITY=- npx tauri build`, with
+   `TAURI_SIGNING_PRIVATE_KEY` and its password set as below. Without
+   `RUSTFLAGS="--remap-path-prefix …"` and `CFLAGS`/`CXXFLAGS`
+   `-ffile-prefix-map=…` for the home folder and the worktree, their paths end
+   up in the app: check with `strings`.
+3. `node scripts/build-extension.mjs`.
+4. Rename the updater archive to `Prism_aarch64.app.tar.gz` (and its `.sig`),
+   and add `darwin-aarch64` and `darwin-aarch64-app` to `latest.json`.
+5. Upload to the draft, compare each asset's digest on GitHub with the local
+   `sha256`, then carry on from step 5 above.
+
+Crash reporting is off in such a build: `SENTRY_DSN` lives only on GitHub.
+
 ### The signing key
 
 The updater installs only what verifies against the minisign public key in
@@ -462,6 +474,9 @@ What shipped is in git and in each release's notes.
 
 **Releases since 2.4:**
 
+- **2.8.0** (2026-12-24): Convert, sign-in checks, presets, bulk retry and
+  edit, locating missing files, saving on quit. Its Mac files were built
+  locally, so that build has no opt-in crash reporting.
 - **2.7.2** (tagged 2026-12-23, never published): shipped in 2.8.0.
 - **2.7.1** (2026-12-23): the audio quality picker, add-time options, the
   torrent limit fix, yt-dlp 2026.12.12.
