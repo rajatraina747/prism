@@ -1,5 +1,5 @@
 import type { CookieBrowser, MediaMetadata, FormatOption, DownloadItem, HistoryItem, AppPreferences, PlaylistInfo, InspectResult, Subscription, TorrentFileEntry, TorrentPeer, TorrentDetails, SessionStats, WhenDoneAction, GlobalShortcuts, ShortcutAction } from '@/types/models';
-import type { SignInState, SourceInfo, IPrismService, RemoteQueue, ProgressCallback, CompletionCallback, EngineInfo, LinkProbe, TemplateVars, StorageSummary, ContentMatch } from './types';
+import type { SignInState, SourceInfo, IPrismService, RemoteQueue, ProgressCallback, CompletionCallback, EngineInfo, LinkProbe, TemplateVars, StorageSummary, DiskSpace, ContentMatch } from './types';
 import { generateId } from './utils';
 import { MockQueue } from './mock-queue';
 
@@ -462,6 +462,11 @@ export class MockPrismService implements IPrismService {
       thumbnail: '',
     }));
     return { title: `${host} feed`, entries };
+  }
+
+  async diskSpace(folders: string[]): Promise<(DiskSpace | null)[]> {
+    // One roomy disk; /full/ is for trying the "won't all fit" warning.
+    return folders.map(f => (f.startsWith('/full/') ? { disk: 'full', freeBytes: 2e9 } : { disk: 'home', freeBytes: 128_849_018_880 }));
   }
 
   async storageSummary(folder: string): Promise<StorageSummary> {

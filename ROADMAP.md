@@ -16,8 +16,8 @@ such as `REVIEW 2026-09-26 M4` refer to findings in those reviews.
 - **Latest release:** v2.8.0 (2026-12-24): Convert, sign-in checks, presets,
   bulk retry and edit, locating missing files, saving on quit. Earlier releases
   are summarised in [History](#history).
-- **On main, for 2.8.1:** the last small bugs and interface items
-  from the 2026-12-23 review. `RELEASE_NOTES.md` still describes 2.8.0.
+- **For 2.8.1:** the last small bugs and interface items from the 2026-12-23
+  review, and the free-space forecast. `RELEASE_NOTES.md` still describes 2.8.0.
 - **Not tried by hand yet:** the Convert dialog, Locate, Check sign-in with a
   signed-in browser, the torrent limit with real torrents, and converting on
   Windows or Linux.
@@ -239,8 +239,12 @@ decided after 2.7.0.
     unreadable file → every format is offered; no ffmpeg → the dialog says so.
   - Dropped files can't be converted: the webview hides their paths. The
     message says where to go instead.
-- [ ] Free-space forecast on Downloads (queued and active remaining bytes
-  against each destination's free space).
+- [x] **Free-space forecast.** Downloads warns when what is queued and running
+  won't fit on a disk, before it fills (`stores/disk-forecast.ts`,
+  `disk_space`). It counts what's left of each download plus one copy of the
+  largest video, which joining picture and sound needs for a moment. Paused
+  and held downloads don't count; ones with no size yet are said to be missing.
+  Not covered: the disk "Move completed" sends files to.
 - [x] **Missing files and unwritable folders.** A missing Library row offers
   Locate… (`locate_download`: a Rust picker, same kind of file only, recorded
   in the ledger; a drive outside home becomes an allowed folder) and Download

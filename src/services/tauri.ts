@@ -12,7 +12,7 @@ import { relaunch } from '@tauri-apps/plugin-process';
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
 
 import type { CookieBrowser, MediaMetadata, DownloadItem, HistoryItem, AppPreferences, DiagnosticsEntry, PlaylistInfo, InspectResult, Subscription, TorrentFileEntry, TorrentPeer, TorrentDetails, SessionStats, WhenDoneAction, GlobalShortcuts, ShortcutAction } from '@/types/models';
-import type { SignInState, SourceInfo, IPrismService, UpdateCheckResult, LinkOrigin, EngineInfo, LinkProbe, TemplateVars, StorageSummary, ContentMatch, RemoteQueue } from './types';
+import type { SignInState, SourceInfo, IPrismService, UpdateCheckResult, LinkOrigin, EngineInfo, LinkProbe, TemplateVars, StorageSummary, DiskSpace, ContentMatch, RemoteQueue } from './types';
 import type { QueuePatch, ArchivedEntry, QueueNotice } from '@/stores/remote-queue';
 import { isTorrentUrl, parsePrismDeepLink } from './utils';
 import { flushSaves } from '@/lib/pending-saves';
@@ -450,6 +450,10 @@ export class TauriPrismService implements IPrismService {
 
   async storageSummary(folder: string): Promise<StorageSummary> {
     return invoke<StorageSummary>('storage_summary', { folder });
+  }
+
+  async diskSpace(folders: string[]): Promise<(DiskSpace | null)[]> {
+    return invoke<(DiskSpace | null)[]>('disk_space', { folders });
   }
 
   async moveToTrash(paths: string[]): Promise<number> {
