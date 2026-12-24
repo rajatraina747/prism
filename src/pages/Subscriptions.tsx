@@ -27,7 +27,7 @@ function KeywordField({ label, placeholder, words, onChange }: {
   React.useEffect(() => { setDraft(joined); }, [joined]);
   return (
     <label className="block">
-      <span className="text-xs uppercase tracking-wider text-muted-foreground">{label}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
       <input
         type="text"
         value={draft}
@@ -43,7 +43,7 @@ function KeywordField({ label, placeholder, words, onChange }: {
 }
 
 const selectClass = 'mt-0.5 w-full px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none cursor-pointer';
-const optionLabelClass = 'text-xs uppercase tracking-wider text-muted-foreground';
+const optionLabelClass = 'text-xs text-muted-foreground';
 
 /** One subscription's own settings. Each starts out following the app's. */
 function SubscriptionOptions({ sub, onChange }: {

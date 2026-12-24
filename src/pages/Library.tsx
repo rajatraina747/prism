@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { formatBytes, isTorrentUrl } from '@/services';
 import { categoriesInUse, labelsInUse, nextSelection } from '@/stores/transfers';
-import { FileOutput,
+import { FileOutput, MoreHorizontal,
   Clock, Search, Trash2, ListX, CheckCircle2, XCircle, Ban, RotateCcw,
   LayoutGrid, Rows3, ArrowUpDown, AlignJustify,
   FolderOpen, Play, Copy, AlertTriangle, MonitorPlay, ChevronRight, Tag, Tags, X,
@@ -135,7 +135,7 @@ function TorrentFiles({ item, playerAvailable, onConvert }: { item: HistoryItem;
 const NO_INPUT = { current: null };
 
 /** Height of every grid card; the grid's size estimate uses it too. */
-const GRID_CARD_HEIGHT = 228;
+const GRID_CARD_HEIGHT = 214;
 
 function playAFile() {
   import('@/lib/player-window')
@@ -714,6 +714,25 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
   );
 }
 
+interface LibraryAction {
+  icon: React.ElementType;
+  label: string;
+  /** Shown beside the icon when this leads a grid card. */
+  short?: string;
+  /** Under "More" on a grid card. */
+  inMenu?: boolean;
+  danger?: boolean;
+  run: () => void;
+}
+
+function RowAction({ action: { icon: Icon, label, danger, run } }: { action: LibraryAction }) {
+  return (
+    <button type="button" onClick={run} title={label} aria-label={label} className={cn(iconButton, danger && 'hover:text-destructive')}>
+      <Icon className="w-3.5 h-3.5" />
+    </button>
+  );
+}
+
 const LibraryRow = React.memo(function LibraryRow({
   item, expanded, playerAvailable, labelNames, selected, density = 'comfortable', grid = false,
   onSelect, onToggleExpanded, onRequeue, onRequeueElsewhere, onLocate, onConvert, onRemove, missing = false,
@@ -750,6 +769,43 @@ const LibraryRow = React.memo(function LibraryRow({
   };
 
   const [filesOpen, setFilesOpen] = useState(false);
+
+  const actions: LibraryAction[] = [];
+  if (item.status === 'completed' && !missing) {
+    // Older torrent completions (flat multi-file torrents) were recorded
+    // without a path: the destination folder keeps the files reachable.
+    const revealTarget = item.filePath ?? (isTorrent ? (item.outputFolder ?? item.settings.destination) : undefined);
+    // In-app player: one file. A multi-file torrent's path is its folder,
+    // which the player refuses; its files have their own buttons in the list.
+    if (playerAvailable && item.filePath && !(isTorrent && (item.files?.length ?? 0) > 1)) {
+      actions.push({ icon: MonitorPlay, label: t('library.page.playInPrism'), short: t('library.page.play'), run: () => playInPrism(item.filePath!, item.metadata.title) });
+    }
+    // Multi-file torrents resolve to a folder the OS can't "play".
+    if (!isTorrent && item.filePath) {
+      actions.push({
+        icon: Play, label: t('library.page.openInDefaultPlayer'), short: t('library.page.open'), inMenu: actions.length > 0,
+        run: () => { service.openFile(item.filePath!).catch((e) => toast.error(e instanceof Error ? e.message : String(e))); },
+      });
+    }
+    if (revealTarget) {
+      actions.push({
+        icon: FolderOpen, label: t('library.page.showInFolder'), short: t('library.page.folder'),
+        run: () => { service.showInFolder(revealTarget).catch(() => toast.error(t('library.page.fileNotFound'))); },
+      });
+    }
+    if (source) actions.push({ icon: FileOutput, label: t('convert.action'), short: t('convert.action'), run: () => onConvert([source]) });
+    if (!item.settings.convertPreset) {
+      actions.push({
+        icon: Copy, label: t('library.page.copySourceUrl'), inMenu: true,
+        run: () => { service.copyToClipboard(item.metadata.source.url).then(() => toast.success(t('library.page.urlCopied'))).catch(() => toast.error(t('library.page.copyFailed'))); },
+      });
+    }
+  }
+  // Failed rows retry from their failure note; missing ones have a text button.
+  if (!isFailed && !missing) actions.push({ icon: RotateCcw, label: again, inMenu: true, run: () => onRequeue(item) });
+  actions.push({ icon: ListX, label: t('library.page.removeFromLibrary'), inMenu: true, danger: true, run: () => onRemove(item.id) });
+  const quick = actions.filter(a => !a.inMenu);
+  const more = actions.filter(a => a.inMenu);
 
   return (
     <div
@@ -861,78 +917,31 @@ const LibraryRow = React.memo(function LibraryRow({
               <button type="button" onClick={() => onRequeue(item)} className={textButton}>{again}</button>
             </>
           )}
-          {item.status === 'completed' && !missing && (() => {
-            // Older torrent completions (flat multi-file torrents) were
-            // recorded without a path — falling back to the destination
-            // folder keeps the files reachable.
-            const revealTarget = item.filePath
-              ?? (isTorrent ? (item.outputFolder ?? item.settings.destination) : undefined);
-            return (
-              <>
-                {/* In-app player: one file. A multi-file torrent's path is its
-                    folder, which the player refuses; its files have their own
-                    buttons in the expanded list. */}
-                {playerAvailable && item.filePath && !(isTorrent && (item.files?.length ?? 0) > 1) && (
-                  <button type="button" onClick={() => playInPrism(item.filePath!, item.metadata.title)} title={t('library.page.playInPrism')} aria-label={t('library.page.playInPrism')} className={iconButton}>
-                    <MonitorPlay className="w-3.5 h-3.5" />
+          {grid && !missing ? (
+            <>
+              {quick.map((a, i) => i === 0 ? (
+                <button key={a.label} type="button" onClick={a.run} title={a.label} aria-label={a.label} className={cn(textButton, 'inline-flex items-center gap-1 mr-0.5')}>
+                  <a.icon className="w-3.5 h-3.5" /> {a.short}
+                </button>
+              ) : <RowAction key={a.label} action={a} />)}
+              {/* The rest by name: a card has no room for six icons and a label. */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" title={t('library.page.moreActions')} aria-label={t('library.page.moreActionsFor', { title: item.metadata.title })} className={cn(iconButton, 'ml-auto')}>
+                    <MoreHorizontal className="w-3.5 h-3.5" />
                   </button>
-                )}
-                {/* Multi-file torrents resolve to a folder the OS can't
-                    "play" — Show in Folder covers those. */}
-                {!isTorrent && item.filePath && (
-                  <button
-                    type="button"
-                    onClick={() => service.openFile(item.filePath!).catch((e) => toast.error(e instanceof Error ? e.message : String(e)))}
-                    title={t('library.page.openInDefaultPlayer')}
-                    aria-label={t('library.page.openInDefaultPlayer')}
-                    className={iconButton}
-                  >
-                    <Play className="w-3.5 h-3.5" />
-                  </button>
-                )}
-                {revealTarget && (
-                  <button
-                    type="button"
-                    onClick={() => service.showInFolder(revealTarget).catch(() => toast.error(t('library.page.fileNotFound')))}
-                    title={t('library.page.showInFolder')}
-                    aria-label={t('library.page.showInFolder')}
-                    className={iconButton}
-                  >
-                    <FolderOpen className="w-3.5 h-3.5" />
-                  </button>
-                )}
-                {source && (
-                  <button type="button" onClick={() => onConvert([source])} title={t('convert.action')} aria-label={t('convert.action')} className={iconButton}>
-                    <FileOutput className="w-3.5 h-3.5" />
-                  </button>
-                )}
-                {!item.settings.convertPreset && <button
-                  type="button"
-                  onClick={() => service.copyToClipboard(item.metadata.source.url).then(() => toast.success(t('library.page.urlCopied'))).catch(() => toast.error(t('library.page.copyFailed')))}
-                  title={t('library.page.copySourceUrl')}
-                  aria-label={t('library.page.copySourceUrl')}
-                  className={iconButton}
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                </button>}
-              </>
-            );
-          })()}
-          {/* Failed rows retry from their failure note. */}
-          {!isFailed && !missing && (
-            <button type="button" onClick={() => onRequeue(item)} title={again} aria-label={again} className={iconButton}>
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => onRemove(item.id)}
-            title={t('library.page.removeFromLibrary')}
-            aria-label={t('library.page.removeFromLibrary')}
-            className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-destructive transition-colors active:scale-[0.95]"
-          >
-            <ListX className="w-3.5 h-3.5" />
-          </button>
+                </DropdownMenuTrigger>
+                {/* Clicks in a portal still bubble through React to the card. */}
+                <DropdownMenuContent align="end" onClick={e => e.stopPropagation()}>
+                  {more.map(a => (
+                    <DropdownMenuItem key={a.label} onSelect={a.run} className={cn('gap-2 text-xs', a.danger && 'text-destructive focus:text-destructive')}>
+                      <a.icon className="w-3.5 h-3.5" /> {a.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          ) : actions.map(a => <RowAction key={a.label} action={a} />)}
         </div>
       </div>
       {grid && filesOpen && (

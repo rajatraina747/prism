@@ -356,7 +356,7 @@ export function MediaDetailsModal({ open, onClose, metadata, onAddToQueue, prefe
           {showAdvanced && (
             <div className="space-y-3 pl-1 animate-fade-in">
               <div>
-                <label className="text-xs uppercase tracking-wider text-muted-foreground mb-1 block">{t('add.details.destination')}</label>
+                <label className="text-xs text-muted-foreground mb-1 block">{t('add.details.destination')}</label>
                 <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-input border border-border/40">
                   <FolderOpen className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                   <span className="flex-1 min-w-0 truncate text-xs text-muted-foreground">

@@ -5,11 +5,13 @@ import type { DownloadStatus } from '@/types/models';
 import { cn } from '@/lib/utils';
 import { useService } from '@/services/ServiceProvider';
 import { toast } from 'sonner';
-import type { LucideIcon } from 'lucide-react';
+import { ArrowLeft, type LucideIcon } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogFooter,
   AlertDialogTitle, AlertDialogDescription, AlertDialogAction, AlertDialogCancel,
 } from '@/components/ui/alert-dialog';
+import { requestAdd } from '@/lib/nav-bus';
 import { t } from '@/i18n';
 
 // ── Commit Input ──
@@ -76,6 +78,23 @@ export function OutboundLink({
   );
 }
 
+// ── Back to Settings ──
+// About and the legal pages live under Settings. The negative margin keeps the
+// text where it was while the target is 24px tall.
+export function BackToSettings() {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      onClick={() => navigate('/settings?section=privacy')}
+      className="flex items-center gap-1.5 -mt-1 py-1 mb-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
+    >
+      <ArrowLeft className="w-3.5 h-3.5" />
+      {t('about.backToSettings')}
+    </button>
+  );
+}
+
 // ── Confirm Dialog ──
 // One-question confirmation for destructive actions. Prefer an undo toast for
 // per-item actions; use this for bulk/irreversible ones (clear all, reset).
@@ -136,7 +155,7 @@ export function EmptyActions({ play = false }: { play?: boolean }) {
     <div className="flex items-center justify-center gap-2">
       <button
         type="button"
-        onClick={() => import('@/lib/nav-bus').then(({ requestAdd }) => requestAdd())}
+        onClick={() => requestAdd()}
         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
       >
         {t('common.empty.addLink')}
@@ -183,7 +202,7 @@ const STATUS_CONFIG: Record<DownloadStatus, { label: string; className: string }
 export function StatusBadge({ status, converting = false }: { status: DownloadStatus; converting?: boolean }) {
   const config = STATUS_CONFIG[status];
   return (
-    <span className={cn('inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium tracking-wide uppercase', config.className)}>
+    <span className={cn('inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium', config.className)}>
       {converting && status === 'downloading' ? t('common.status.converting') : config.label}
     </span>
   );

@@ -41,7 +41,7 @@ test.describe('Downloads home', () => {
   test('an idle page shows the totals and recent downloads', async ({ page }) => {
     await seed(page, 0);
     await expect(page.getByText('Total downloaded')).toBeVisible();
-    await expect(page.getByText('Recent Downloads')).toBeVisible();
+    await expect(page.getByText('Recent downloads')).toBeVisible();
     await expect(page.getByText('Finished 3')).toBeVisible();
     await expect(page.getByText('Finished 4')).toBeHidden();
     await expect(page.getByText('Nothing downloading')).toBeHidden();
@@ -50,7 +50,7 @@ test.describe('Downloads home', () => {
   test('recent downloads give way once the queue is long', async ({ page }) => {
     await seed(page, 4);
     await expect(page.getByText('Active 4')).toBeVisible();
-    await expect(page.getByText('Recent Downloads')).toBeHidden();
+    await expect(page.getByText('Recent downloads')).toBeHidden();
     await expect(page.getByText('Total downloaded')).toBeVisible();
   });
 
@@ -58,6 +58,6 @@ test.describe('Downloads home', () => {
     await page.addInitScript(() => localStorage.setItem('prism_splash_seen', '1'));
     await page.goto('/');
     await expect(page.getByText('Nothing downloading')).toBeVisible();
-    await expect(page.getByText('Recent Downloads')).toBeHidden();
+    await expect(page.getByText('Recent downloads')).toBeHidden();
   });
 });

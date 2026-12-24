@@ -69,7 +69,7 @@ function SidebarNav({ onAdd }: { onAdd: () => void }) {
             {service.isDemo && (
               <span
                 title={t('shell.demoTitle')}
-                className="px-1.5 rounded-full bg-warning/15 text-warning text-xs font-semibold uppercase tracking-wide"
+                className="px-1.5 rounded-full bg-warning/15 text-warning text-xs font-semibold"
               >
                 {t('shell.demo')}
               </span>
@@ -115,7 +115,7 @@ function SidebarNav({ onAdd }: { onAdd: () => void }) {
             end={item.path === '/'}
             title={item.label}
             className={({ isActive }) => cn(
-              'flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-150 max-[999px]:justify-center max-[999px]:px-0 relative',
+              'flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-150 max-[999px]:justify-center max-[999px]:px-0 max-[999px]:py-3 relative',
               isActive
                 ? 'bg-primary/12 text-primary'
                 : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
@@ -124,14 +124,14 @@ function SidebarNav({ onAdd }: { onAdd: () => void }) {
             <item.icon className="w-4 h-4 shrink-0" strokeWidth={1.8} />
             <span className="max-[999px]:sr-only">{item.label}</span>
             {item.path === '/' && activeCount > 0 && (
-              <span className="ml-auto text-xs tabular-nums font-semibold bg-primary/20 text-primary px-1.5 py-0.5 rounded-md max-[999px]:absolute max-[999px]:-top-1 max-[999px]:right-1 max-[999px]:px-1 max-[999px]:py-0">
+              <span className="ml-auto text-xs tabular-nums font-semibold bg-primary/20 text-primary px-1.5 py-0.5 rounded-md max-[999px]:absolute max-[999px]:-top-1 max-[999px]:right-0 max-[999px]:px-1 max-[999px]:py-0">
                 {activeCount}
               </span>
             )}
             {item.path === '/library' && failedCount > 0 && (
               <span
                 title={t('shell.failedCount', { count: failedCount })}
-                className="ml-auto text-xs tabular-nums font-semibold bg-destructive/15 text-destructive px-1.5 py-0.5 rounded-md max-[999px]:absolute max-[999px]:-top-1 max-[999px]:right-1 max-[999px]:px-1 max-[999px]:py-0"
+                className="ml-auto text-xs tabular-nums font-semibold bg-destructive/15 text-destructive px-1.5 py-0.5 rounded-md max-[999px]:absolute max-[999px]:-top-1 max-[999px]:right-0 max-[999px]:px-1 max-[999px]:py-0"
               >
                 {failedCount}
               </span>
@@ -158,7 +158,7 @@ function SidebarNav({ onAdd }: { onAdd: () => void }) {
             // About and the legal pages live under Settings now.
             title={item.label}
             className={({ isActive }) => cn(
-              'flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-150 max-[999px]:justify-center max-[999px]:px-0 relative',
+              'flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-150 max-[999px]:justify-center max-[999px]:px-0 max-[999px]:py-3 relative',
               isActive || (item.path === '/settings' && UNDER_SETTINGS.includes(pathname))
                 ? 'bg-primary/12 text-primary'
                 : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'

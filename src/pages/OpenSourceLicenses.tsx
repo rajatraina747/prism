@@ -1,7 +1,6 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Panel, OutboundLink } from '@/components/common';
-import { ArrowLeft, ExternalLink } from 'lucide-react';
+import { BackToSettings, Panel, OutboundLink } from '@/components/common';
+import { ExternalLink } from 'lucide-react';
 
 interface Credit {
   name: string;
@@ -97,18 +96,10 @@ const GROUPS: readonly CreditGroup[] = [
 ];
 
 export default function OpenSourceLicenses() {
-  const navigate = useNavigate();
-
   return (
     <div className="page-container max-w-2xl">
       <div className="page-header">
-        <button
-          onClick={() => navigate('/settings?section=privacy')}
-          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mb-3"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          Back to Settings
-        </button>
+        <BackToSettings />
         <h1 className="page-title">Open Source Licenses</h1>
         <p className="page-subtitle">Prism is MIT-licensed and built with the following open source software</p>
       </div>

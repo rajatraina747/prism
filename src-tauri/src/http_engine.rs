@@ -1016,19 +1016,37 @@ pub(crate) fn refused_private_address(e: &reqwest::Error) -> bool {
 /// Looks names up as usual, then drops every answer that isn't on the public
 /// internet. Checking a name before connecting isn't enough: it can resolve
 /// differently the second time, and this is the lookup the connection uses.
-struct PublicOnlyResolver;
+///
+/// The computer's own proxy is let through by name. It's the user's choice, it
+/// is often on the LAN (`proxy.lan`), and refusing it failed every download.
+struct PublicOnlyResolver {
+    system_proxies: Vec<String>,
+}
 
 impl reqwest::dns::Resolve for PublicOnlyResolver {
     fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let is_proxy = self.system_proxies.iter().any(|p| p.eq_ignore_ascii_case(name.as_str()));
         Box::pin(async move {
-            let public: Vec<std::net::SocketAddr> =
-                tokio::net::lookup_host((name.as_str(), 0)).await?.filter(|a| is_public_ip(a.ip())).collect();
-            if public.is_empty() {
+            let allowed: Vec<std::net::SocketAddr> = tokio::net::lookup_host((name.as_str(), 0))
+                .await?
+                .filter(|a| is_proxy || is_public_ip(a.ip()))
+                .collect();
+            if allowed.is_empty() {
                 return Err(Box::new(PrivateAddress) as Box<dyn std::error::Error + Send + Sync>);
             }
-            Ok(Box::new(public.into_iter()) as reqwest::dns::Addrs)
+            Ok(Box::new(allowed.into_iter()) as reqwest::dns::Addrs)
         })
     }
+}
+
+/// The host names of the proxies reqwest finds by itself (`HTTPS_PROXY` and
+/// the like). Asked of the same code reqwest uses, so the two agree.
+fn proxy_names(matcher: &hyper_util::client::proxy::matcher::Matcher) -> Vec<String> {
+    ["http://example.com/", "https://example.com/"]
+        .iter()
+        .filter_map(|url| matcher.intercept(&url.parse().ok()?))
+        .filter_map(|proxy| proxy.uri().host().map(str::to_string))
+        .collect()
 }
 
 /// Keeps a client on the public internet, however a remote server answers:
@@ -1036,11 +1054,23 @@ impl reqwest::dns::Resolve for PublicOnlyResolver {
 /// a proxy, the proxy does the lookups (and may itself be on the LAN), so only
 /// addresses written out in a redirect can be checked.
 pub(crate) fn stay_on_public_internet(builder: reqwest::ClientBuilder, behind_proxy: bool) -> reqwest::ClientBuilder {
-    let builder = builder.redirect(reqwest::redirect::Policy::custom(|attempt| {
+    let system_proxies = if behind_proxy {
+        Vec::new()
+    } else {
+        proxy_names(&hyper_util::client::proxy::matcher::Matcher::from_system())
+    };
+    stay_public(builder, behind_proxy, system_proxies)
+}
+
+fn stay_public(builder: reqwest::ClientBuilder, behind_proxy: bool, system_proxies: Vec<String>) -> reqwest::ClientBuilder {
+    let refused = system_proxies.clone();
+    let builder = builder.redirect(reqwest::redirect::Policy::custom(move |attempt| {
         let private = attempt.url().host().is_some_and(|h| match h {
             url::Host::Ipv4(ip) => !is_public_ip(IpAddr::V4(ip)),
             url::Host::Ipv6(ip) => !is_public_ip(IpAddr::V6(ip)),
-            url::Host::Domain(d) => d.eq_ignore_ascii_case("localhost"),
+            // The proxy's own name is allowed for connecting through it, not as
+            // somewhere a site can send Prism.
+            url::Host::Domain(d) => d.eq_ignore_ascii_case("localhost") || refused.iter().any(|p| p.eq_ignore_ascii_case(d)),
         });
         if private {
             attempt.error(PrivateAddress)
@@ -1053,7 +1083,7 @@ pub(crate) fn stay_on_public_internet(builder: reqwest::ClientBuilder, behind_pr
     if behind_proxy {
         builder
     } else {
-        builder.dns_resolver(Arc::new(PublicOnlyResolver))
+        builder.dns_resolver(Arc::new(PublicOnlyResolver { system_proxies }))
     }
 }
 
@@ -1735,6 +1765,38 @@ mod tests {
         let err = public_client().get(&url).send().await.expect_err("refused");
         assert!(refused_private_address(&err), "{err:?}");
         assert_eq!(test_client().get(&url).send().await.unwrap().status(), 200, "a NAS link may redirect within the LAN");
+    }
+
+    /// A public-only client on a computer whose proxy is `localhost:port`,
+    /// told about that proxy or not.
+    fn behind_system_proxy(port: u16, names: Vec<String>) -> reqwest::Client {
+        let proxy = reqwest::Proxy::all(format!("http://localhost:{port}")).unwrap();
+        stay_public(reqwest::Client::builder().no_proxy().proxy(proxy), false, names).build().unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_system_proxy_on_the_lan_is_not_refused() {
+        let port = answering(OK.to_string()).await;
+        let matcher = hyper_util::client::proxy::matcher::Matcher::builder().all(format!("http://localhost:{port}")).build();
+        let names = proxy_names(&matcher);
+        assert_eq!(names, ["localhost", "localhost"]);
+        let url = "http://example.com/x";
+        let err = behind_system_proxy(port, Vec::new()).get(url).send().await.expect_err("the bug this guards against");
+        assert!(refused_private_address(&err), "{err:?}");
+        assert_eq!(behind_system_proxy(port, names).get(url).send().await.unwrap().status(), 200);
+    }
+
+    #[tokio::test]
+    async fn a_site_cannot_redirect_to_the_system_proxy() {
+        let port = answering("HTTP/1.1 302 Found\r\nLocation: http://proxy.lan/admin\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into()).await;
+        let client = behind_system_proxy(port, vec!["localhost".into(), "proxy.lan".into()]);
+        let err = client.get("http://example.com/x").send().await.expect_err("refused");
+        assert!(refused_private_address(&err), "{err:?}");
+    }
+
+    #[test]
+    fn no_system_proxy_means_no_names_let_through() {
+        assert!(proxy_names(&hyper_util::client::proxy::matcher::Matcher::builder().build()).is_empty());
     }
 
     // Reaches the real internet: the guard must not get in the way of normal
