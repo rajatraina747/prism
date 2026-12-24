@@ -18,6 +18,7 @@ import { SessionFooter } from '@/components/queue/SessionFooter';
 import { RecentDownloads, StatTiles } from '@/components/queue/HomeSummary';
 import { EmptyState, ConfirmDialog, BulkButton } from '@/components/common';
 import { QuietHoursBanner, useMinuteClock } from '@/components/common/QuietHoursBanner';
+import { DiskForecastBanner } from '@/components/common/DiskForecastBanner';
 import { quietHoursStatus } from '@/stores/schedule';
 import { FILTERS, SORTS, filterCounts, visibleTransfers, nextSelection, isTransfer, categoriesInUse, labelsInUse } from '@/stores/transfers';
 import { useTransferShortcuts, type TransferShortcutHandlers } from '@/hooks/use-transfer-shortcuts';
@@ -269,6 +270,7 @@ export default function Queue() {
       <AddPanel />
 
       <QuietHoursBanner className="mb-3" />
+      <DiskForecastBanner items={items} className="mb-3" />
 
       <StatTiles
         active={downloading.length}

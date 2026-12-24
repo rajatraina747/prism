@@ -35,6 +35,15 @@
     "retryAll_one": "Retry {{count}} that failed",
     "retryAll_other": "Retry {{count}} that failed"
   },
+  "diskForecast": {
+    "title": "Not everything in the queue will fit.",
+    "short": "{{folder}} needs about {{needed}} and has {{free}} free.",
+    "shortMore_one": "{{folder}} and {{count}} other folder on the same disk need about {{needed}}, with {{free}} free.",
+    "shortMore_other": "{{folder}} and {{count}} other folders on the same disk need about {{needed}}, with {{free}} free.",
+    "unknown_one": "{{count}} more download has no size yet.",
+    "unknown_other": "{{count}} more downloads have no size yet.",
+    "hint": "Free up some space, or pause or remove a download."
+  },
   "quietHours": {
     "until": "Quiet hours until {{time}}.",
     "pause": "New downloads wait until then; running ones continue.",

@@ -16,8 +16,9 @@ such as `REVIEW 2026-09-26 M4` refer to findings in those reviews.
 - **Latest release:** v2.8.0 (2026-12-24): Convert, sign-in checks, presets,
   bulk retry and edit, locating missing files, saving on quit. Earlier releases
   are summarised in [History](#history).
-- **On main or in review, for 2.8.1:** the last small bugs and interface items
-  from the 2026-12-23 review. `RELEASE_NOTES.md` still describes 2.8.0.
+- **Releasing next:** 2.8.1 (the free-space forecast, and the last small bugs
+  and interface items from the 2026-12-23 review). `RELEASE_NOTES.md`
+  describes it.
 - **Not tried by hand yet:** the Convert dialog, Locate, Check sign-in with a
   signed-in browser, the torrent limit with real torrents, and converting on
   Windows or Linux.
@@ -101,12 +102,8 @@ From the 2026-12-23 review. The audit gates went in with #49.
   positions, sibling subtitles and Recent files stayed on the first.
   `PlayerState` now remembers the opened-together list, and
   `player_now_playing` follows mpv to anything on it.
-- [ ] **A folder playlist plays files Prism didn't download.** Playing a
-  recorded download queues every playable file in its folder, so in
-  `~/Downloads` Next plays browser downloads that `require_recorded` would
-  refuse. mpv's lockdown still applies and the user pressed Next, so this is
-  Low. Decide: either accept it (and say so under Security model), or queue
-  only siblings that are recorded, user-picked, or in the same torrent folder.
+- [x] **A folder playlist plays files Prism didn't download.** Kept on purpose
+  (Rajat, 2026-12-24): it suits a season of episodes. See Security model.
 - [x] **A failed start left a spinner forever.** The window now says what
   went wrong and has Try again.
 - [x] **The page's own saves weren't flushed on quit.** Every deliberate Quit
@@ -243,8 +240,12 @@ decided after 2.7.0.
     unreadable file → every format is offered; no ffmpeg → the dialog says so.
   - Dropped files can't be converted: the webview hides their paths. The
     message says where to go instead.
-- [ ] Free-space forecast on Downloads (queued and active remaining bytes
-  against each destination's free space).
+- [x] **Free-space forecast.** Downloads warns when what is queued and running
+  won't fit on a disk, before it fills (`stores/disk-forecast.ts`,
+  `disk_space`). It counts what's left of each download plus one copy of the
+  largest video, which joining picture and sound needs for a moment. Paused
+  and held downloads don't count; ones with no size yet are said to be missing.
+  Not covered: the disk "Move completed" sends files to.
 - [x] **Missing files and unwritable folders.** A missing Library row offers
   Locate… (`locate_download`: a Rust picker, same kind of file only, recorded
   in the ledger; a drive outside home becomes an allowed folder) and Download
@@ -365,6 +366,9 @@ How to report a vulnerability is in the README. The rules the code follows:
   - The exceptions are files the user picked in a dialog Rust showed, or dropped
     on the player (`player::UserPicked`, session-only), and files picked to
     convert (`convert_source`, kept so a queued conversion survives a restart).
+  - Next and Previous play the other audio and video in the same folder, whether
+    or not Prism downloaded them. Rust builds that list, never the page, and
+    mpv's limits below apply to every file on it.
 - **Each window gets only its own commands.**
   - `capabilities/default.json` is the main window; `capabilities/player.json`
     is the player.

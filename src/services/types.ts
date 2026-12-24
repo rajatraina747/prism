@@ -90,6 +90,13 @@ export interface LinkProbe {
   contentType: string | null;
 }
 
+/** Mirrors `DiskSpace` in src-tauri/src/lib.rs. */
+export interface DiskSpace {
+  /** The same for every folder on one disk; means nothing else. */
+  disk: string;
+  freeBytes: number;
+}
+
 export interface StorageSummary {
   folder: string;
   files: number;
@@ -182,6 +189,9 @@ export interface IPrismService {
   /** What a folder is holding and what its disk has left. The walk is capped,
    * so `partial` means the totals are a floor rather than a final answer. */
   storageSummary(folder: string): Promise<StorageSummary>;
+  /** Which disk each folder is on and what it has left, in the order asked.
+   * Null (or missing) where that can't be told. */
+  diskSpace(folders: string[]): Promise<(DiskSpace | null)[]>;
   /** Move finished downloads to the OS Trash — recoverable there, unlike a
    * delete. Returns how many items were moved. */
   moveToTrash(paths: string[]): Promise<number>;

@@ -1399,6 +1399,53 @@ async fn free_space(app: AppHandle, path: String) -> Option<u64> {
         .flatten()
 }
 
+/// Most folders one `disk_space` call answers for.
+const MAX_DISK_FOLDERS: usize = 64;
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DiskSpace {
+    /// The same for every folder on one disk; means nothing else.
+    disk: String,
+    free_bytes: u64,
+}
+
+/// Which disk each folder is on and what it has left, for the "won't all fit"
+/// warning on Downloads. None for a folder that can't be told, or isn't one
+/// downloads may go to.
+#[tauri::command]
+async fn disk_space(app: AppHandle, folders: Vec<String>) -> Vec<Option<DiskSpace>> {
+    let picked = picked_dirs(&app);
+    let dirs: Vec<Option<String>> =
+        folders.iter().take(MAX_DISK_FOLDERS).map(|f| validate_download_path(f, &picked).ok()).collect();
+    // Off the async workers: a sleeping network share can take a while.
+    tauri::async_runtime::spawn_blocking(move || {
+        dirs.into_iter().map(|dir| disk_space_near(std::path::Path::new(&dir?))).collect()
+    })
+    .await
+    .unwrap_or_default()
+}
+
+fn disk_space_near(path: &std::path::Path) -> Option<DiskSpace> {
+    let existing = path.ancestors().find(|p| p.exists())?;
+    Some(DiskSpace { disk: disk_of(existing)?, free_bytes: free_space_near(existing)? })
+}
+
+#[cfg(unix)]
+fn disk_of(existing: &std::path::Path) -> Option<String> {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(existing).ok().map(|m| m.dev().to_string())
+}
+
+/// The drive letter or network share.
+#[cfg(windows)]
+fn disk_of(existing: &std::path::Path) -> Option<String> {
+    match existing.canonicalize().ok()?.components().next()? {
+        std::path::Component::Prefix(prefix) => Some(prefix.as_os_str().to_string_lossy().to_uppercase()),
+        _ => None,
+    }
+}
+
 /// Most items one call may trash. A bulk action over a selection, not a way
 /// to hand the backend an unbounded list.
 const MAX_TRASH_PATHS: usize = 1000;
@@ -2861,6 +2908,7 @@ pub fn run() {
             player_queue::clear_recent_media,
             player_state::forget_playback_history,
             free_space,
+            disk_space,
             player::take_opened_media,
             player::player_save_position,
             player::player_resume_position,
@@ -2935,6 +2983,15 @@ mod tests {
         let missing = std::env::temp_dir().join("prism-free-space-probe/not/yet/made");
         assert!(!missing.exists());
         assert!(free_space_near(&missing).is_some_and(|f| f > 0));
+    }
+
+    #[test]
+    fn folders_on_one_disk_are_known_to_share_it() {
+        let base = std::env::temp_dir();
+        let made = disk_space_near(&base).unwrap();
+        let not_yet = disk_space_near(&base.join("prism-disk-space-probe/not/yet/made")).unwrap();
+        assert_eq!(made.disk, not_yet.disk);
+        assert!(not_yet.free_bytes > 0);
     }
 
     #[test]
