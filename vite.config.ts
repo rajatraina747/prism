@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react-swc";
+import react from "@vitejs/plugin-react";
 import path from "path";
 
 const isTauri = !!process.env.TAURI_ENV_PLATFORM;
@@ -10,7 +10,7 @@ export default defineConfig({
   base: isTauri ? "./" : process.env.PAGES_BASE || "/",
   server: {
     // Loopback only: "::" served the source and the demo to the whole LAN,
-    // and esbuild's dev server lets any website read its responses.
+    // and an older dev server let any website read its responses.
     host: "127.0.0.1",
     port: 8080,
     strictPort: true,
@@ -21,12 +21,12 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
   build: {
     // Tauri uses Chromium on Windows/Linux and WebKit on macOS
-    target: isTauri ? "safari14" : "modules",
+    target: isTauri ? "safari14" : "baseline-widely-available",
   },
   // Only VITE_ variables reach the page. TAURI_ was here too, which would
   // have inlined TAURI_SIGNING_PRIVATE_KEY (set in the release build's

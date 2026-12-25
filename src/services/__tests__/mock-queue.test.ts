@@ -21,7 +21,7 @@ describe('MockQueue', () => {
     const archived: ArchivedEntry[] = [];
     service.queue.subscribe({ changed: p => patches.push(p), archived: e => archived.push(...e), notice: () => {}, whenDone: () => {} });
     await service.queue.add(item());
-    expect(patches.at(-1)?.items.some(i => i.id === 'a' && i.status === 'downloading')).toBe(true);
+    expect(patches[patches.length - 1]?.items.some(i => i.id === 'a' && i.status === 'downloading')).toBe(true);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(archived.map(e => e.history.status)).toEqual(['completed']);
     expect((await service.queue.snapshot()).items).toHaveLength(0);
