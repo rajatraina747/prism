@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import type { AudioQuality, BatchChoice, DefaultQuality, PlaylistInfo, PlaylistEntry } from '@/types/models';
+import type { BatchChoice, PlaylistInfo, PlaylistEntry } from '@/types/models';
 import { formatDuration } from '@/services';
 import { cn } from '@/lib/utils';
 import { VirtualList } from '@/components/common/VirtualList';
@@ -16,33 +16,34 @@ interface PlaylistModalProps {
   /** Queueing is instant (items are built from the flat-parse data), so the
    * modal closes as soon as this is called. */
   onQueueSelected: (entries: PlaylistEntry[], choice: BatchChoice) => void;
-  /** The quality the dialog starts on. */
-  defaultQuality?: DefaultQuality;
-  /** The audio quality it starts on (Settings). */
-  defaultAudioQuality?: AudioQuality;
+  /** What the dialog starts on. */
+  defaultChoice?: BatchChoice;
 }
 
 /** Lists up to this long open with every entry ticked. */
 export const PRESELECT_LIMIT = 100;
 
-export function PlaylistModal({ open, onClose, playlist, onQueueSelected, defaultQuality = '1080p', defaultAudioQuality }: PlaylistModalProps) {
+const AS_USUAL: BatchChoice = { audioOnly: false, quality: '1080p' };
+
+export function PlaylistModal({ open, onClose, playlist, onQueueSelected, defaultChoice = AS_USUAL }: PlaylistModalProps) {
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [choice, setChoice] = useState<BatchChoice>({ audioOnly: false, quality: defaultQuality, audioQuality: defaultAudioQuality });
-  const prevPlaylistRef = useRef<string | null>(null);
+  const [choice, setChoice] = useState<BatchChoice>(defaultChoice);
+  // By lookup, not title: two channels can both be called "Videos", and the
+  // ticks are positions in one particular list.
+  const prevPlaylistRef = useRef<PlaylistInfo | null>(null);
 
   React.useEffect(() => {
     if (playlist) {
-      const key = playlist.title;
-      if (key !== prevPlaylistRef.current) {
-        prevPlaylistRef.current = key;
+      if (playlist !== prevPlaylistRef.current) {
+        prevPlaylistRef.current = playlist;
         // A playlist is usually wanted whole; a channel's uploads (1,212 for
         // Blender) are not — one click queued them all (Windows test run
         // 2026-09-26). Big lists start empty; "Select all" is still there.
         setSelected(playlist.entries.length <= PRESELECT_LIMIT ? new Set(playlist.entries.map((_, i) => i)) : new Set());
-        setChoice({ audioOnly: false, quality: defaultQuality, audioQuality: defaultAudioQuality });
+        setChoice(defaultChoice);
       }
     }
-  }, [playlist, defaultQuality, defaultAudioQuality]);
+  }, [playlist, defaultChoice]);
 
   if (!playlist) return null;
 

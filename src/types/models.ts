@@ -424,6 +424,10 @@ export interface AppPreferences {
   audioQuality: AudioQuality;
   /** Named add-time choices (2.7). */
   presets: AddPreset[];
+  // Smart mode: links start downloading without the details dialog, the way
+  // `smartModeAs` says: 'video', 'audio' or a preset's id (stores/smart-mode.ts).
+  smartMode: boolean;
+  smartModeAs: string;
   // Video: skip the forced MP4 remux so VP9/AV1 stay in mkv/webm (some
   // players mishandle those codecs inside .mp4). Read Rust-side. Default off.
   keepOriginalContainer: boolean;
@@ -690,6 +694,8 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   crashReportingEnabled: false,
   audioQuality: 'mp3-v0',
   presets: [],
+  smartMode: false,
+  smartModeAs: 'video',
   keepOriginalContainer: false,
   setupCardDismissed: false,
   seedingPolicy: 'ratio',

@@ -121,5 +121,13 @@
   "cantAddFile": "Prism can't add {{name}} — drop links, .torrent files or a text file of links",
   "externalTorrent": "Torrent · {{name}}",
   "h264When": "{{quality}} · H.264 when available",
-  "torrentTooLarge": "{{name}} is too large to be a .torrent file"
+  "torrentTooLarge": "{{name}} is too large to be a .torrent file",
+  "smart": {
+    "label": "Smart mode",
+    "hint": "Start downloading links straight away, without asking how",
+    "on": "Links start downloading straight away",
+    "description": "Links start downloading straight away, into your default folder, without asking how. Playlists still ask which videos, and torrents which files",
+    "as": "Smart mode downloads",
+    "asDescription": "Uses the default quality and audio quality below, or one of your presets"
+  }
 }

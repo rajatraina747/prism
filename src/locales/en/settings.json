@@ -108,6 +108,7 @@
     "edge": "Edge",
     "brave": "Brave",
     "files": "Files",
+    "addingLinks": "Adding links",
     "defaultQuality": "Default quality",
     "usedForPlaylistsAndBatches": "Used for playlists and batches, and pre-selected in the quality list. A site you've used before starts with the quality you picked there last",
     "audioFormat": "Audio format",

@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { ClipboardPaste, FileText, Magnet } from 'lucide-react';
 import { DisabledReason } from '@/components/common/DisabledReason';
 import { useSettings } from '@/stores/AppProvider';
+import { smartChoice } from '@/stores/smart-mode';
 import type { BatchChoice } from '@/types/models';
 import { BatchOptions } from './BatchOptions';
 import { mayBeVideo } from './add-items';
@@ -30,8 +31,8 @@ export function AddSheet({ open, onOpenChange, onAdd }: {
   const links = extractLinks(text);
   const { preferences } = useSettings();
   const defaultChoice = React.useMemo<BatchChoice>(
-    () => ({ audioOnly: false, quality: preferences.defaultQuality ?? '1080p', audioQuality: preferences.audioQuality }),
-    [preferences.defaultQuality, preferences.audioQuality],
+    () => smartChoice(preferences) ?? { audioOnly: false, quality: preferences.defaultQuality ?? '1080p', audioQuality: preferences.audioQuality },
+    [preferences],
   );
   const [choice, setChoice] = useState(defaultChoice);
   const askHow = links.length > 1 && links.some(mayBeVideo);

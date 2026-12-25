@@ -49,6 +49,7 @@
 - **Clipboard auto-detect** — Copy a video URL, focus Prism, and get a one-click fetch prompt.
 - **Menu bar quick-add** — Tray icon with Paste & Download; drag a URL onto the window to fetch it.
 - **Audio your way** — Save audio only: the site's original audio untouched, MP3 at 128–320 kbps, M4A, or Opus. Prism shows what the source actually is, so you don't pay for a bigger file that sounds no better.
+- **Smart mode** — Paste a link and it starts, in your usual quality or a preset. Playlists still ask which videos.
 - **Presets** — Save a set of download choices under a name, and pick it the next time you add something.
 - **Edit in bulk** — Select several downloads to retry the failed ones, or change their category, labels, start time or speed limit together.
 - **Add-time options** — Hold a download, start it at a set time, give it its own speed limit or a when-finished action, clip a video to part of it or split it by chapter, and check a file link against its SHA-256.

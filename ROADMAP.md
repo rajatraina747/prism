@@ -280,7 +280,11 @@ decided after 2.7.0.
 - [ ] Safari Web Extension (free to build, needs Xcode).
 - [ ] Optional LAN web UI: off by default, token-guarded.
 - [ ] Torrent creation.
-- [ ] Smart mode: one-click defaults.
+- [x] Smart mode: links start without the details dialog, as video or audio at
+  the default quality, or by a preset (`stores/smart-mode.ts`). It settles how,
+  never what: playlists still ask which videos (one after another when several
+  links hold some), a torrent on its own which files, and a link from outside
+  Prism still needs an OK. A video downloaded before asks too.
 - [ ] Progress in its own store. Profile a busy queue first; it may not be
   worth it.
 

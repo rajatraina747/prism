@@ -9,6 +9,7 @@ import { formatReleaseNotes, generateId, isSameFolder } from '@/services';
 import { QUALITY_CHOICES, type DownloadCategory } from '@/types/models';
 import { Panel, ConfirmDialog, CommitInput } from '@/components/common';
 import { PresetList } from './settings/PresetList';
+import { SmartModeSelect } from '@/components/add/SmartMode';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { DAY_NAMES } from '@/stores/schedule';
@@ -211,6 +212,16 @@ export default function Settings() {
               )}
               <SettingGroup title={t('settings.page.access')}>
                 <BrowserCookies value={p.cookiesFromBrowser} onChange={v => updatePreference('cookiesFromBrowser', v)} />
+              </SettingGroup>
+              <SettingGroup title={t('settings.page.addingLinks')}>
+                <SettingRow label={t('add.smart.label')} description={t('add.smart.description')}>
+                  <Toggle checked={p.smartMode === true} onChange={v => updatePreference('smartMode', v)} />
+                </SettingRow>
+                {p.smartMode && (
+                  <SettingRow label={t('add.smart.as')} description={t('add.smart.asDescription')}>
+                    <SmartModeSelect />
+                  </SettingRow>
+                )}
               </SettingGroup>
               <SettingGroup title={t('settings.page.files')}>
                 <SettingRow label={t('settings.page.defaultQuality')} description={t('settings.page.usedForPlaylistsAndBatches')}>
