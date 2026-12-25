@@ -4,8 +4,9 @@ import { EmptyState } from '@/components/common';
 import { toast } from 'sonner';
 import { useSettings } from '@/stores/AppProvider';
 import { useService } from '@/services/ServiceProvider';
-import { QUALITY_CHOICES, type DefaultQuality, type Subscription } from '@/types/models';
-import { Rss, RefreshCw, Trash2, Music, Video, Loader2, Pause, Play, SlidersHorizontal, FolderOpen } from 'lucide-react';
+import { QUALITY_CHOICES, type DefaultQuality, type PlaylistEntry, type Subscription } from '@/types/models';
+import { Rss, RefreshCw, Trash2, Music, Video, Loader2, Pause, Play, SlidersHorizontal, FolderOpen, Check, Eye, X } from 'lucide-react';
+import { feedEntryAllowed, judgeEntry, notYetDownloadable } from '@/stores/subscription-check';
 import { DisabledReason } from '@/components/common/DisabledReason';
 import { FailureNote } from '@/components/common/FailureNote';
 import { classifyError, conciseError, errorText, type EngineErrorCode } from '@/services/errors';
@@ -39,6 +40,134 @@ function KeywordField({ label, placeholder, words, onChange }: {
         className="mt-0.5 w-full px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none focus:border-primary/50 placeholder:text-muted-foreground"
       />
     </label>
+  );
+}
+
+/** A regular expression for titles. Checked by Rust before it is saved, so a
+ * half-written one never becomes the live rule. */
+function PatternField({ pattern, onChange }: { pattern?: string; onChange: (pattern?: string) => void }) {
+  const { matchingTitles } = useSubscriptions();
+  const [draft, setDraft] = useState(pattern ?? '');
+  const [problem, setProblem] = useState<string | null>(null);
+  const problemId = React.useId();
+  React.useEffect(() => { setDraft(pattern ?? ''); setProblem(null); }, [pattern]);
+
+  const commit = async () => {
+    const next = draft.trim() || undefined;
+    if (next === pattern) { setProblem(null); return; }
+    try {
+      await matchingTitles(next, []);
+      setProblem(null);
+      onChange(next);
+    } catch (e) {
+      setProblem(errorText(e).message);
+    }
+  };
+
+  return (
+    <div>
+      <label className="block">
+        <span className={optionLabelClass}>{t('subscriptions.pattern.label')}</span>
+        <input
+          type="text"
+          value={draft}
+          maxLength={500}
+          onChange={e => setDraft(e.target.value)}
+          onBlur={() => void commit()}
+          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+          placeholder={t('subscriptions.pattern.placeholder')}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          aria-invalid={!!problem}
+          aria-describedby={problem ? problemId : undefined}
+          className={`mt-0.5 w-full px-2 py-1 rounded-md bg-input border text-xs font-mono text-foreground outline-none placeholder:font-sans placeholder:text-muted-foreground ${problem ? 'border-destructive/60' : 'border-border/40 focus:border-primary/50'}`}
+        />
+      </label>
+      {problem && (
+        <p id={problemId} role="alert" className="mt-0.5 text-xs text-destructive">
+          {pattern ? t('subscriptions.pattern.keptOld', { problem }) : t('subscriptions.pattern.notSaved', { problem })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** What the rules above would do with the feed's newest videos. Changing a
+ * rule updates the list without asking the site again. */
+function RulesPreview({ sub }: { sub: Subscription }) {
+  const { previewFeed, matchingTitles } = useSubscriptions();
+  const [entries, setEntries] = useState<PlaylistEntry[] | null>(null);
+  const [titles, setTitles] = useState<ReadonlySet<string> | undefined>();
+  const [loading, setLoading] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const load = async () => {
+    setLoading(true);
+    setProblem(null);
+    try {
+      setEntries(await previewFeed(sub));
+    } catch (e) {
+      setEntries(null);
+      setProblem(errorText(e, t('subscriptions.checkFailed')).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const { titlePattern } = sub;
+  React.useEffect(() => {
+    if (!entries) return;
+    let live = true;
+    matchingTitles(titlePattern, entries)
+      .then(found => { if (live) { setTitles(found); setProblem(null); } })
+      .catch(e => { if (live) { setTitles(undefined); setProblem(errorText(e).message); } });
+    return () => { live = false; };
+  }, [entries, titlePattern, matchingTitles]);
+
+  const judged = (entries ?? []).map(entry => {
+    const verdict = !feedEntryAllowed(entry.url) ? 'refused' as const
+      : notYetDownloadable(entry) ? 'waiting' as const
+      : judgeEntry(sub, entry, titles);
+    return { entry, verdict };
+  });
+  const wanted = judged.filter(j => j.verdict === 'wanted').length;
+
+  return (
+    <div>
+      <DisabledReason reason={loading ? t('subscriptions.preview.loading') : null}>
+        <button
+          type="button"
+          onClick={() => void load()}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors disabled:opacity-50"
+        >
+          {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Eye className="w-3 h-3" />}
+          {entries ? t('subscriptions.preview.again') : t('subscriptions.preview.button')}
+        </button>
+      </DisabledReason>
+      {problem && <p role="alert" className="mt-1 text-xs text-destructive break-words">{problem}</p>}
+      {entries && (
+        <div className="mt-1.5">
+          <p role="status" className="text-xs text-muted-foreground tabular-nums">
+            {entries.length === 0 ? t('subscriptions.preview.empty') : t('subscriptions.preview.summary', { wanted, count: entries.length })}
+          </p>
+          {entries.length > 0 && (
+            <ul aria-label={t('subscriptions.preview.listLabel')} tabIndex={0} className="mt-1 max-h-56 overflow-y-auto rounded-md border border-border/40 divide-y divide-border/30">
+              {judged.map(({ entry, verdict }) => (
+                <li key={entry.url} className="flex items-center gap-2 px-2 py-1 text-xs">
+                  {verdict === 'wanted'
+                    ? <Check className="w-3 h-3 shrink-0 text-success" aria-hidden="true" />
+                    : <X className="w-3 h-3 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                  <span title={entry.title} className={`flex-1 min-w-0 truncate ${verdict === 'wanted' ? 'text-foreground' : 'text-muted-foreground'}`}>{entry.title}</span>
+                  <span className="shrink-0 text-muted-foreground">{t(`subscriptions.preview.verdict.${verdict}`)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -130,6 +259,8 @@ function SubscriptionOptions({ sub, onChange }: {
         words={sub.excludeKeywords}
         onChange={words => onChange({ excludeKeywords: words })}
       />
+      <PatternField pattern={sub.titlePattern} onChange={titlePattern => onChange({ titlePattern })} />
+      <RulesPreview sub={sub} />
       <p className="text-xs text-muted-foreground/80">
         {t('subscriptions.optionsNote')}
       </p>
@@ -276,7 +407,7 @@ export default function Subscriptions() {
                     <span>·</span>
                     <span>{sub.audioOnly ? t('add.batch.audioOnly') : t('add.batch.video')}</span>
                     {!sub.enabled && (<><span>·</span><span>{t('common.status.paused')}</span></>)}
-                    {(sub.includeKeywords?.length || sub.excludeKeywords?.length) ? (
+                    {(sub.includeKeywords?.length || sub.excludeKeywords?.length || sub.titlePattern) ? (
                       <><span>·</span><span>{t('subscriptions.filtered')}</span></>
                     ) : null}
                     {optionSummary(sub, preferences.categories.find(c => c.id === sub.categoryId)?.name).map(text => (

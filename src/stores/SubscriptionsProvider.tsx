@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo, type ReactNode } from 'react';
-import type { Subscription, PlaylistInfo } from '@/types/models';
+import type { Subscription, PlaylistEntry, PlaylistInfo } from '@/types/models';
 import { betterTitle, diffFeed, entryToDownloadItem, feedEntryAllowed, likelyFeedType, feedShowsNothingNew, youtubeVideoId } from '@/stores/subscription-check';
 import { createLimiter } from '@/lib/limit';
 import { useQueueActions, useSettings } from '@/stores/AppProvider';
@@ -27,6 +27,12 @@ interface SubscriptionActions {
   /** Check one subscription, several, or all enabled ones immediately. */
   checkNow: (ids?: string | readonly string[]) => Promise<void>;
   checking: boolean;
+  /** The feed's newest videos, for trying rules on. Queues nothing and marks
+   * nothing seen. */
+  previewFeed: (sub: Subscription) => Promise<PlaylistEntry[]>;
+  /** The titles a pattern matches; undefined with no pattern. Rejects with
+   * the reason when it can't be read. */
+  matchingTitles: (pattern: string | undefined, entries: PlaylistEntry[]) => Promise<ReadonlySet<string> | undefined>;
 }
 
 // How many newest feed entries a poll fetches. Seeding uses the same window,
@@ -71,6 +77,18 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
     [service],
   );
 
+  const matchingTitles = useCallback(async (pattern: string | undefined, entries: PlaylistEntry[]) => {
+    if (!pattern) return undefined;
+    const titles = entries.map(e => e.title);
+    const matched = await service.matchTitles(pattern, titles);
+    return new Set(titles.filter((_, i) => matched[i]));
+  }, [service]);
+
+  const previewFeed = useCallback(
+    async (sub: Subscription) => (await fetchFeed(sub.type ?? 'channel', sub.url)).entries,
+    [fetchFeed],
+  );
+
   const runCheck = useCallback(async (only?: string | readonly string[]) => {
     if (checkingRef.current) return;
     checkingRef.current = true;
@@ -104,7 +122,9 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
             }
           }
           const feed = await fetchFeed(sub.type ?? 'channel', sub.url);
-          const diff = diffFeed(sub, feed.entries);
+          // A broken pattern (from an edited backup, say) fails the check here,
+          // before anything is marked seen.
+          const diff = diffFeed(sub, feed.entries, await matchingTitles(sub.titlePattern, feed.entries));
           const { seenUrls, pendingUrls } = diff;
           // Refused entries still count as seen, so they aren't reconsidered
           // on every poll.
@@ -156,7 +176,7 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
       checkingRef.current = false;
       setChecking(false);
     }
-  }, [fetchFeed, addToQueue, service]);
+  }, [fetchFeed, matchingTitles, addToQueue, service]);
 
   // Scheduler: one check shortly after launch, then on the configured interval.
   // It calls the latest runCheck through a ref: runCheck changes whenever the
@@ -247,8 +267,8 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
 
   // Memoised: a new object every render re-rendered every consumer (P-9).
   const value = useMemo(
-    () => ({ items: subs, addSubscription, removeSubscription, restoreSubscription, importSubscriptions, toggleSubscription, setAudioOnly, updateSubscription, checkNow, checking }),
-    [subs, addSubscription, removeSubscription, restoreSubscription, importSubscriptions, toggleSubscription, setAudioOnly, updateSubscription, checkNow, checking],
+    () => ({ items: subs, addSubscription, removeSubscription, restoreSubscription, importSubscriptions, toggleSubscription, setAudioOnly, updateSubscription, checkNow, checking, previewFeed, matchingTitles }),
+    [subs, addSubscription, removeSubscription, restoreSubscription, importSubscriptions, toggleSubscription, setAudioOnly, updateSubscription, checkNow, checking, previewFeed, matchingTitles],
   );
   return (
     <SubscriptionsContext.Provider value={value}>

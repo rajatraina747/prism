@@ -619,6 +619,9 @@ export interface Subscription {
   // empty) means take everything, so older subscriptions are unaffected.
   includeKeywords?: string[];
   excludeKeywords?: string[];
+  /** A regular expression the title must also match, ignoring case. Rust's
+   * dialect (`match_titles`): no look-around. */
+  titlePattern?: string;
   /** File everything from this feed under a category, as if it had been
    * added by hand with that category chosen. */
   categoryId?: string;

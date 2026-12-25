@@ -464,6 +464,10 @@ export class TauriPrismService implements IPrismService {
     return invoke<PlaylistInfo>('rss_fetch', { url, limit });
   }
 
+  async matchTitles(pattern: string, titles: string[]): Promise<boolean[]> {
+    return invoke<boolean[]>('match_titles', { pattern, titles });
+  }
+
   async setShortcuts(shortcuts: GlobalShortcuts): Promise<void> {
     return invoke('set_shortcuts', { shortcuts });
   }

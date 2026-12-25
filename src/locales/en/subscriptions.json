@@ -16,7 +16,30 @@
   "sortAuto": "Sort automatically",
   "saveTo": "Save to",
   "useDefault": "Use default",
-  "optionsNote": "These apply to new videos. Keywords match the title and the link, ignoring case. A video they turn down is still remembered, so changing them later won't pull in the back catalogue.",
+  "optionsNote": "These apply to new videos, and a video has to pass all of them. Keywords match the title and the link, the pattern only the title, all ignoring case. A video they turn down is still remembered, so changing them later won't pull in the back catalogue.",
+  "pattern": {
+    "label": "Only download titles matching a pattern (regular expression)",
+    "placeholder": "^Episode \\d+ — leave empty if keywords are enough",
+    "notSaved": "{{problem}}. It wasn't saved.",
+    "keptOld": "{{problem}}. The previous pattern still applies."
+  },
+  "preview": {
+    "button": "Preview these rules",
+    "again": "Look again",
+    "loading": "Reading the feed",
+    "empty": "The feed has nothing in it right now.",
+    "summary_one": "{{wanted}} of the newest {{count}} video passes. Nothing is downloaded by looking.",
+    "summary_other": "{{wanted}} of the newest {{count}} videos pass. Nothing is downloaded by looking.",
+    "listLabel": "Newest videos and what the rules do with them",
+    "verdict": {
+      "wanted": "Would download",
+      "excluded": "Has a word to avoid",
+      "notIncluded": "None of the words",
+      "pattern": "Doesn't match the pattern",
+      "waiting": "Hasn't aired yet",
+      "refused": "Local address, never taken"
+    }
+  },
   "to": "To {{folder}}",
   "relative": {
     "never": "never",
