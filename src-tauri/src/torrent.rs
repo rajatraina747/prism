@@ -25,9 +25,10 @@ use tauri::{AppHandle, Emitter};
 use tokio::sync::Mutex;
 
 use librqbit::api::{Api, TorrentIdOrHash};
+use librqbit::dht::DhtPersistenceConfig;
 use librqbit::limits::LimitsConfig;
 use librqbit::{
-    torrent_from_bytes, AddTorrent, AddTorrentOptions, AddTorrentResponse, ConnectionOptions,
+    torrent_from_bytes, AddTorrent, AddTorrentOptions, AddTorrentResponse, ConnectionOptions, DhtSessionConfig,
     ListenerMode, ListenerOptions, Magnet, ManagedTorrent, Session, SessionOptions,
     SessionPersistenceConfig, TorrentStats, TorrentStatsState,
 };
@@ -363,6 +364,24 @@ async fn ensure_session(
     Ok(session)
 }
 
+/// The DHT's settings: Prism's own saved state, and any free port.
+///
+/// librqbit's default keeps the state, last port included, in one file for
+/// every program built on it, and won't start without that very port. With
+/// another copy of Prism open, or anything else on that port, no torrent
+/// could start at all (test copy, 2026-12-26). The port needn't stay the
+/// same: other nodes learn it from each message.
+fn dht_config(dir: Option<&Path>) -> DhtSessionConfig {
+    DhtSessionConfig {
+        port: Some(0),
+        persistence: Some(DhtPersistenceConfig {
+            config_filename: dir.map(|d| d.join("dht.json")),
+            ..Default::default()
+        }),
+        ..Default::default()
+    }
+}
+
 /// Create the librqbit session, falling back to other listen addresses when
 /// the configured one can't be bound.
 async fn start_session(default_dir: &str, limits: LimitsConfig, cfg: &SessionConfig) -> anyhow::Result<Arc<Session>> {
@@ -384,8 +403,7 @@ async fn start_session(default_dir: &str, limits: LimitsConfig, cfg: &SessionCon
                     .filter(|p| p.to_ascii_lowercase().starts_with("socks5")),
                 ..Default::default()
             }),
-            // Keep librqbit's default DHT config (with persistence) when enabled.
-            dht: if cfg.dht { defaults.dht } else { None },
+            dht: cfg.dht.then(|| dht_config(cfg.persistence_dir.as_deref())),
             disable_local_service_discovery: !cfg.lsd,
             peer_limit: cfg.peer_limit,
             // Session state + have-pieces bitfields on disk: a relaunch spot-checks
@@ -3137,5 +3155,15 @@ mod tests {
         other.stop().await;
         sharer.stop().await;
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Two copies of Prism, or Prism and another librqbit program, can both
+    /// use the DHT: neither insists on a port or shares a file.
+    #[test]
+    fn the_dht_shares_no_port_or_file() {
+        let dht = dht_config(Some(Path::new("/data/torrent-session")));
+        assert_eq!(dht.port, Some(0), "any free one, not the one saved");
+        let file = dht.persistence.unwrap().config_filename.unwrap();
+        assert_eq!(file, Path::new("/data/torrent-session").join("dht.json"));
     }
 }
