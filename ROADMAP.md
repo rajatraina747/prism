@@ -13,9 +13,9 @@ such as `REVIEW 2026-09-26 M4` refer to findings in those reviews.
 
 ## Status
 
-- **Latest release:** v2.9.0: subscription title patterns and the rules
-  preview, smaller crash reports, and most libraries brought up to date.
-  Earlier releases are summarised in [History](#history).
+- **Latest release:** v2.10.0: the download speed chart, copy link on every
+  Library entry, and Tauri 2.13. Earlier releases are summarised in
+  [History](#history).
 - **Not tried by hand yet:** the Convert dialog, Locate, Check sign-in with a
   signed-in browser, the torrent limit with real torrents, and converting on
   Windows or Linux.
@@ -498,9 +498,11 @@ What shipped is in git and in each release's notes.
 
 **Releases since 2.4:**
 
-- **2.9.0**: subscription title patterns and preview, refused videos tried
-  again, error-only crash reports, Vite 8, Tailwind 4, Sentry 11. Needs macOS
-  13.3: add `depends_on macos: ">= :ventura"` to the cask.
+- **2.10.0**: the download speed chart, copy link on every Library entry,
+  Tauri 2.13, TypeScript 6, pgp 0.22.
+- **2.9.0** (2026-12-25): subscription title patterns and preview, refused
+  videos tried again, error-only crash reports, Vite 8, Tailwind 4, Sentry 11.
+  Needs macOS 13.3, and the cask says so.
 - **2.8.1** (2026-12-24): the free-space forecast, named actions on Library
   cards, small fixes. Mac files built locally again, so no crash reporting.
 - **2.8.0** (2026-12-24): Convert, sign-in checks, presets, bulk retry and
