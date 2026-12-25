@@ -27,7 +27,7 @@ ignore = [
   # that can recover an RSA *private* key from decryption/signing timings.
   # No fixed release exists.
   #
-  # Reached as prism → pgp 0.20 → rsa, added for REVIEW 2026-09-28 S-6: the
+  # Reached as prism → pgp 0.22 → rsa, added for REVIEW 2026-09-28 S-6: the
   # yt-dlp engine update checks the release's SHA2-256SUMS.sig against
   # yt-dlp's pinned public key (engine.rs `verify_ytdlp_signature`). That is
   # signature *verification* with a *public* key only. Prism holds no RSA
@@ -41,7 +41,7 @@ ignore = [
   # RUSTSEC-2026-0387 — crypto-bigint 0.5.5: timing variability in operations
   # meant to be constant-time. Fixed in 0.7.6, a semver break.
   #
-  # Reached as prism → pgp 0.20 → cx448 / elliptic-curve → crypto-bigint, the
+  # Reached as prism → pgp 0.22 → cx448 / elliptic-curve → crypto-bigint, the
   # same S-6 path as the rsa entry above: verification of a public signature
   # only, so no secret value goes through it and timing reveals nothing.
   #
@@ -52,13 +52,13 @@ ignore = [
   # RUSTSEC-2026-0620 — curve25519-dalek 4.1.3: wrong scalar multiplication
   # in the AVX-512 backend. Fixed in 5.1.0, a semver break.
   #
-  # Reached as prism → pgp 0.20 → ed25519-dalek / x25519-dalek, the same S-6
+  # Reached as prism → pgp 0.22 → ed25519-dalek / x25519-dalek, the same S-6
   # path as above. The AVX-512 backend is compiled only under `cfg(nightly)`
   # (src/backend/mod.rs `get_selected_backend`), and releases build on stable,
   # so the faulty code isn't in Prism. Nor would it be reached: the only key
   # Prism verifies with is yt-dlp's pinned RSA key (src/keys/).
   #
-  # Re-check when pgp moves to curve25519-dalek 5 (pgp 0.23 is out; 0.20 is
-  # pinned here), or if a release is ever built on nightly.
+  # Re-check when pgp moves to curve25519-dalek 5 (pgp 0.23 does; 0.22
+  # is pinned here until 0.23 is two weeks old), or if a release is ever built on nightly.
   "RUSTSEC-2026-0620",
 ]

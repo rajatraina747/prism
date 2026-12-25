@@ -169,13 +169,17 @@ Upgrade only to versions at least two weeks old, one major per commit.
   Every screen, menu and dialog was compared in WebKit and Chromium. One
   visible change: selected items have the faint tint `bg-primary/12` always
   asked for, which Tailwind 3 had no `/12` for.
-- [ ] **Major behind:** TypeScript 5.8 → 7.
-- [ ] **Minors behind:** Tauri 2.12 → 2.13 (the npm `@tauri-apps/api` and the
-  `tauri` crate must move together), the Tauri plugins, Radix and
-  @tanstack/react-virtual.
-- [ ] **pgp 0.20 → 0.23.** It may drop the rsa, crypto-bigint and
-  curve25519-dalek ignores in `.cargo/audit.toml`. Re-run the signature test
-  against yt-dlp's real `SHA2-256SUMS.sig` after.
+- [x] **TypeScript 5.8 → 6.0.** It can't go to 7 yet: typescript-eslint
+  (8.77) only accepts TypeScript below 6.1.
+- [ ] **TypeScript 6 → 7**, once typescript-eslint supports it.
+- [x] **Tauri 2.12 → 2.13** (npm and crates together), its plugins, Radix,
+  @tanstack/react-virtual and the other minors. Compared in 28 screens: no
+  visible change.
+- [x] **pgp 0.20 → 0.22.** The signature test against yt-dlp's real
+  `SHA2-256SUMS.sig` passes.
+- [ ] **pgp 0.22 → 0.23**, out 2026-12-19, so from January. It should drop the
+  curve25519-dalek ignore in `.cargo/audit.toml`; check the rsa and
+  crypto-bigint ones too.
 
 ### Hygiene
 
