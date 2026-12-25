@@ -100,7 +100,7 @@ describe('onDeepLink launch link', () => {
     service.onDeepLink(handler);
 
     await vi.waitFor(() => expect(onOpenUrl).toHaveBeenCalled());
-    const emit = onOpenUrl.mock.calls.at(-1)![0];
+    const emit = onOpenUrl.mock.lastCall![0];
     emit([MAGNET]);
     expect(handler).toHaveBeenCalledWith(MAGNET, 'external');
   });

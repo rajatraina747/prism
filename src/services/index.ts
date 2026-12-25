@@ -1,6 +1,5 @@
 // Service abstraction
 export type { IPrismService, ProgressCallback, CompletionCallback, UpdateCheckResult } from './types';
-export { MockPrismService } from './mock';
 export { ServiceProvider, useService } from './ServiceProvider';
 
 // Utilities (pure functions — no service dependency)

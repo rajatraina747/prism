@@ -950,7 +950,7 @@ fn parse_progress(line: &str, id: &str) -> Option<DownloadProgress> {
     let downloaded = num(0).unwrap_or(0.0) as u64;
     let total = num(1).or_else(|| num(2)).unwrap_or(0.0) as u64;
     let progress = num(5)
-        .or_else(|| (total > 0).then(|| downloaded as f64 / total as f64 * 100.0))
+        .or_else(|| (total > 0).then_some(downloaded as f64 / total as f64 * 100.0))
         .unwrap_or(0.0)
         .min(100.0);
     Some(DownloadProgress {
