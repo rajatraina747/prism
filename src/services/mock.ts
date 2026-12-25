@@ -115,7 +115,7 @@ export class MockPrismService implements IPrismService {
       throw new Error('Invalid URL format. Please enter a valid video URL.');
     }
 
-    let domain = 'unknown';
+    let domain: string;
     try {
       domain = new URL(url).hostname.replace('www.', '');
     } catch {

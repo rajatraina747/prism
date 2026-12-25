@@ -1,11 +1,12 @@
 import js from "@eslint/js";
+import { defineConfig } from "eslint/config";
 import globals from "globals";
 import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 import i18next from "eslint-plugin-i18next";
 
-export default tseslint.config(
+export default defineConfig(
   { ignores: ["dist", "src-tauri", "test-results", "playwright-report"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
@@ -20,6 +21,12 @@ export default tseslint.config(
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      // Rules for the React Compiler, which Prism doesn't use. The code keeps
+      // the latest value in a ref on purpose, so long-lived callbacks don't
+      // change on every progress tick and re-render the whole queue.
+      "react-hooks/refs": "off",
+      "react-hooks/set-state-in-effect": "off",
+      "react-hooks/incompatible-library": "off",
       // Fast refresh is a dev-only nicety. These files deliberately export a
       // hook, constant or helper beside their component (a context provider
       // and its hook; shadcn's buttonVariants; sonner's toast), and splitting
