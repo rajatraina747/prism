@@ -794,12 +794,20 @@ const LibraryRow = React.memo(function LibraryRow({
       });
     }
     if (source) actions.push({ icon: FileOutput, label: t('convert.action'), short: t('convert.action'), run: () => onConvert([source]) });
-    if (!item.settings.convertPreset) {
-      actions.push({
-        icon: Copy, label: t('library.page.copySourceUrl'), inMenu: true,
-        run: () => { service.copyToClipboard(item.metadata.source.url).then(() => toast.success(t('library.page.urlCopied'))).catch(() => toast.error(t('library.page.copyFailed'))); },
-      });
-    }
+  }
+  // Whatever became of the file, its link still works elsewhere. A conversion
+  // came from a file on this computer, so it has none.
+  const link = item.metadata.source.url;
+  if (!item.settings.convertPreset && /^(https?|magnet):/i.test(link)) {
+    const magnet = /^magnet:/i.test(link);
+    actions.push({
+      icon: Copy, label: magnet ? t('queue.actions.copyMagnet') : t('queue.actions.copySource'), inMenu: true,
+      run: () => {
+        service.copyToClipboard(link)
+          .then(() => toast.success(magnet ? t('queue.table.magnetCopied') : t('queue.table.linkCopied')))
+          .catch(() => toast.error(t('queue.table.copyFailed')));
+      },
+    });
   }
   // Failed rows retry from their failure note; missing ones have a text button.
   if (!isFailed && !missing) actions.push({ icon: RotateCcw, label: again, inMenu: true, run: () => onRequeue(item) });

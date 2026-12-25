@@ -2,6 +2,7 @@ import type { CookieBrowser, MediaMetadata, FormatOption, DownloadItem, HistoryI
 import type { SignInState, SourceInfo, IPrismService, RemoteQueue, ProgressCallback, CompletionCallback, EngineInfo, LinkProbe, TemplateVars, StorageSummary, DiskSpace, ContentMatch } from './types';
 import { generateId } from './utils';
 import { MockQueue } from './mock-queue';
+import type { SpeedSample } from '@/stores/speed-history';
 
 // ── Mock Data ──
 
@@ -55,6 +56,7 @@ const STORAGE_KEYS = {
   settings: 'prism_settings',
   subscriptions: 'prism_subscriptions',
   stats: 'prism_stats',
+  speed: 'prism_speed',
 } as const;
 
 // ── Mock Service Implementation ──
@@ -316,6 +318,16 @@ export class MockPrismService implements IPrismService {
 
   async checkSignIn(_browser: CookieBrowser): Promise<SignInState> {
     return 'signed_in';
+  }
+
+  async speedHistory(): Promise<SpeedSample[]> {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEYS.speed) ?? '[]');
+    } catch { return []; }
+  }
+
+  async clearSpeedHistory(): Promise<void> {
+    localStorage.removeItem(STORAGE_KEYS.speed);
   }
 
   async locateDownload(missing: string): Promise<string | null> {

@@ -1,12 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStats } from '@/stores/AppProvider';
 import { Panel } from '@/components/common';
 import { formatBytes } from '@/services';
+import { formatSpeed } from '@/services/utils';
+import { useService } from '@/services/ServiceProvider';
+import { speedSeries, type SpeedPeriod, type SpeedSample } from '@/stores/speed-history';
 import { topBy, engineTotals, periodTotals, chartBuckets, ACTIVITY_PERIODS, type StatsEngine, type ActivityPeriod } from '@/stores/stats';
 import { ConfirmDialog } from '@/components/common';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 import { CheckCircle2, XCircle, Ban, HardDrive, ArrowUpFromLine, ChevronRight, BarChart3 } from 'lucide-react';
-import { formatBucket, formatDate } from '@/lib/datetime';
+import { formatBucket, formatDate, formatDateTime, formatTimeRange } from '@/lib/datetime';
 import { t, locale } from '@/i18n';
 
 // Charts are drawn by hand, the way the player's speed graph is: a handful of
@@ -66,6 +70,107 @@ function BarList({ rows, empty }: {
   );
 }
 
+/** One choice of a few, as small pills. */
+function PeriodPicker<T extends string | number>({ label, options, value, onChange }: {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="flex items-center gap-1 flex-wrap" role="radiogroup" aria-label={label}>
+      {options.map(o => (
+        <button
+          key={String(o.value)}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            'px-2.5 py-1 rounded-lg text-xs font-medium transition-colors',
+            value === o.value ? 'bg-primary/12 text-primary' : 'text-muted-foreground hover:bg-secondary hover:text-secondary-foreground',
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Bars over time, with what the first and last stand for underneath. The
+ * whole column answers the pointer, not just the bar, or a short bar can't be
+ * pointed at. */
+function TimeBars({ bars, label, from, to }: {
+  bars: { key: string; value: number; title: string }[];
+  label: string;
+  from: string;
+  to: string;
+}) {
+  const tallest = Math.max(1, ...bars.map(b => b.value));
+  return (
+    <>
+      <div className="flex h-24" role="img" aria-label={label}>
+        {bars.map(b => (
+          <div key={b.key} title={b.title} className="group flex-1 min-w-0 flex items-end px-px">
+            <div
+              className="w-full rounded-t bg-primary/60 group-hover:bg-primary transition-colors"
+              style={{ height: `${Math.max(b.value > 0 ? 4 : 1, (b.value / tallest) * 100)}%` }}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="flex justify-between text-xs text-muted-foreground mt-1">
+        <span>{from}</span>
+        <span>{to}</span>
+      </div>
+    </>
+  );
+}
+
+const SPEED_PERIODS: { value: SpeedPeriod; label: string }[] = [
+  { value: '24h', label: t('library.activity.speedPeriods.24h') },
+  { value: '7d', label: t('library.activity.speedPeriods.7d') },
+];
+
+/** How fast downloads went, over the last day or week. `samples` is null
+ * until they are read. */
+function SpeedChart({ samples, failed }: { samples: SpeedSample[] | null; failed: boolean }) {
+  const [period, setPeriod] = useState<SpeedPeriod>('24h');
+  const series = useMemo(() => speedSeries(samples ?? [], period), [samples, period]);
+  const figures = { average: formatSpeed(series.average), peak: formatSpeed(series.peak) };
+  const when = (bar: (typeof series.bars)[number]) => formatTimeRange(bar.from, bar.to, period === '7d');
+  return (
+    <Panel className="mb-4">
+      <div className="flex items-center gap-x-3 gap-y-1 flex-wrap mb-2">
+        <h3 className="text-xs font-semibold text-foreground">{t('library.activity.speedTitle')}</h3>
+        {series.peak > 0 && (
+          <span className="text-xs text-muted-foreground tabular-nums">{t('library.activity.speedSummary', figures)}</span>
+        )}
+        <div className="ml-auto">
+          <PeriodPicker label={t('library.activity.speedPeriod')} options={SPEED_PERIODS} value={period} onChange={setPeriod} />
+        </div>
+      </div>
+      {series.peak > 0 ? (
+        <TimeBars
+          bars={series.bars.map(b => ({
+            key: b.from.toISOString(),
+            value: b.average,
+            title: b.average > 0
+              ? t('library.activity.speedBar', { when: when(b), average: formatSpeed(b.average), peak: formatSpeed(b.peak) })
+              : t('library.activity.speedBarIdle', { when: when(b) }),
+          }))}
+          label={t('library.activity.speedChartLabel', { ...figures, period: SPEED_PERIODS.find(p => p.value === period)?.label })}
+          from={formatDateTime(series.bars[0].from.toISOString())}
+          to={t('library.activity.now')}
+        />
+      ) : (samples || failed) && (
+        <p className="text-xs text-muted-foreground">{failed ? t('library.activity.speedFailed') : t('library.activity.speedEmpty')}</p>
+      )}
+    </Panel>
+  );
+}
+
 /** Lifetime download counters and the last 30 days, at the top of the
  * Library: the Statistics page until 2.6, whose four tiles and a chart
  * didn't need a sidebar slot. Collapsed to one line by default. */
@@ -74,6 +179,21 @@ export function ActivityPanel({ defaultOpen = false }: { defaultOpen?: boolean }
   const { stats, resetStats } = useStats();
   const [period, setPeriod] = useState<ActivityPeriod>(30);
   const [confirmReset, setConfirmReset] = useState(false);
+  const service = useService();
+  const [speed, setSpeed] = useState<{ samples: SpeedSample[] | null; failed: boolean }>({ samples: null, failed: false });
+  const readSpeed = useCallback(() => {
+    service.speedHistory()
+      .then(samples => setSpeed({ samples, failed: false }))
+      // What was read before is still true; only say so when there is nothing.
+      .catch(() => setSpeed(s => (s.samples ? s : { samples: null, failed: true })));
+  }, [service]);
+  // Only while it is looked at.
+  useEffect(() => {
+    if (!open) return;
+    readSpeed();
+    const timer = setInterval(readSpeed, 60_000);
+    return () => clearInterval(timer);
+  }, [open, readSpeed]);
   const days = useMemo(() => chartBuckets(stats, period), [stats, period]);
   const inPeriod = useMemo(() => periodTotals(stats, period), [stats, period]);
   const periodLabel = ACTIVITY_PERIODS.find(p => p.value === period)?.label ?? '';
@@ -81,7 +201,6 @@ export function ActivityPanel({ defaultOpen = false }: { defaultOpen?: boolean }
   const categories = useMemo(() => topBy(stats.byCategory), [stats]);
   const engines = useMemo(() => engineTotals(stats), [stats]);
 
-  const busiest = Math.max(1, ...days.map(d => d.bytes));
   const finished = stats.completed + stats.failed + stats.canceled;
 
   const summary = finished === 0
@@ -103,22 +222,8 @@ export function ActivityPanel({ defaultOpen = false }: { defaultOpen?: boolean }
       </button>
       {open && (
       <div className="px-3 pb-3">
-      <div className="flex items-center gap-1 mb-3 flex-wrap" role="radiogroup" aria-label={t('library.activity.period')}>
-        {ACTIVITY_PERIODS.map(p => (
-          <button
-            key={String(p.value)}
-            type="button"
-            role="radio"
-            aria-checked={period === p.value}
-            onClick={() => setPeriod(p.value)}
-            className={cn(
-              'px-2.5 py-1 rounded-lg text-xs font-medium transition-colors',
-              period === p.value ? 'bg-primary/12 text-primary' : 'text-muted-foreground hover:bg-secondary hover:text-secondary-foreground',
-            )}
-          >
-            {p.label}
-          </button>
-        ))}
+      <div className="flex items-center gap-1 mb-3 flex-wrap">
+        <PeriodPicker label={t('library.activity.period')} options={ACTIVITY_PERIODS} value={period} onChange={setPeriod} />
         <button
           type="button"
           onClick={() => setConfirmReset(true)}
@@ -151,28 +256,24 @@ export function ActivityPanel({ defaultOpen = false }: { defaultOpen?: boolean }
       )}
 
       <Panel className="mb-4">
-        <h3 className="text-xs font-semibold text-foreground mb-2">{period === 'all' ? 'All time, by month' : period === 365 ? 'Last year, by month' : `Last ${periodLabel}`}</h3>
+        <h3 className="text-xs font-semibold text-foreground mb-2">{period === 'all' ? t('library.activity.allTimeByMonth') : period === 365 ? t('library.activity.yearByMonth') : t('library.activity.lastPeriod', { period: periodLabel })}</h3>
         {inPeriod.bytes === 0 ? (
           <p className="text-xs text-muted-foreground">{t('library.activity.chartEmpty')}</p>
         ) : (
-          <>
-            <div className="flex items-end gap-[2px] h-24" role="img" aria-label={t('library.activity.chartLabel', { period: periodLabel })}>
-              {days.map(d => (
-                <div
-                  key={d.label}
-                  title={t('library.activity.bar', { label: formatBucket(d.label), size: formatBytes(d.bytes), count: d.items })}
-                  className="flex-1 rounded-t bg-primary/60 hover:bg-primary transition-colors"
-                  style={{ height: `${Math.max(d.bytes > 0 ? 4 : 1, (d.bytes / busiest) * 100)}%` }}
-                />
-              ))}
-            </div>
-            <div className="flex justify-between text-xs text-muted-foreground mt-1">
-              <span>{days[0] && formatBucket(days[0].label)}</span>
-              <span>{days.length > 0 && formatBucket(days[days.length - 1].label)}</span>
-            </div>
-          </>
+          <TimeBars
+            bars={days.map(d => ({
+              key: d.label,
+              value: d.bytes,
+              title: t('library.activity.bar', { label: formatBucket(d.label), size: formatBytes(d.bytes), count: d.items }),
+            }))}
+            label={t('library.activity.chartLabel', { period: periodLabel })}
+            from={days[0] ? formatBucket(days[0].label) : ''}
+            to={days.length > 0 ? formatBucket(days[days.length - 1].label) : ''}
+          />
         )}
       </Panel>
+
+      <SpeedChart {...speed} />
 
       <div className="grid md:grid-cols-2 gap-3">
         <Panel>
@@ -208,9 +309,13 @@ export function ActivityPanel({ defaultOpen = false }: { defaultOpen?: boolean }
         onOpenChange={setConfirmReset}
         title={t('library.activity.resetTitle')}
         description={t('library.activity.resetDescription')}
-        confirmLabel="Reset"
+        confirmLabel={t('library.activity.resetConfirm')}
         destructive
-        onConfirm={() => { resetStats(); setConfirmReset(false); }}
+        onConfirm={() => {
+          resetStats();
+          setConfirmReset(false);
+          service.clearSpeedHistory().catch(() => toast.error(t('library.activity.speedClearFailed'))).finally(readSpeed);
+        }}
       />
     </section>
   );

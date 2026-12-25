@@ -17,6 +17,7 @@ import type { QueuePatch, ArchivedEntry, QueueNotice } from '@/stores/remote-que
 import { isTorrentUrl, parsePrismDeepLink } from './utils';
 import { flushSaves } from '@/lib/pending-saves';
 import { createWriteQueue } from '@/lib/write-queue';
+import type { SpeedSample } from '@/stores/speed-history';
 import { t } from '@/i18n';
 
 // Persistence file names (stored in app data directory). The webview's fs
@@ -249,6 +250,14 @@ export class TauriPrismService implements IPrismService {
 
   async checkSignIn(browser: CookieBrowser): Promise<SignInState> {
     return invoke<SignInState>('check_sign_in', { browser });
+  }
+
+  speedHistory(): Promise<SpeedSample[]> {
+    return invoke('speed_history');
+  }
+
+  clearSpeedHistory(): Promise<void> {
+    return invoke('speed_history_clear');
   }
 
   async locateDownload(missing: string): Promise<string | null> {

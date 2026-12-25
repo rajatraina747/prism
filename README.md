@@ -44,7 +44,7 @@
 - **Browser cookie support** — Use cookies from Safari, Chrome, Firefox, Edge, or Brave for sign-in-required and age-restricted videos. Prism checks whether the sign-in works, and opens the video in that browser when you need to sign in.
 - **Rich media files** — Thumbnails, metadata, and chapter markers embedded in downloads.
 - **SponsorBlock** — Optionally mark sponsor segments as chapters or cut them out entirely, using crowd-sourced data.
-- **Library** — A searchable poster grid of everything you've downloaded, with Play first and an Activity strip for your totals over time; stays fast with thousands of entries.
+- **Library** — A searchable poster grid of everything you've downloaded, with Play first and an Activity strip for your totals and download speed over time; stays fast with thousands of entries.
 - **Subscriptions** — Watch channels, playlists, and RSS/Atom feeds (podcasts, torrent feeds); new items are queued automatically on a configurable interval, with keyword rules.
 - **Clipboard auto-detect** — Copy a video URL, focus Prism, and get a one-click fetch prompt.
 - **Menu bar quick-add** — Tray icon with Paste & Download; drag a URL onto the window to fetch it.

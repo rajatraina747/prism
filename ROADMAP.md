@@ -263,13 +263,15 @@ decided after 2.7.0.
   done: locating a multi-file torrent's folder.
 - [ ] Sequential "watch while downloading" per torrent. librqbit has no piece
   priorities yet; the stream already prioritizes what it reads.
-- [ ] Copy magnet / source link from the Library row menu.
+- [x] Copy magnet / source link from the Library row menu, for failed and
+  missing entries too.
 - [x] Subscriptions: a per-feed regex filter and a dry run ("Preview these rules").
   The pattern narrows the keywords, runs in Rust (so it cannot hang), and a
   broken one fails the check before anything is marked seen.
 - [x] A video the queue refuses (a download folder Prism isn't allowed to write
   to) stays unseen, so its subscription tries it again.
-- [ ] Speed history chart (24h/7d) in the Library's Activity strip.
+- [x] Speed history chart (24h/7d) in the Library's Activity strip. Rust notes
+  the queue's speed in 15-minute buckets (speed.rs) and keeps 7 days.
 - [ ] Capture for unsupported pages (a webview that sniffs media requests).
 - [ ] Safari Web Extension (free to build, needs Xcode).
 - [ ] Optional LAN web UI: off by default, token-guarded.
