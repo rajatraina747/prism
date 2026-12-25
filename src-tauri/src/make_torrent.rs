@@ -441,12 +441,9 @@ mod tests {
         for (p, text) in [("z.txt", "zz"), ("b/a.txt", "aaa"), ("empty.bin", ""), (".env", "secret"), (".git/x", "x"), ("Thumbs.db", "x")] {
             std::fs::write(dir.join(p), text).unwrap();
         }
-        let mut hidden = 3;
         #[cfg(unix)]
-        {
-            std::os::unix::fs::symlink("/etc/hosts", dir.join("link")).unwrap();
-            hidden += 1;
-        }
+        std::os::unix::fs::symlink("/etc/hosts", dir.join("link")).unwrap();
+        let hidden = if cfg!(unix) { 4 } else { 3 };
         let source = scan(&dir).unwrap();
         let names: Vec<String> = source.files.iter().map(|f| f.parts.join("/")).collect();
         assert_eq!(names, ["b/a.txt", "empty.bin", "z.txt"]);
