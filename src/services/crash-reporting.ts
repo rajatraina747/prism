@@ -6,7 +6,8 @@ import type * as SentryTypes from '@sentry/react';
 //
 // What leaves the machine: the error type, a scrubbed message, a stack trace
 // of Prism's own code, app version, OS. What never does: URLs, file paths,
-// download history, console output, request bodies. The CSP in
+// download history, console output, request bodies, locale, time zone, or a
+// message at launch (sessions). The CSP in
 // tauri.conf.json allows connections to Sentry's ingest hosts only.
 //
 // The SDK is loaded on demand: most users never turn this on, so it stays
@@ -41,11 +42,49 @@ export function scrubEvent<T extends SentryTypes.ErrorEvent>(event: T): T {
   for (const ex of event.exception?.values ?? []) {
     if (ex.value) ex.value = scrubText(ex.value);
   }
-  // A desktop app has no request to report, and breadcrumbs are disabled at
-  // init — clear both anyway so a future integration can't reintroduce them.
+  // When a plain object is thrown, as every Rust error is, the SDK attaches
+  // the whole of it here: the URL, the path, the engine's output.
+  delete event.extra;
+  // A desktop app has no request to report, and the rest is disabled at init.
+  // Clear it all anyway so a future integration can't reintroduce it.
   delete event.request;
+  delete event.user;
+  delete event.contexts?.culture;
   event.breadcrumbs = [];
   return event;
+}
+
+/** Only what catches and tidies up an error. An allowlist, so that an SDK
+ * upgrade can't add a collector unnoticed. Left out on purpose: breadcrumbs
+ * and console (they carry URLs), sessions (a message at every launch),
+ * culture (locale and time zone) and HTTP context. */
+const INTEGRATIONS = ['EventFilters', 'FunctionToString', 'BrowserApiErrors', 'GlobalHandlers', 'LinkedErrors', 'Dedupe'];
+
+/** What the SDK is started with. Crashes only: no tracing, replay or PII. */
+export function crashReportOptions(dsn: string, appVersion?: string): SentryTypes.BrowserOptions {
+  return {
+    dsn,
+    release: appVersion ? `prism@${appVersion}` : undefined,
+    tracesSampleRate: 0,
+    // Since v11 everything not named here is collected by default.
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+      graphQL: { document: false, variables: false },
+      genAI: { inputs: false, outputs: false },
+      mcp: { inputs: false, outputs: false },
+      databaseQueryData: false,
+      queues: false,
+      stackFrameVariables: false,
+      frameContextLines: 0,
+    },
+    integrations: (defaults) => defaults.filter((i) => INTEGRATIONS.includes(i.name)),
+    beforeBreadcrumb: () => null,
+    beforeSend: (event) => scrubEvent(event),
+  };
 }
 
 export function crashReportingAvailable(): boolean {
@@ -60,19 +99,8 @@ export function syncCrashReporting(enabled: boolean, appVersion?: string): void 
     void loadSdk().then((Sentry) => {
       // The setting may have flipped back while the chunk was loading.
       if (!active) return;
-      Sentry.init({
-        dsn: DSN,
-        release: appVersion ? `prism@${appVersion}` : undefined,
-        // Crashes only — no performance tracing, no session replay, no PII.
-        tracesSampleRate: 0,
-        sendDefaultPii: false,
-        // No console/fetch/navigation breadcrumbs: they would carry URLs and
-        // the player's diagnostic console.log lines.
-        integrations: (defaults) => defaults.filter((i) => i.name !== 'Breadcrumbs'),
-        beforeBreadcrumb: () => null,
-        beforeSend: (event) => scrubEvent(event),
-      });
-    });
+      Sentry.init(crashReportOptions(DSN, appVersion));
+    }).catch(() => { active = false; }); // e.g. a system too old for the SDK
   } else if (!enabled && active) {
     active = false;
     void sdk?.close();

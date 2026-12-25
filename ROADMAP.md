@@ -157,11 +157,14 @@ Upgrade only to versions at least two weeks old, one major per commit.
 - [x] **Vite 5 → 8 and Vitest 3 → 5**, together because each needs the other,
   with `@vitejs/plugin-react` in place of the SWC one. This drops the old
   esbuild that let websites read the dev server. 36 screens compared before
-  and after: no visible change. `src/test/jest-dom.d.ts` can go once jest-dom
-  is on a version that knows Vitest 5.
-- [ ] **Majors behind:** Tailwind 3 → 4, ESLint 9 → 10, TypeScript 5.8 → 7,
-  lucide-react 0.462 → 1.x, sonner 1 → 2, tailwind-merge 2 → 3, @sentry/react
-  10 → 11, i18next 26 → 27.
+  and after: no visible change.
+- [x] **ESLint 9 → 10, jest-dom 6 → 8, sonner 1 → 2, lucide-react 0.462 → 1.x,
+  i18next 26 → 27, @sentry/react 10 → 11.** The React Compiler lint rules that
+  object to refs kept for long-lived callbacks are off. Crash reports now
+  come from an allowlist of integrations, and a test reads what the real SDK
+  would send. The licences page is tested against package.json.
+- [ ] **Majors behind:** Tailwind 3 → 4 with tailwind-merge 2 → 3 (3 is for
+  Tailwind 4 only), TypeScript 5.8 → 7.
 - [ ] **Minors behind:** Tauri 2.12 → 2.13 (the npm `@tauri-apps/api` and the
   `tauri` crate must move together), the Tauri plugins, Radix and
   @tanstack/react-virtual.
