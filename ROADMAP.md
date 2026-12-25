@@ -95,6 +95,11 @@ From the 2026-12-23 review. The audit gates went in with #49.
   start check runs every second. The engine now counts `slowSecs`: five
   minutes in a row under 1 KB/s, not counting file checks. A magnet that
   never reports (no metadata yet) still frees its slot after five minutes.
+- [x] **The player froze on its first frame after busy torrents** (reported
+  2026-12-25, 2.10.0, but as old as the player). macOS allows an app 256 open
+  files, and three torrents used them all. Audio first set up in that state
+  stays broken until the app restarts, and the video waits for the audio clock.
+  Reproduced outside Prism. `file_limit.rs` raises the limit at launch.
 - [x] **Files opened together from different folders lost track.** Resume
   positions, sibling subtitles and Recent files stayed on the first.
   `PlayerState` now remembers the opened-together list, and

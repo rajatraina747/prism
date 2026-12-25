@@ -74,7 +74,8 @@ rusqlite = { version = "0.41", features = ["bundled"] }
 tauri-plugin-global-shortcut = "2.3.2"
 pgp = { version = "0.22.0", default-features = false }
 
-# Signalling yt-dlp's process tree on kill (see src/proc.rs).
+# Signalling yt-dlp's process tree on kill (see src/proc.rs), and the open-file
+# limit (src/file_limit.rs).
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 

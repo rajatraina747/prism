@@ -15,6 +15,7 @@ mod finished;
 mod formats;
 mod engine;
 mod errors;
+mod file_limit;
 mod http_engine;
 mod jobs;
 mod lifecycle;
@@ -2655,6 +2656,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    file_limit::raise();
     // Before any thread starts: this sets process environment (player.rs).
     #[cfg(target_os = "macos")]
     player::use_bundled_vulkan_driver();
