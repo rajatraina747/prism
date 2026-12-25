@@ -267,8 +267,8 @@ decided after 2.7.0.
 - [x] Subscriptions: a per-feed regex filter and a dry run ("Preview these rules").
   The pattern narrows the keywords, runs in Rust (so it cannot hang), and a
   broken one fails the check before anything is marked seen.
-- [ ] A subscription marks a video seen even when the queue refuses it (a
-  download folder Prism isn't allowed to write to), so it is never tried again.
+- [x] A video the queue refuses (a download folder Prism isn't allowed to write
+  to) stays unseen, so its subscription tries it again.
 - [ ] Speed history chart (24h/7d) in the Library's Activity strip.
 - [ ] Capture for unsupported pages (a webview that sniffs media requests).
 - [ ] Safari Web Extension (free to build, needs Xcode).

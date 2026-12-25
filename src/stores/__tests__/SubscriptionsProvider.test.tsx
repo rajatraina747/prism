@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { feedShowsNothingNew } from '../subscription-check';
 import { SubscriptionsProvider, useSubscriptions } from '../SubscriptionsProvider';
-import { DEFAULT_PREFERENCES, type Subscription } from '@/types/models';
+import { DEFAULT_PREFERENCES, type DownloadItem, type Subscription } from '@/types/models';
 import { classifyError, type EngineErrorCode } from '@/services/errors';
 
 const sub: Subscription = {
@@ -16,7 +17,7 @@ const service = {
   parsePlaylist: vi.fn(),
   matchTitles: vi.fn(),
 };
-const actions = { addToQueue: vi.fn() };
+const actions = { tryAddToQueue: vi.fn(async (_: DownloadItem) => {}) };
 const settings = { preferences: DEFAULT_PREFERENCES };
 vi.mock('@/services/ServiceProvider', () => ({ useService: () => service }));
 vi.mock('@/stores/AppProvider', () => ({ useQueueActions: () => actions, useSettings: () => settings }));
@@ -54,7 +55,7 @@ describe('a subscription check', () => {
     act(() => result.current.updateSubscription('c1', { titlePattern: '^Episode' }));
     await act(() => result.current.checkNow('c1'));
     expect(service.matchTitles).toHaveBeenCalledWith('^Episode', ['Episode 1', 'Vlog']);
-    expect(actions.addToQueue.mock.calls.map(([i]) => i.metadata.title)).toEqual(['Episode 1']);
+    expect(actions.tryAddToQueue.mock.calls.map(([i]) => i.metadata.title)).toEqual(['Episode 1']);
     expect(result.current.items[0].seenUrls).toHaveLength(2);
   });
 
@@ -65,17 +66,38 @@ describe('a subscription check', () => {
     const { result } = renderHook(() => useSubscriptions(), { wrapper });
     act(() => result.current.updateSubscription('c1', { titlePattern: '(' }));
     await act(() => result.current.checkNow('c1'));
-    expect(actions.addToQueue).not.toHaveBeenCalled();
+    expect(actions.tryAddToQueue).not.toHaveBeenCalled();
     expect(result.current.items[0].seenUrls).toEqual([]);
     expect(result.current.items[0].lastError).toContain('unclosed group');
     expect(classifyError('', result.current.items[0].lastErrorCode as EngineErrorCode).suggestion).toContain('pattern');
+  });
+
+  // It used to mark them seen anyway, so they were never tried again.
+  it('a video the queue turns down stays unseen, says why, and is tried again', async () => {
+    const feed = videos.map((v, i) => ({ ...v, url: `https://www.youtube.com/watch?v=abcdefghij${i}` }));
+    service.fetchRss.mockResolvedValue({ title: 'T', entries: feed });
+    service.parsePlaylist.mockResolvedValue({ title: 'T', entries: feed });
+    actions.tryAddToQueue.mockRejectedValueOnce('Path is outside your home folder');
+    const { result } = renderHook(() => useSubscriptions(), { wrapper });
+    await act(() => result.current.checkNow('c1'));
+    expect(result.current.items[0]).toMatchObject({
+      seenUrls: [feed[1].url], lastError: 'Path is outside your home folder', lastErrorCode: 'permission',
+    });
+    // The scheduled check may skip the full one when the RSS feed looks the same.
+    expect(feedShowsNothingNew(result.current.items[0], feed, new Date())).toBe(false);
+
+    actions.tryAddToQueue.mockClear();
+    await act(() => result.current.checkNow('c1'));
+    expect(actions.tryAddToQueue.mock.calls.map(([i]) => i.metadata.title)).toEqual(['Episode 1']);
+    expect(result.current.items[0].seenUrls).toHaveLength(2);
+    expect(result.current.items[0].lastError).toBeUndefined();
   });
 
   it('a preview queues nothing and marks nothing seen', async () => {
     service.parsePlaylist.mockResolvedValue({ title: 'T', entries: videos });
     const { result } = renderHook(() => useSubscriptions(), { wrapper });
     await act(async () => { expect(await result.current.previewFeed(result.current.items[0])).toHaveLength(2); });
-    expect(actions.addToQueue).not.toHaveBeenCalled();
+    expect(actions.tryAddToQueue).not.toHaveBeenCalled();
     expect(result.current.items[0].seenUrls).toEqual([]);
   });
 });

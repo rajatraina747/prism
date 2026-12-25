@@ -52,7 +52,7 @@ export function useSubscriptions() {
 
 export function SubscriptionsProvider({ children }: { children: ReactNode }) {
   const service = useService();
-  const { addToQueue } = useQueueActions();
+  const { tryAddToQueue } = useQueueActions();
   const { preferences } = useSettings();
 
   const [subs, setSubs] = useState<Subscription[]>(() => service.persistence.loadSubscriptions());
@@ -125,7 +125,7 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
           // A broken pattern (from an edited backup, say) fails the check here,
           // before anything is marked seen.
           const diff = diffFeed(sub, feed.entries, await matchingTitles(sub.titlePattern, feed.entries));
-          const { seenUrls, pendingUrls } = diff;
+          const { pendingUrls } = diff;
           // Refused entries still count as seen, so they aren't reconsidered
           // on every poll.
           const refused = diff.newEntries.filter(e => !feedEntryAllowed(e.url));
@@ -133,13 +133,27 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
             diagnostics.log('warn', `Subscription "${sub.title}": skipped ${refused.length} link(s) to a local or private address`);
           }
           const newEntries = diff.newEntries.filter(e => feedEntryAllowed(e.url));
+          // What the queue turned down (a folder Prism may not write to) stays
+          // unseen, so the next check tries it again.
+          const turnedDown = new Set<string>();
+          let addError: ReturnType<typeof errorText> | undefined;
           for (const entry of newEntries) {
-            addToQueue(entryToDownloadItem(entry, sub, prefsRef.current));
+            try {
+              await tryAddToQueue(entryToDownloadItem(entry, sub, prefsRef.current));
+            } catch (e) {
+              turnedDown.add(entry.url);
+              addError ??= errorText(e);
+            }
           }
-          if (newEntries.length > 0) {
-            diagnostics.log('info', `Subscription "${sub.title}": queued ${newEntries.length} new video(s)`);
+          const seenUrls = diff.seenUrls.filter(u => !turnedDown.has(u));
+          const queued = newEntries.length - turnedDown.size;
+          if (addError) {
+            diagnostics.log('warn', `Subscription "${sub.title}": ${turnedDown.size} new video(s) couldn't be queued`, { error: addError.message });
+          }
+          if (queued > 0) {
+            diagnostics.log('info', `Subscription "${sub.title}": queued ${queued} new video(s)`);
             if (prefsRef.current.notificationsEnabled) {
-              toast(t('subscriptions.queued', { title: sub.title, count: newEntries.length }));
+              toast(t('subscriptions.queued', { title: sub.title, count: queued }));
             }
           }
           if (pendingUrls.length > 0) {
@@ -152,9 +166,13 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
                   seenUrls,
                   pendingUrls,
                   lastCheckedAt: checkedAt,
-                  lastFullCheckAt: checkedAt,
-                  lastError: undefined,
-                  lastErrorCode: undefined,
+                  // Absent, the next check is a full one: the quick look at the
+                  // RSS feed would call these videos known and skip them.
+                  lastFullCheckAt: addError ? undefined : checkedAt,
+                  lastError: addError?.message,
+                  // The queue refuses an item over its folder; its reasons
+                  // are plain text without a code.
+                  lastErrorCode: addError && (addError.engineCode ?? 'permission'),
                   title: betterTitle(s.title, feedTitle ?? feed.title),
                   feedUrl: s.feedUrl ?? feed.feedUrl,
                   feedIds: feedIds ?? s.feedIds,
@@ -176,7 +194,7 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
       checkingRef.current = false;
       setChecking(false);
     }
-  }, [fetchFeed, matchingTitles, addToQueue, service]);
+  }, [fetchFeed, matchingTitles, tryAddToQueue, service]);
 
   // Scheduler: one check shortly after launch, then on the configured interval.
   // It calls the latest runCheck through a ref: runCheck changes whenever the
