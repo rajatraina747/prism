@@ -2922,6 +2922,7 @@ pub fn run() {
             storage_summary,
             move_to_trash,
             rss::rss_fetch,
+            rss::match_titles,
             shortcuts::set_shortcuts,
             set_progress,
             content_index::index_download,

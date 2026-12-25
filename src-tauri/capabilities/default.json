@@ -112,6 +112,7 @@
     "allow-storage-summary",
     "allow-move-to-trash",
     "allow-rss-fetch",
+    "allow-match-titles",
     "allow-set-shortcuts",
     "allow-set-progress",
     "allow-index-download",

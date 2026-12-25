@@ -50,6 +50,39 @@ test.describe('Subscription options', () => {
   });
 });
 
+test('rules can be tried on the feed before anything is downloaded', async ({ page }) => {
+  await page.addInitScript((sub) => {
+    localStorage.setItem('prism_splash_seen', '1');
+    if (!localStorage.getItem('prism_subscriptions')) localStorage.setItem('prism_subscriptions', JSON.stringify([sub]));
+    localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false }));
+  }, { ...channel, type: 'rss', url: 'https://pod.example.com/feed.xml' }); // the demo's feed: Episode 1 to 5
+  await page.goto('/subscriptions');
+  await page.getByRole('button', { name: 'Download options' }).click();
+  await page.getByRole('button', { name: 'Preview these rules' }).click();
+  await expect(page.getByText(/^5 of the newest 5 videos pass/)).toBeVisible();
+
+  const pattern = page.getByLabel(/matching a pattern/);
+  await pattern.fill('^episode [12]$');
+  await pattern.press('Enter');
+  await expect(page.getByText(/^2 of the newest 5 videos pass/)).toBeVisible();
+  await page.getByLabel('Never download titles containing').fill('episode 2');
+  await page.getByLabel('Never download titles containing').press('Enter');
+  await expect(page.getByText(/^1 of the newest 5 videos pass/)).toBeVisible();
+  const rows = page.getByRole('list', { name: /Newest videos/ }).getByRole('listitem');
+  await expect(rows).toHaveText([/Would download/, /Has a word to avoid/, /Doesn't match/, /Doesn't match/, /Doesn't match/]);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/rules.png` });
+
+  // A broken one says so, and the last good one stays.
+  await pattern.fill('(oops');
+  await pattern.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('The previous pattern still applies');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('prism_subscriptions')!)[0]);
+  expect(saved.titlePattern).toBe('^episode [12]$');
+  expect(saved.seenUrls).toEqual([]);
+  await page.goto('/');
+  await expect(page.getByText('Nothing downloading')).toBeVisible();
+});
+
 test('a failed check says why, and offers the setting that fixes it', async ({ page }) => {
   await page.addInitScript((sub) => {
     localStorage.setItem('prism_splash_seen', '1');
