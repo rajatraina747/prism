@@ -121,7 +121,7 @@ export function SetupCard() {
                 value={cookies}
                 onChange={(e) => updatePreference('cookiesFromBrowser', e.target.value as typeof cookies)}
                 aria-label={t('setup.cookies.label')}
-                className="px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none"
+                className="px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-hidden"
               >
                 <option value="none">{t('browsers.none')}</option>
                 <option value="safari">{t('browsers.safari')}</option>

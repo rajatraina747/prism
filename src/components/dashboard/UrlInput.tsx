@@ -133,7 +133,7 @@ export function UrlInput({ onSubmit, onBatchSubmit, isLoading, error, errorHint,
             onPaste={handleInputPaste}
             aria-label={t('add.url.label')}
             placeholder={t('add.url.placeholder')}
-            className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
+            className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-hidden"
             disabled={isLoading}
           />
           {isLoading && <Loader2 className="w-4 h-4 text-primary animate-spin shrink-0" />}
@@ -180,7 +180,7 @@ export function UrlInput({ onSubmit, onBatchSubmit, isLoading, error, errorHint,
         </div>
 
         {isDragOver && (
-          <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-primary/5 backdrop-blur-sm pointer-events-none">
+          <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-primary/5 backdrop-blur-xs pointer-events-none">
             <div className="flex items-center gap-2">
               <ListPlus className="w-4 h-4 text-primary" />
               <span className="text-sm font-medium text-primary">{t('add.dropHint')}</span>
@@ -193,7 +193,7 @@ export function UrlInput({ onSubmit, onBatchSubmit, isLoading, error, errorHint,
         <div role="alert" className="flex items-start gap-2 mt-2.5 px-1 animate-fade-in">
           <AlertCircle className="w-3.5 h-3.5 text-destructive shrink-0 mt-px" />
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-destructive break-words">{error}</p>
+            <p className="text-xs text-destructive wrap-break-word">{error}</p>
             {errorHint && <p className="text-xs text-muted-foreground mt-0.5">{errorHint}</p>}
           </div>
           {errorActions?.map(({ label, onClick }) => (

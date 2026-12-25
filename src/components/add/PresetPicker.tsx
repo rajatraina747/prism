@@ -7,7 +7,7 @@ import { useSettings } from '@/stores/AppProvider';
 import { matchingPreset, presetNamed, savePreset, usablePresets, type PresetChoice } from '@/stores/presets';
 import { t } from '@/i18n';
 
-const input = 'px-2.5 py-1.5 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none focus:border-primary/50';
+const input = 'px-2.5 py-1.5 rounded-md bg-input border border-border/40 text-xs text-foreground outline-hidden focus:border-primary/50';
 const button = 'px-2.5 py-1.5 rounded-md bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors disabled:opacity-40';
 
 /** Pick saved choices, or save the current ones. The menu shows whichever

@@ -354,7 +354,7 @@ export default function Queue() {
               onChange={e => setSearch(e.target.value)}
               placeholder={t('queue.searchPlaceholder')}
               aria-label={t('queue.filterLabel')}
-              className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground outline-none min-w-0"
+              className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground outline-hidden min-w-0"
             />
           </div>
         </div>

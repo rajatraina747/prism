@@ -9,7 +9,7 @@ import type { ConvertPreset } from '@/types/models';
 import { CONVERT_PRESETS, clockSeconds, isAudioPreset, presetName, sizesBelow, tooLongFor, trimProblem, type ConvertChoice, type ConvertSource } from '@/stores/convert';
 import { t } from '@/i18n';
 
-const field = 'max-w-full bg-input border border-border/40 rounded-md px-1.5 py-1 text-xs text-foreground outline-none focus:border-primary/50';
+const field = 'max-w-full bg-input border border-border/40 rounded-md px-1.5 py-1 text-xs text-foreground outline-hidden focus:border-primary/50';
 const LIMITS_MB = [10, 25, 50, 100];
 const CUSTOM = 'custom';
 
@@ -94,7 +94,7 @@ export function ConvertDialog({ sources, onClose, onConvert }: {
             <select value={preset} onChange={e => setPreset(e.target.value as ConvertPreset)} aria-label={t('convert.format')} className={field}>
               {presets.map(p => <option key={p.id} value={p.id}>{presetName(p.id)}</option>)}
             </select>
-            <p className="basis-full min-w-0 break-words text-xs text-muted-foreground">{t(`convert.about.${preset}`)}</p>
+            <p className="basis-full min-w-0 wrap-break-word text-xs text-muted-foreground">{t(`convert.about.${preset}`)}</p>
           </Field>
 
           {canResize && (
@@ -119,7 +119,7 @@ export function ConvertDialog({ sources, onClose, onConvert }: {
                   <span className="text-xs text-muted-foreground">{t('convert.mb')}</span>
                 </>
               )}
-              {limit && canResize && <p className="basis-full min-w-0 break-words text-xs text-muted-foreground">{t('convert.limitHint')}</p>}
+              {limit && canResize && <p className="basis-full min-w-0 wrap-break-word text-xs text-muted-foreground">{t('convert.limitHint')}</p>}
             </Field>
           )}
 
@@ -129,12 +129,12 @@ export function ConvertDialog({ sources, onClose, onConvert }: {
               <span className="text-xs text-muted-foreground">–</span>
               <input inputMode="numeric" placeholder={t('options.to')} value={end} onChange={e => setEnd(e.target.value)} aria-label={t('convert.trimTo')} className={`${field} w-20`} />
               {duration > 0 && <span className="text-xs text-muted-foreground tabular-nums">{t('convert.of', { duration: formatDuration(duration) })}</span>}
-              {preset === 'mp4-remux' && (start || end) && <p className="basis-full min-w-0 break-words text-xs text-muted-foreground">{t('convert.remuxTrim')}</p>}
+              {preset === 'mp4-remux' && (start || end) && <p className="basis-full min-w-0 wrap-break-word text-xs text-muted-foreground">{t('convert.remuxTrim')}</p>}
             </Field>
           )}
         </div>
 
-        <p role="status" className={`min-w-0 break-words text-xs ${problem ? 'text-destructive' : 'text-muted-foreground'}`}>
+        <p role="status" className={`min-w-0 wrap-break-word text-xs ${problem ? 'text-destructive' : 'text-muted-foreground'}`}>
           {problem ?? (unread ? t('convert.unread') : t('convert.keepsOriginal'))}
         </p>
 

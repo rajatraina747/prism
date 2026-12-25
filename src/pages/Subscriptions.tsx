@@ -37,7 +37,7 @@ function KeywordField({ label, placeholder, words, onChange }: {
         onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
         placeholder={placeholder}
         spellCheck={false}
-        className="mt-0.5 w-full px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none focus:border-primary/50 placeholder:text-muted-foreground"
+        className="mt-0.5 w-full px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-hidden focus:border-primary/50 placeholder:text-muted-foreground"
       />
     </label>
   );
@@ -81,7 +81,7 @@ function PatternField({ pattern, onChange }: { pattern?: string; onChange: (patt
           autoCorrect="off"
           aria-invalid={!!problem}
           aria-describedby={problem ? problemId : undefined}
-          className={`mt-0.5 w-full px-2 py-1 rounded-md bg-input border text-xs font-mono text-foreground outline-none placeholder:font-sans placeholder:text-muted-foreground ${problem ? 'border-destructive/60' : 'border-border/40 focus:border-primary/50'}`}
+          className={`mt-0.5 w-full px-2 py-1 rounded-md bg-input border text-xs font-mono text-foreground outline-hidden placeholder:font-sans placeholder:text-muted-foreground ${problem ? 'border-destructive/60' : 'border-border/40 focus:border-primary/50'}`}
         />
       </label>
       {problem && (
@@ -146,7 +146,7 @@ function RulesPreview({ sub }: { sub: Subscription }) {
           {entries ? t('subscriptions.preview.again') : t('subscriptions.preview.button')}
         </button>
       </DisabledReason>
-      {problem && <p role="alert" className="mt-1 text-xs text-destructive break-words">{problem}</p>}
+      {problem && <p role="alert" className="mt-1 text-xs text-destructive wrap-break-word">{problem}</p>}
       {entries && (
         <div className="mt-1.5">
           <p role="status" className="text-xs text-muted-foreground tabular-nums">
@@ -171,7 +171,7 @@ function RulesPreview({ sub }: { sub: Subscription }) {
   );
 }
 
-const selectClass = 'mt-0.5 w-full px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none cursor-pointer';
+const selectClass = 'mt-0.5 w-full px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-hidden cursor-pointer';
 const optionLabelClass = 'text-xs text-muted-foreground';
 
 /** One subscription's own settings. Each starts out following the app's. */
@@ -357,7 +357,7 @@ export default function Subscriptions() {
             onChange={e => setUrl(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') handleAdd(); }}
             placeholder={t('subscriptions.page.pasteAChannelPlaylistOr')}
-            className="flex-1 bg-secondary/50 border border-border/50 rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/50"
+            className="flex-1 bg-secondary/50 border border-border/50 rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary/50"
             disabled={adding}
           />
           <DisabledReason reason={adding ? t('subscriptions.alreadyAdding') : !url.trim() ? t('subscriptions.pasteFirst') : null}>

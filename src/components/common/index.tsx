@@ -223,7 +223,7 @@ export function ProgressBar({ value, className, size = 'sm', animated = true }: 
       <div
         className={cn(
           'h-full rounded-full bg-primary transition-[width] duration-300 ease-out',
-          animated && value < 100 && value > 0 && 'bg-gradient-to-r from-primary to-primary/80'
+          animated && value < 100 && value > 0 && 'bg-linear-to-r from-primary to-primary/80'
         )}
         style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
       />

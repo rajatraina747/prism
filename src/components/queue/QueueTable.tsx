@@ -320,15 +320,15 @@ const QueueRow = React.memo(function QueueRow({
               <>
                 {/* Fixed columns, so they line up from row to row; what differs
                     between rows comes after. */}
-                <span className="min-w-[2.75rem]">{item.progress.toFixed(1)}%</span>
-                <span className="min-w-[8.5rem] whitespace-nowrap">
+                <span className="min-w-11">{item.progress.toFixed(1)}%</span>
+                <span className="min-w-34 whitespace-nowrap">
                   {sizeKnown
                     ? t('queue.table.progressBytes', { done: formatBytes(item.downloadedBytes), total: formatBytes(item.totalBytes) })
                     : isTorrent ? t('queue.table.sizePending') : formatBytes(item.downloadedBytes)}
                 </span>
-                <span className="min-w-[4.5rem] whitespace-nowrap">{formatSpeed(item.speed)}</span>
-                <span className="min-w-[5rem] whitespace-nowrap">{t('queue.table.eta', { eta: formatEta(item.eta) })}</span>
-                {isTorrent && <span title={t('queue.table.uploadSpeed')} className="min-w-[5rem] whitespace-nowrap">{t('queue.table.up', { speed: formatSpeed(item.uploadSpeed ?? 0) })}</span>}
+                <span className="min-w-18 whitespace-nowrap">{formatSpeed(item.speed)}</span>
+                <span className="min-w-20 whitespace-nowrap">{t('queue.table.eta', { eta: formatEta(item.eta) })}</span>
+                {isTorrent && <span title={t('queue.table.uploadSpeed')} className="min-w-20 whitespace-nowrap">{t('queue.table.up', { speed: formatSpeed(item.uploadSpeed ?? 0) })}</span>}
                 {what}
                 {isTorrent && <SwarmHealth item={item} />}
                 {isTorrent && (item.ratio ?? 0) > 0 && <span title={t('queue.table.shareRatio')}>{t('queue.table.ratio', { ratio: (item.ratio ?? 0).toFixed(2) })}</span>}

@@ -188,7 +188,7 @@ export function Select<T extends string>({ value, options, onChange }: { value: 
       value={value}
       {...a11y}
       onChange={e => onChange(e.target.value as T)}
-      className="px-2.5 py-1.5 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none cursor-pointer"
+      className="px-2.5 py-1.5 rounded-md bg-input border border-border/40 text-xs text-foreground outline-hidden cursor-pointer"
     >
       {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
@@ -228,7 +228,7 @@ export function NumberInput({ value, onChange, min, max, step, unit }: {
         min={min}
         max={max}
         step={step}
-        className="w-20 px-2.5 py-1.5 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none tabular-nums text-right"
+        className="w-20 px-2.5 py-1.5 rounded-md bg-input border border-border/40 text-xs text-foreground outline-hidden tabular-nums text-right"
       />
       {unit && <span className="text-xs text-muted-foreground" aria-hidden="true">{unit}</span>}
     </div>
@@ -245,7 +245,7 @@ export function TextInput({ value, onChange, placeholder }: { value: string; onC
       placeholder={placeholder}
       spellCheck={false}
       autoComplete="off"
-      className="w-56 px-2.5 py-1.5 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none font-mono placeholder:text-muted-foreground"
+      className="w-56 px-2.5 py-1.5 rounded-md bg-input border border-border/40 text-xs text-foreground outline-hidden font-mono placeholder:text-muted-foreground"
     />
   );
 }

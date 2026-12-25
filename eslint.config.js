@@ -39,7 +39,7 @@ export default defineConfig(
         ],
       }],
       // The design system (2.5): sizes come from the type scale in
-      // tailwind.config.ts, and muted text is never faded below 80% — the
+      // src/index.css, and muted text is never faded below 80% — the
       // 40–70% variants failed contrast on the dark theme.
       "no-restricted-syntax": ["error",
         { selector: "Literal[value=/\\btext-\\[\\d+(px|rem)\\]/]", message: "Use the type scale (text-xs … text-2xl), not an arbitrary size." },

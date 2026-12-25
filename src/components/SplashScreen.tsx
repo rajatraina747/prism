@@ -22,7 +22,7 @@ export function SplashScreen({ onFinished, minimumDuration = 2800 }: SplashScree
 
   return (
     <div
-      className={`fixed inset-0 z-[9999] flex items-center justify-center bg-background transition-opacity duration-500 ${
+      className={`fixed inset-0 z-9999 flex items-center justify-center bg-background transition-opacity duration-500 ${
         fadeOut ? 'opacity-0' : 'opacity-100'
       }`}
     >
@@ -35,7 +35,7 @@ export function SplashScreen({ onFinished, minimumDuration = 2800 }: SplashScree
             className="splash-logo-enter h-28 w-28 object-contain drop-shadow-[0_0_24px_hsl(160,50%,44%,0.35)]"
             style={{ animationDelay: '0.2s' }}
           />
-          <div className="splash-divider-enter h-20 w-px bg-gradient-to-b from-transparent via-muted-foreground/30 to-transparent" />
+          <div className="splash-divider-enter h-20 w-px bg-linear-to-b from-transparent via-muted-foreground/30 to-transparent" />
           <img
             src={publicAsset("rainacorp-logo.webp")}
             alt={t('common.companyName')}
@@ -57,7 +57,7 @@ export function SplashScreen({ onFinished, minimumDuration = 2800 }: SplashScree
         {/* Loading bar */}
         <div className="splash-bar-enter w-64">
           <div className="h-1 w-full overflow-hidden rounded-full bg-muted/50">
-            <div className="splash-progress h-full rounded-full bg-gradient-to-r from-primary via-primary/80 to-primary" />
+            <div className="splash-progress h-full rounded-full bg-linear-to-r from-primary via-primary/80 to-primary" />
           </div>
         </div>
       </div>

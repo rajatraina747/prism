@@ -70,6 +70,7 @@
       "binaries/deno"
     ],
     "macOS": {
+      "minimumSystemVersion": "13.3",
       "entitlements": "Entitlements.plist",
       "dmg": {
         "appPosition": { "x": 180, "y": 170 },

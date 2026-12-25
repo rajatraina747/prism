@@ -63,7 +63,7 @@ export function ServiceProvider({ children }: { children: ReactNode }) {
       <div role="alert" className="flex h-screen w-full flex-col items-center justify-center gap-3 bg-background p-8 text-center">
         <img src={publicAsset("logo-nobg.webp")} alt="" className="w-10 h-10" />
         <h1 className="text-sm font-medium text-foreground">{t('common.startFailed.title')}</h1>
-        <p className="max-w-[420px] break-words text-xs text-muted-foreground">{failure}</p>
+        <p className="max-w-[420px] wrap-break-word text-xs text-muted-foreground">{failure}</p>
         <p className="max-w-[420px] text-xs text-muted-foreground">{t('common.startFailed.hint')}</p>
         <button
           type="button"

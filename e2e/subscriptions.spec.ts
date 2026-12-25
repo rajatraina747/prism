@@ -130,7 +130,10 @@ test('back from signing in, what failed can be retried at once', async ({ page }
   await back();
   await expect(page.getByText('Signed in? 1 download or check can be tried again')).toBeVisible();
   if (process.env.SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.SHOTS}/return.png` }); }
-  await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Retry' }).click();
+  const retry = page.locator('[data-sonner-toast]').getByRole('button', { name: 'Retry' });
+  const colour = (e: Element) => getComputedStyle(e).backgroundColor;
+  expect(await retry.evaluate(colour)).toBe(await page.getByRole('button', { name: /^Add/ }).first().evaluate(colour));
+  await retry.click();
   await expect(page.getByRole('button', { name: 'Open in Chrome' })).toHaveCount(0);
 
   await page.goto('/settings?section=video');

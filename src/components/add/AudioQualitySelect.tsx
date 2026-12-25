@@ -14,7 +14,7 @@ export function AudioQualitySelect({ value, onChange, className }: {
       aria-label={t('audio.label')}
       value={value}
       onChange={e => onChange(e.target.value as AudioQuality)}
-      className={cn('px-2.5 py-1.5 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none cursor-pointer', className)}
+      className={cn('px-2.5 py-1.5 rounded-md bg-input border border-border/40 text-xs text-foreground outline-hidden cursor-pointer', className)}
     >
       {AUDIO_QUALITIES.map(q => <option key={q} value={q}>{audioQualityLabel(q)}</option>)}
     </select>
