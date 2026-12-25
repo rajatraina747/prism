@@ -36,7 +36,7 @@ describe('PlaylistModal selection', () => {
 
   it('hands over audio only when that is chosen', () => {
     const onQueue = vi.fn();
-    render(<PlaylistModal open onClose={vi.fn()} playlist={list(2)} onQueueSelected={onQueue} defaultQuality="720p" />);
+    render(<PlaylistModal open onClose={vi.fn()} playlist={list(2)} onQueueSelected={onQueue} defaultChoice={{ audioOnly: false, quality: '720p' }} />);
     expect((screen.getByLabelText('Quality') as HTMLSelectElement).value).toBe('720p');
     fireEvent.click(screen.getByRole('button', { name: 'Audio only' }));
     fireEvent.click(screen.getByRole('button', { name: /Queue 2 Videos/ }));

@@ -11,7 +11,7 @@ import { TorrentFilesModal } from '@/components/media-details/TorrentFilesModal'
 import { qualityFromStored, type BatchChoice, type DefaultQuality, type MediaMetadata, type DownloadItem, type PlaylistInfo, type PlaylistEntry, type InspectResult, type TorrentFileEntry } from '@/types/models';
 import { buildTorrentItem } from '@/stores/torrent-item';
 import { findDuplicate, findMediaDuplicate } from '@/stores/dedupe';
-import { isTorrentUrl, isDirectFileUrl, isFormatlessLookup, torrentDisplayName, siteKey, sanitizeFilename, mixVideoUrl } from '@/services';
+import { isTorrentUrl, isDirectFileUrl, isFormatlessLookup, torrentDisplayName, siteKey, mixVideoUrl } from '@/services';
 import { useClipboardWatcher } from '@/hooks/use-clipboard-watcher';
 import { consumeDeepLinks } from '@/lib/deep-link-bus';
 import { createLimiter } from '@/lib/limit';
@@ -21,9 +21,11 @@ import { browserSignIn } from '@/lib/browser-sign-in';
 import { classifyError, conciseError, errorText, type ErrorText } from '@/services/errors';
 import { Loader2, Film, ListMusic } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { applyAddOptions, buildItem } from '@/stores/build-item';
-import { BATCH_LOOKUPS, pickFormatForQuality, qualityToFormat, buildDirectItem, watchWithListInfo, describeExternalLink, playlistEntryItem, mayBeVideo } from './add-items';
+import { applyAddOptions } from '@/stores/build-item';
+import { smartChoice } from '@/stores/smart-mode';
+import { BATCH_LOOKUPS, qualityToFormat, videoItem, buildDirectItem, watchWithListInfo, describeExternalLink, playlistEntryItem, mayBeVideo } from './add-items';
 import { BatchOptions } from './BatchOptions';
+import { SmartModeBar } from './SmartMode';
 import { t } from '@/i18n';
 
 /** Everything that adds things: the link box, the first-run setup card, the
@@ -45,6 +47,13 @@ export function AddPanel() {
   // its link is open, else Settings → Default quality.
   const [siteQuality, setSiteQuality] = useState<DefaultQuality | null>(null);
   const quality: DefaultQuality = siteQuality ?? preferences.defaultQuality ?? '1080p';
+  // How links download while Smart mode is on; null = ask.
+  const smart = useMemo(() => smartChoice(preferences), [preferences]);
+  // Links Smart mode is looking up. No dialog holds the second of two quick
+  // pastes back, and the queue doesn't have the first one yet.
+  const smartLookups = useRef(new Set<string>());
+  const queueItemsRef = useRef(queueItems);
+  queueItemsRef.current = queueItems;
   // Several links that haven't been told how to download yet.
   const [pendingBatch, setPendingBatch] = useState<string[] | null>(null);
   const [batchChoice, setBatchChoice] = useState<BatchChoice>({ audioOnly: false, quality, audioQuality: preferences.audioQuality });
@@ -52,6 +61,15 @@ export function AddPanel() {
   // Playlist state
   const [parsedPlaylist, setParsedPlaylist] = useState<PlaylistInfo | null>(null);
   const [showPlaylistModal, setShowPlaylistModal] = useState(false);
+  // Lists found among several links added in Smart mode: each still asks which
+  // of its videos to download, one after another.
+  const [waitingLists, setWaitingLists] = useState<PlaylistInfo[]>([]);
+  React.useEffect(() => {
+    if (parsedPlaylist || waitingLists.length === 0) return;
+    setParsedPlaylist(waitingLists[0]);
+    setShowPlaylistModal(true);
+    setWaitingLists(q => q.slice(1));
+  }, [parsedPlaylist, waitingLists]);
 
   // Torrent file-picker state
   const [showTorrentModal, setShowTorrentModal] = useState(false);
@@ -134,12 +152,13 @@ export function AddPanel() {
     // Direct file links (disk images, archives, documents) skip yt-dlp and go
     // straight to the queue.
     if (isDirectFileUrl(url)) {
-      const item = buildDirectItem(
+      const item = applyAddOptions(buildDirectItem(
         url,
         preferences.defaultSaveFolder,
         preferences.bandwidthLimit > 0 ? preferences.bandwidthLimit * 1024 * 1024 : undefined,
-      );
+      ), smart?.options);
       addToQueue(item);
+      setQueuedCount(n => n + 1);
       toast.success(t('add.panel.added', { title: item.metadata.title }));
       return;
     }
@@ -173,6 +192,10 @@ export function AddPanel() {
     // Pre-select the quality last picked on this site before the details modal opens.
     const host = siteKey(url);
     setSiteQuality((host ? qualityFromStored(preferences.perSitePresets[host]) : undefined) ?? null);
+    if (smart) {
+      if (smartLookups.current.has(url)) return;
+      smartLookups.current.add(url);
+    }
     setIsParsing(true);
     try {
       lastParsedUrlRef.current = url;
@@ -206,10 +229,29 @@ export function AddPanel() {
       }
       // The same video under a URL the check above didn't recognise: now the
       // lookup has named it (extractor + the site's own id), ask again.
+      let downloadedBefore = dup === 'completed';
       if (dup === null) {
-        const again = findMediaDuplicate(metadata.mediaKey, queueItems, historyItems);
+        const again = findMediaDuplicate(metadata.mediaKey, queueItemsRef.current, historyItems);
         if (again === 'queue') { toast.warning(t('add.panel.alreadyQueued')); return; }
-        if (again === 'completed') toast.info(t('add.panel.downloadedBefore'));
+        if (again === 'completed') {
+          toast.info(t('add.panel.downloadedBefore'));
+          downloadedBefore = true;
+        }
+      }
+      // Smart mode doesn't ask, except about a video already downloaded: that
+      // may not be wanted twice.
+      if (smart && !downloadedBefore) {
+        const item = videoItem(
+          metadata,
+          smart,
+          preferences.defaultSaveFolder,
+          preferences.bandwidthLimit > 0 ? preferences.bandwidthLimit * 1024 * 1024 : undefined,
+          url,
+        );
+        addToQueue(item);
+        setQueuedCount(n => n + 1);
+        toast.success(t('add.panel.addedToQueue', { title: metadata.title }));
+        return;
       }
       setParsedMetadata(metadata);
       setShowMediaModal(true);
@@ -217,9 +259,10 @@ export function AddPanel() {
       // Tauri commands reject with a structured EngineError; the web demo throws Errors.
       setParseError(errorText(err, t('add.panel.parseFailed')));
     } finally {
+      smartLookups.current.delete(url);
       setIsParsing(false);
     }
-  }, [service, preferences.defaultSaveFolder, preferences.perSitePresets, preferences.bandwidthLimit, queueItems, historyItems, addToQueue]);
+  }, [service, preferences.defaultSaveFolder, preferences.perSitePresets, preferences.bandwidthLimit, queueItems, historyItems, addToQueue, smart]);
   handleUrlSubmitRef.current = handleUrlSubmit;
 
   // yt-dlp couldn't read the link, but it may still be a plain file.
@@ -231,22 +274,25 @@ export function AddPanel() {
         return;
       }
       setParseError(null);
-      const item = buildDirectItem(
+      const item = applyAddOptions(buildDirectItem(
         url,
         preferences.defaultSaveFolder,
         preferences.bandwidthLimit > 0 ? preferences.bandwidthLimit * 1024 * 1024 : undefined,
         probe.filename,
-      );
+      ), smart?.options);
       if (probe.size) item.totalBytes = probe.size;
       addToQueue(item);
+      setQueuedCount(n => n + 1);
       toast.success(t('add.panel.added', { title: item.metadata.title }));
     } catch (err) {
       toast.error(errorText(err, t('add.panel.readFailed')).message);
     }
-  }, [service, preferences.defaultSaveFolder, preferences.bandwidthLimit, addToQueue]);
+  }, [service, preferences.defaultSaveFolder, preferences.bandwidthLimit, addToQueue, smart]);
   downloadAsFileRef.current = downloadAsFile;
 
-  const runBatch = useCallback(async (urls: string[], { audioOnly, quality: batchQuality, audioQuality: chosenAudio, options }: BatchChoice) => {
+  // `askLists` leaves a list among the links for the list dialog, for when
+  // nobody has been asked anything yet (Smart mode).
+  const runBatch = useCallback(async (urls: string[], { audioOnly, quality: batchQuality, audioQuality: chosenAudio, options }: BatchChoice, askLists = false) => {
     const audioQuality = audioOnly ? chosenAudio ?? preferences.audioQuality : undefined;
     setParseError(null);
     setBatchProgress({ total: urls.length, done: 0 });
@@ -259,6 +305,7 @@ export function AddPanel() {
     const added: DownloadItem[] = [];
     let skipped = 0;
     let failed = 0;
+    let lists = 0;
     // Look links up four at a time, ahead of the loop below, which still adds
     // them in the order they were given. One at a time, each paying yt-dlp's
     // start-up, a long batch took many minutes.
@@ -298,6 +345,13 @@ export function AddPanel() {
         }
         const found = await (lookups.get(i) ?? service.inspectUrl(mixVideoUrl(urls[i]) ?? urls[i]));
         if (found.kind === 'playlist') {
+          if (askLists && found.playlist.entries.length > 1) {
+            const list = found.playlist;
+            lists++;
+            setWaitingLists(q => [...q, list]);
+            setBatchProgress({ total: urls.length, done: i + 1 });
+            continue;
+          }
           // A list in a batch: every entry, as if chosen in the list dialog.
           const listFormat = qualityToFormat(batchQuality);
           for (const entry of found.playlist.entries) {
@@ -335,19 +389,7 @@ export function AddPanel() {
           setBatchProgress({ total: urls.length, done: i + 1 });
           continue;
         }
-        const format = audioOnly ? null : pickFormatForQuality(metadata.formats, batchQuality) || metadata.formats[0];
-        const item = applyAddOptions(buildItem({
-          metadata,
-          settings: {
-            format,
-            destination: preferences.defaultSaveFolder,
-            filename: sanitizeFilename(metadata.title),
-            speedLimit: speedLimitBytes || undefined,
-            audioOnly: audioOnly || undefined,
-            audioQuality,
-          },
-          totalBytes: format?.fileSize,
-        }), options);
+        const item = videoItem(metadata, { audioOnly, quality: batchQuality, audioQuality, options }, preferences.defaultSaveFolder, speedLimitBytes || undefined, urls[i]);
         added.push(item);
         addToQueue(item);
       } catch {
@@ -361,6 +403,8 @@ export function AddPanel() {
     if (skipped > 0) parts.push(t('add.panel.batch.skipped', { count: skipped }));
     if (failed > 0) parts.push(t('add.panel.batch.failed', { count: failed }));
     if (abortBulkRef.current) parts.push(t('add.panel.batch.stopped'));
+    // Only lists: their dialog says it all.
+    if (lists > 0 && lists === urls.length) return;
     (failed > 0 ? toast.warning : toast.info)(parts.join(t('common.separator')));
   }, [addToQueue, service, preferences.bandwidthLimit, preferences.defaultSaveFolder, preferences.audioQuality, queueItems]);
 
@@ -369,8 +413,8 @@ export function AddPanel() {
   // choose (only torrents and file links).
   const defaultQuality = preferences.defaultQuality ?? '1080p';
   const handleBatchSubmit = useCallback((urls: string[], choice?: BatchChoice) => {
-    if (choice || !urls.some(mayBeVideo)) {
-      void runBatch(urls, choice ?? { audioOnly: false, quality: defaultQuality });
+    if (choice || smart || !urls.some(mayBeVideo)) {
+      void runBatch(urls, choice ?? smart ?? { audioOnly: false, quality: defaultQuality }, !choice && !!smart);
       return;
     }
     // Deferred past the current click or Enter, which a Radix dialog opened
@@ -378,7 +422,7 @@ export function AddPanel() {
     setTimeout(() => {
       setPendingBatch(prev => [...new Set([...(prev ?? []), ...urls])]);
     }, 0);
-  }, [runBatch, defaultQuality]);
+  }, [runBatch, defaultQuality, smart]);
   // The next list starts from the defaults, not from the last one's choice.
   React.useEffect(() => {
     if (!pendingBatch) setBatchChoice({ audioOnly: false, quality: defaultQuality, audioQuality: preferences.audioQuality });
@@ -464,6 +508,8 @@ export function AddPanel() {
                 : undefined}
         onErrorClear={() => setParseError(null)}
         clearSignal={queuedCount}
+        hint={smart ? t('add.smart.on') : undefined}
+        aside={<SmartModeBar />}
       />
 
       {/* First-run setup: destination, ffmpeg, cookies. Dismissible. */}
@@ -508,8 +554,7 @@ export function AddPanel() {
         onClose={() => { setShowPlaylistModal(false); setParsedPlaylist(null); }}
         playlist={parsedPlaylist}
         onQueueSelected={handlePlaylistQueue}
-        defaultQuality={quality}
-        defaultAudioQuality={preferences.audioQuality}
+        defaultChoice={smart ?? { audioOnly: false, quality, audioQuality: preferences.audioQuality }}
       />
 
       {/* Several links from the link box, a drop or the tray: how to get them. */}

@@ -18,6 +18,10 @@ interface UrlInputProps {
   /** Bumped by the parent once what was typed is queued: the box clears.
    * A failed lookup leaves it as it was, so Retry still has the link. */
   clearSignal?: number;
+  /** The line under the box, in place of what it accepts. */
+  hint?: string;
+  /** Sits at the end of that line. */
+  aside?: React.ReactNode;
 }
 
 function extractUrls(text: string): string[] {
@@ -27,7 +31,7 @@ function extractUrls(text: string): string[] {
     .filter(line => line.length > 4 && /^(https?:\/\/|magnet:\?)/i.test(line));
 }
 
-export function UrlInput({ onSubmit, onBatchSubmit, isLoading, error, errorHint, errorActions, onErrorClear, clearSignal }: UrlInputProps) {
+export function UrlInput({ onSubmit, onBatchSubmit, isLoading, error, errorHint, errorActions, onErrorClear, clearSignal, hint, aside }: UrlInputProps) {
   const [url, setUrl] = useState('');
   const [isDragOver, setIsDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -208,9 +212,10 @@ export function UrlInput({ onSubmit, onBatchSubmit, isLoading, error, errorHint,
         </div>
       )}
 
-      <p className="mt-2.5 px-1 text-xs text-muted-foreground">
-        {t('add.url.supports')}
-      </p>
+      <div className="mt-2.5 px-1 flex items-center justify-between gap-3">
+        <p className="min-w-0 text-xs text-muted-foreground">{hint ?? t('add.url.supports')}</p>
+        {aside}
+      </div>
     </div>
   );
 }

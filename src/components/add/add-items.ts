@@ -1,9 +1,9 @@
 // What the Dashboard's add paths are built from: turning a link, a list
 // entry or a quality into a queue item.
-import type { AudioQuality, DefaultQuality, DownloadItem, FormatOption, PlaylistEntry } from '@/types/models';
+import type { AudioQuality, BatchChoice, DefaultQuality, DownloadItem, FormatOption, MediaMetadata, PlaylistEntry } from '@/types/models';
 import { isTorrentUrl, isDirectFileUrl, directFileName, torrentDisplayName, siteKey, sanitizeFilename } from '@/services';
 import { referrerFor } from '@/lib/referrers';
-import { buildItem, linkMetadata } from '@/stores/build-item';
+import { applyAddOptions, buildItem, linkMetadata } from '@/stores/build-item';
 import { t } from '@/i18n';
 
 /** Lookups a pasted batch runs at once (the backend allows six). */
@@ -80,6 +80,32 @@ export function watchWithListInfo(url: string): { videoUrl: string; playlistUrl:
 export function describeExternalLink(url: string): string {
   if (isTorrentUrl(url)) return t('add.externalTorrent', { name: torrentDisplayName(url) });
   try { return new URL(url).hostname; } catch { return url; }
+}
+
+/** A queue item for a looked-up video that nobody is asked about: the choice's
+ * quality or the nearest the video has. `link` is what was pasted. */
+export function videoItem(
+  metadata: MediaMetadata,
+  { audioOnly, quality, audioQuality, options }: BatchChoice,
+  destination: string,
+  speedLimit: number | undefined,
+  link: string,
+): DownloadItem {
+  const format = audioOnly ? null : pickFormatForQuality(metadata.formats, quality) || metadata.formats[0];
+  const referer = referrerFor(link);
+  return applyAddOptions(buildItem({
+    metadata,
+    settings: {
+      format,
+      destination,
+      filename: sanitizeFilename(metadata.title),
+      speedLimit,
+      audioOnly: audioOnly || undefined,
+      audioQuality: audioOnly ? audioQuality : undefined,
+      ...(referer ? { referer } : {}),
+    },
+    totalBytes: format?.fileSize,
+  }), options);
 }
 
 /** A queue item for one entry of a list, straight from the flat lookup
