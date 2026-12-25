@@ -831,7 +831,7 @@ impl TorrentManager {
         };
         let resp = tokio::time::timeout(
             Duration::from_secs(45),
-            session.add_torrent(source.into_add(), Some(opts)),
+            lookup(&session, &key, cfg.lsd, session.add_torrent(source.into_add(), Some(opts))),
         )
         .await
         .map_err(|_| "Timed out fetching torrent metadata (no peers?)".to_string())?
@@ -905,6 +905,7 @@ impl TorrentManager {
                 fallback_name: fallback_folder_name(&source),
                 claims_file: cfg.claims_file.clone(),
                 users_files: users_files.clone(),
+                lsd: cfg.lsd,
             };
             let users_files = users_files.is_some();
 
@@ -1644,6 +1645,44 @@ struct AddParams {
     claims_file: Option<PathBuf>,
     /// The user's own file or folder this shares (own_files.rs).
     users_files: Option<PathBuf>,
+    /// Whether local discovery is on.
+    lsd: bool,
+}
+
+/// Run a magnet lookup, asking the local network for the torrent meanwhile.
+///
+/// librqbit's own lookup (`list_only`) only listens there, and a sharer speaks
+/// up by itself every five minutes: a torrent shared from this computer or the
+/// next one went unfound, since most routers don't lead a public address back
+/// inside. Asked, a sharer answers at once. (BEP 14; nothing is asked when
+/// local discovery is off.)
+async fn lookup<T>(session: &Session, magnet: &str, lsd: bool, found: impl std::future::Future<Output = T>) -> T {
+    let question = crate::magnet_info_hash(magnet)
+        .zip(session.announce_port())
+        .filter(|_| lsd)
+        .map(|(hash, port)| lsd_question(&hash, port));
+    let ask = async {
+        if let (Some(question), Ok(socket)) = (question, tokio::net::UdpSocket::bind("0.0.0.0:0").await) {
+            // The first once the lookup is listening; again, as UDP gets lost.
+            for wait in [300, 2_000, 6_000, 12_000] {
+                tokio::time::sleep(Duration::from_millis(wait)).await;
+                if let Err(e) = socket.send_to(question.as_bytes(), LSD_GROUP).await {
+                    log::debug!("couldn't ask the local network for a torrent: {e}");
+                }
+            }
+        }
+        std::future::pending::<()>().await
+    };
+    tokio::select! {
+        result = found => result,
+        () = ask => unreachable!("never ends"),
+    }
+}
+
+const LSD_GROUP: &str = "239.192.152.143:6771";
+
+fn lsd_question(hash: &str, port: u16) -> String {
+    format!("BT-SEARCH * HTTP/1.1\r\nHost: {LSD_GROUP}\r\nPort: {port}\r\nInfohash: {hash}\r\n\r\n\r\n")
 }
 
 /// Metainfo bytes for the add, resolving them from the swarm if needed.
@@ -1672,7 +1711,7 @@ async fn metainfo_for_add(
     };
     let fetched = tokio::time::timeout(
         Duration::from_secs(45),
-        session.add_torrent(p.source.clone().into_add(), Some(opts)),
+        lookup(session, p.source.key(), p.lsd, session.add_torrent(p.source.clone().into_add(), Some(opts))),
     )
     .await;
     match fetched {
@@ -3067,6 +3106,7 @@ mod tests {
             fallback_name: "Mine".into(),
             claims_file: None,
             users_files: Some(mine.clone()),
+            lsd: false,
         };
         let (active, resolved) = (Arc::default(), Arc::default());
 
@@ -3136,6 +3176,7 @@ mod tests {
             fallback_name: "Mine".into(),
             claims_file: None,
             users_files: Some(mine.clone()),
+            lsd: false,
         };
         let (h, _) = add_or_adopt(&sharer, &Arc::default(), &Arc::default(), &params).await.expect("share");
         h.wait_until_initialized().await.unwrap();
@@ -3165,5 +3206,35 @@ mod tests {
         assert_eq!(dht.port, Some(0), "any free one, not the one saved");
         let file = dht.persistence.unwrap().config_filename.unwrap();
         assert_eq!(file, Path::new("/data/torrent-session").join("dht.json"));
+    }
+
+    /// A magnet shared on this network is found by asking, with no DHT or
+    /// tracker. Needs multicast, which CI machines don't all have.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a network with multicast"]
+    async fn a_magnet_shared_nearby_is_found_by_asking() {
+        let dir = std::env::temp_dir().join(format!("prism-nearby-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("got")).unwrap();
+        let mine = dir.join("mine.bin");
+        std::fs::write(&mine, vec![7u8; 50_000]).unwrap();
+        let bytes = crate::make_torrent::test_torrent(&mine);
+        let (hash, _) = crate::torrent_identity(&bytes).unwrap();
+        let options = || SessionOptions {
+            dht: None,
+            listen: Some(ListenerOptions { listen_addr: ([0, 0, 0, 0], 0).into(), mode: ListenerMode::TcpOnly, ..Default::default() }),
+            ..Default::default()
+        };
+        let sharer = Session::new_with_opts(dir.clone(), options()).await.unwrap();
+        let opts = AddTorrentOptions { overwrite: true, ..Default::default() };
+        sharer.add_torrent(AddTorrent::from_bytes(bytes), Some(opts)).await.unwrap();
+        tokio::time::sleep(Duration::from_secs(3)).await;
+
+        let other = Session::new_with_opts(dir.join("got"), options()).await.unwrap();
+        let magnet = format!("magnet:?xt=urn:btih:{hash}");
+        let opts = AddTorrentOptions { list_only: true, ..Default::default() };
+        let add = other.add_torrent(AddTorrent::from_url(&magnet), Some(opts));
+        let found = tokio::time::timeout(Duration::from_secs(15), lookup(&other, &magnet, true, add)).await;
+        assert!(matches!(found, Ok(Ok(AddTorrentResponse::ListOnly(_)))));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
