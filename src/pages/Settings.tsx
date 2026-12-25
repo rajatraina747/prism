@@ -167,7 +167,7 @@ export default function Settings() {
             onKeyDown={e => { if (e.key === 'Escape') setQuery(''); }}
             placeholder={t('settings.page.searchSettings')}
             aria-label={t('settings.page.searchSettings2')}
-            className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground outline-none min-w-0"
+            className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground outline-hidden min-w-0"
           />
         </div>
       </div>
@@ -522,7 +522,7 @@ export default function Settings() {
                       spellCheck={false}
                       autoComplete="off"
                       aria-label={t('settings.page.fileNameTemplate')}
-                      className="w-56 px-2.5 py-1.5 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none font-mono placeholder:text-muted-foreground"
+                      className="w-56 px-2.5 py-1.5 rounded-md bg-input border border-border/40 text-xs text-foreground outline-hidden font-mono placeholder:text-muted-foreground"
                     />
                     {templatePreview && (
                       <span
@@ -564,7 +564,7 @@ export default function Settings() {
                             onChange={e => updateCategory(category.id, { name: e.target.value })}
                             placeholder={t('settings.page.name')}
                             aria-label={t('settings.page.categoryName', { n: index + 1 })}
-                            className="w-28 px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none"
+                            className="w-28 px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-hidden"
                           />
                           <CommitInput
                             value={category.domains.join(', ')}
@@ -572,7 +572,7 @@ export default function Settings() {
                             placeholder="youtube.com"
                             spellCheck={false}
                             aria-label={t('settings.page.categorySites', { n: index + 1 })}
-                            className="w-36 px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none font-mono"
+                            className="w-36 px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-hidden font-mono"
                           />
                           <button
                             type="button"
@@ -591,7 +591,7 @@ export default function Settings() {
                             placeholder={t('settings.page.fileNamesEGUploader')}
                             spellCheck={false}
                             aria-label={t('settings.page.categoryFileNames', { n: index + 1 })}
-                            className="w-44 px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none font-mono placeholder:text-muted-foreground"
+                            className="w-44 px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-hidden font-mono placeholder:text-muted-foreground"
                           />
                           <button
                             type="button"
@@ -630,7 +630,7 @@ export default function Settings() {
                           onChange={e => updatePreference('labels', p.labels.map(l => (l.id === label.id ? { ...l, name: e.target.value } : l)))}
                           placeholder={t('settings.page.name')}
                           aria-label={t('settings.page.labelName', { n: index + 1 })}
-                          className="w-36 px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none"
+                          className="w-36 px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-hidden"
                         />
                         <button
                           type="button"

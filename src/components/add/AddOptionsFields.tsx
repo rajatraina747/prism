@@ -6,7 +6,7 @@ import { normalizeSha256 } from '@/stores/checksum';
 import { countAddOptions } from '@/stores/build-item';
 import type { AddOptions, PostCompletionAction } from '@/types/models';
 
-const input = 'bg-input border border-border/40 rounded-md px-1.5 py-1 text-xs text-foreground outline-none focus:border-primary/50';
+const input = 'bg-input border border-border/40 rounded-md px-1.5 py-1 text-xs text-foreground outline-hidden focus:border-primary/50';
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

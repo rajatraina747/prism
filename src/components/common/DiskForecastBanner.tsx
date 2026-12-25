@@ -13,7 +13,7 @@ export function DiskForecastBanner({ items, className }: { items: DownloadItem[]
   return (
     <div role="status" className={cn('flex items-start gap-2.5 px-3 py-2 rounded-lg bg-warning/10 border border-warning/25 text-xs', className)}>
       <HardDrive className="w-3.5 h-3.5 mt-px text-warning shrink-0" aria-hidden="true" />
-      <div className="flex-1 min-w-0 space-y-0.5 text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
+      <div className="flex-1 min-w-0 space-y-0.5 text-muted-foreground tabular-nums wrap-anywhere">
         <p className="font-medium text-foreground">{t('common.diskForecast.title')}</p>
         {short.map(s => {
           const values = { folder: s.folder, needed: formatBytes(s.needed), free: formatBytes(s.free) };

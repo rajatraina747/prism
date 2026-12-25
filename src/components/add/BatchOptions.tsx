@@ -30,7 +30,7 @@ export function BatchOptions({ value, onChange }: { value: BatchChoice; onChange
           aria-label={t('add.batch.quality')}
           value={value.quality}
           onChange={e => onChange({ ...value, quality: e.target.value as DefaultQuality })}
-          className="ml-auto px-2.5 py-1.5 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none cursor-pointer"
+          className="ml-auto px-2.5 py-1.5 rounded-md bg-input border border-border/40 text-xs text-foreground outline-hidden cursor-pointer"
         >
           {QUALITY_CHOICES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select>

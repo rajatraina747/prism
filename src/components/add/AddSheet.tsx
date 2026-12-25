@@ -82,7 +82,7 @@ export function AddSheet({ open, onOpenChange, onAdd }: {
           placeholder={'https://www.youtube.com/watch?v=…\nmagnet:?xt=urn:btih:…'}
           spellCheck={false}
           rows={5}
-          className="w-full resize-none rounded-lg bg-input border border-border/40 px-3 py-2 text-xs font-mono text-foreground outline-none focus:border-primary/40 placeholder:text-muted-foreground"
+          className="w-full resize-none rounded-lg bg-input border border-border/40 px-3 py-2 text-xs font-mono text-foreground outline-hidden focus:border-primary/40 placeholder:text-muted-foreground"
         />
 
         <input

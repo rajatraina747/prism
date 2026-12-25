@@ -558,7 +558,7 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
                 onChange={e => setSearch(e.target.value)}
                 placeholder={t('library.page.searchLibrary')}
                 aria-label={t('library.page.searchLibrary2')}
-                className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground outline-none"
+                className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground outline-hidden"
               />
             </div>
             {categories.length > 0 && (
@@ -847,7 +847,7 @@ const LibraryRow = React.memo(function LibraryRow({
           <div className={cn(
             'flex items-center mt-0.5 text-xs text-muted-foreground tabular-nums whitespace-nowrap',
             // One line in a grid card, the date giving way first.
-            grid ? 'gap-2 overflow-hidden [&>*]:shrink-0 [&>*:last-child]:shrink [&>*:last-child]:truncate' : 'gap-3 flex-wrap',
+            grid ? 'gap-2 overflow-hidden *:shrink-0 [&>*:last-child]:shrink [&>*:last-child]:truncate' : 'gap-3 flex-wrap',
           )}>
             {(() => {
               // Show what was actually delivered; call out a shortfall

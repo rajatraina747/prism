@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 
 const isTauri = !!process.env.TAURI_ENV_PLATFORM;
@@ -18,15 +19,17 @@ export default defineConfig({
       overlay: false,
     },
   },
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
   build: {
-    // Tauri uses Chromium on Windows/Linux and WebKit on macOS
-    target: isTauri ? "safari14" : "baseline-widely-available",
+    // Tauri uses Chromium on Windows, WebKitGTK on Linux and the system's
+    // WebKit on macOS. Tailwind 4 needs Safari 16.4, which is macOS 13.3
+    // (bundle.macOS.minimumSystemVersion).
+    target: isTauri ? "safari16.4" : "baseline-widely-available",
   },
   // Only VITE_ variables reach the page. TAURI_ was here too, which would
   // have inlined TAURI_SIGNING_PRIVATE_KEY (set in the release build's

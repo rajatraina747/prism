@@ -342,7 +342,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SidebarNav onAdd={() => setAddOpen(true)} />
       <AddSheet open={addOpen} onOpenChange={setAddOpen} onAdd={addLinks} />
       {dragging && (
-        <div aria-hidden="true" className="fixed inset-0 z-[60] pointer-events-none flex items-center justify-center bg-background/70 border-2 border-dashed border-primary/60 rounded-xl m-2">
+        <div aria-hidden="true" className="fixed inset-0 z-60 pointer-events-none flex items-center justify-center bg-background/70 border-2 border-dashed border-primary/60 rounded-xl m-2">
           <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-card border border-border/60 text-sm font-medium text-primary">
             <Plus className="w-4 h-4" /> {t('shell.dropToAdd')}
           </div>

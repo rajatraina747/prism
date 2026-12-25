@@ -57,7 +57,7 @@ export function PresetList() {
               maxLength={40}
               onCommit={name => rename(preset, name)}
               aria-label={t('presets.settings.nameOf', { n: index + 1 })}
-              className="w-36 px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none"
+              className="w-36 px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-hidden"
             />
             <button
               type="button"

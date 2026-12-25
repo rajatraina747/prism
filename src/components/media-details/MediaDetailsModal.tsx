@@ -262,7 +262,7 @@ export function MediaDetailsModal({ open, onClose, metadata, onAddToQueue, prefe
                 type="text"
                 value={filename}
                 onChange={(e) => setFilename(e.target.value)}
-                className="flex-1 bg-transparent text-xs text-foreground outline-none"
+                className="flex-1 bg-transparent text-xs text-foreground outline-hidden"
               />
               <span className="text-xs text-muted-foreground">.{fileExtension}</span>
             </div>
@@ -284,7 +284,7 @@ export function MediaDetailsModal({ open, onClose, metadata, onAddToQueue, prefe
               <select
                 value={subtitleLanguage}
                 onChange={e => setSubtitleLanguage(e.target.value)}
-                className="px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none cursor-pointer"
+                className="px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-hidden cursor-pointer"
               >
                 {SUBTITLE_LANGUAGES.map(l => (
                   <option key={l.value} value={l.value}>{l.label}</option>
@@ -333,7 +333,7 @@ export function MediaDetailsModal({ open, onClose, metadata, onAddToQueue, prefe
               <select
                 value={audioLanguage}
                 onChange={e => setAudioLanguage(e.target.value)}
-                className="px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-none cursor-pointer"
+                className="px-2 py-1 rounded-md bg-input border border-border/40 text-xs text-foreground outline-hidden cursor-pointer"
               >
                 {audioTracks.map(t => (
                   <option key={t.code} value={t.original ? '' : t.code}>

@@ -163,8 +163,13 @@ Upgrade only to versions at least two weeks old, one major per commit.
   object to refs kept for long-lived callbacks are off. Crash reports now
   come from an allowlist of integrations, and a test reads what the real SDK
   would send. The licences page is tested against package.json.
-- [ ] **Majors behind:** Tailwind 3 → 4 with tailwind-merge 2 → 3 (3 is for
-  Tailwind 4 only), TypeScript 5.8 → 7.
+- [x] **Tailwind 3 → 4, tailwind-merge 2 → 3.** The theme lives in
+  `src/index.css`; there is no tailwind.config.ts. It needs Safari 16.4, so
+  the app now asks for macOS 13.3 (ffmpeg and mpv already needed 13.0).
+  Every screen, menu and dialog was compared in WebKit and Chromium. One
+  visible change: selected items have the faint tint `bg-primary/12` always
+  asked for, which Tailwind 3 had no `/12` for.
+- [ ] **Major behind:** TypeScript 5.8 → 7.
 - [ ] **Minors behind:** Tauri 2.12 → 2.13 (the npm `@tauri-apps/api` and the
   `tauri` crate must move together), the Tauri plugins, Radix and
   @tanstack/react-virtual.

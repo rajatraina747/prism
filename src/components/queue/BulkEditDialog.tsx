@@ -8,7 +8,7 @@ import { DisabledReason } from '@/components/common/DisabledReason';
 import { t } from '@/i18n';
 import type { DownloadItem, PostCompletionAction } from '@/types/models';
 
-const input = 'bg-input border border-border/40 rounded-md px-1.5 py-1 text-xs text-foreground outline-none focus:border-primary/50';
+const input = 'bg-input border border-border/40 rounded-md px-1.5 py-1 text-xs text-foreground outline-hidden focus:border-primary/50';
 const MIB = 1024 * 1024;
 
 const LEAVE = '__leave';

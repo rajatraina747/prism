@@ -223,7 +223,7 @@ function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetCheck
                 value={item.settings.categoryId ?? ''}
                 onChange={(e) => onSetCategory(item.id, preferences.categories.find(c => c.id === e.target.value) ?? null)}
                 aria-label={t('details.category')}
-                className="bg-input border border-border/40 rounded-md px-1.5 py-0.5 text-xs text-foreground outline-none focus:border-primary/50 max-w-[180px]"
+                className="bg-input border border-border/40 rounded-md px-1.5 py-0.5 text-xs text-foreground outline-hidden focus:border-primary/50 max-w-[180px]"
               >
                 <option value="">{t('details.none')}</option>
                 {preferences.categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -250,7 +250,7 @@ function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetCheck
                   (e.target.value || null) as PostCompletionAction | null,
                 )}
                 aria-label={t('details.whenFinishes')}
-                className="bg-input border border-border/40 rounded-md px-1.5 py-0.5 text-xs text-foreground outline-none focus:border-primary/50 max-w-[180px]"
+                className="bg-input border border-border/40 rounded-md px-1.5 py-0.5 text-xs text-foreground outline-hidden focus:border-primary/50 max-w-[180px]"
               >
                 <option value="">{t('details.finish.default')}</option>
                 <option value="nothing">{t('details.finish.nothing')}</option>
@@ -273,7 +273,7 @@ function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetCheck
                   e.target.value ? new Date(e.target.value).toISOString() : null,
                 )}
                 aria-label={t('details.startAfter')}
-                className="bg-input border border-border/40 rounded-md px-1.5 py-0.5 text-xs text-foreground outline-none focus:border-primary/50 max-w-[180px]"
+                className="bg-input border border-border/40 rounded-md px-1.5 py-0.5 text-xs text-foreground outline-hidden focus:border-primary/50 max-w-[180px]"
               />
             </Row>
           )}
@@ -295,7 +295,7 @@ function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetCheck
                       onSetSpeedLimit(item.id, v.trim() === '' || mbps === 0 ? null : Math.round(mbps * MIB));
                     }}
                     aria-label={t('options.speedLabel')}
-                    className="bg-input border border-border/40 rounded-md px-1.5 py-0.5 text-xs text-foreground outline-none focus:border-primary/50 w-20"
+                    className="bg-input border border-border/40 rounded-md px-1.5 py-0.5 text-xs text-foreground outline-hidden focus:border-primary/50 w-20"
                   />
                   <span className="text-muted-foreground">{t('details.speedPaused')}</span>
                 </span>
@@ -322,7 +322,7 @@ function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetCheck
                       item.settings.splitChapters ?? false,
                     )}
                     aria-label={t('details.clipFrom')}
-                    className="bg-input border border-border/40 rounded-md px-1.5 py-0.5 text-xs text-foreground outline-none focus:border-primary/50 w-20"
+                    className="bg-input border border-border/40 rounded-md px-1.5 py-0.5 text-xs text-foreground outline-hidden focus:border-primary/50 w-20"
                   />
                   <span className="text-muted-foreground">–</span>
                   <CommitInput
@@ -336,7 +336,7 @@ function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetCheck
                       item.settings.splitChapters ?? false,
                     )}
                     aria-label={t('details.clipTo')}
-                    className="bg-input border border-border/40 rounded-md px-1.5 py-0.5 text-xs text-foreground outline-none focus:border-primary/50 w-20"
+                    className="bg-input border border-border/40 rounded-md px-1.5 py-0.5 text-xs text-foreground outline-hidden focus:border-primary/50 w-20"
                   />
                   <span className="text-muted-foreground">{t('details.clipExample')}</span>
                 </span>
@@ -433,7 +433,7 @@ function ChecksumRow({ item, onSetChecksum }: {
           aria-label={t('details.sha')}
           aria-invalid={invalid}
           className={cn(
-            'w-64 max-w-full bg-input border rounded-md px-1.5 py-0.5 text-xs font-mono text-foreground outline-none',
+            'w-64 max-w-full bg-input border rounded-md px-1.5 py-0.5 text-xs font-mono text-foreground outline-hidden',
             invalid ? 'border-destructive/60' : 'border-border/40 focus:border-primary/50',
           )}
         />
@@ -594,7 +594,7 @@ function PeersTab({ item, active }: { item: DownloadItem; active: boolean }) {
   return (
     // ScrollArea's inner wrapper grows to fit its content; made a block here so
     // the table is held to the panel's width and can't run off the edge.
-    <ScrollArea className="h-full pr-2 [&_[data-radix-scroll-area-viewport]>div]:!block">
+    <ScrollArea className="h-full pr-2 [&_[data-radix-scroll-area-viewport]>div]:block!">
       {/* Fixed columns: long addresses and client names truncate, numbers stay on one line. */}
       <table className="w-full table-fixed text-xs tabular-nums [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
         <thead className="text-muted-foreground">
@@ -606,7 +606,7 @@ function PeersTab({ item, active }: { item: DownloadItem; active: boolean }) {
             <th className="w-20 font-medium py-1 pr-2 text-right">{t('details.peerTable.down')}</th>
             <th className="w-20 font-medium py-1 pr-2 text-right">{t('details.peerTable.up')}</th>
             <th className="w-20 font-medium py-1 pr-2 text-right">{t('details.downloaded')}</th>
-            <th className="w-[4.5rem] font-medium py-1 text-right">{t('details.uploaded')}</th>
+            <th className="w-18 font-medium py-1 text-right">{t('details.uploaded')}</th>
           </tr>
         </thead>
         <tbody>

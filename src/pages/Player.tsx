@@ -478,7 +478,7 @@ export default function Player() {
         <div className="max-w-md text-center space-y-3">
           <AlertTriangle className="w-8 h-8 mx-auto text-amber-400" />
           <h1 className="text-sm font-semibold">{t('player.failed')}</h1>
-          <p className="text-xs text-white/70 break-words">{initError}</p>
+          <p className="text-xs text-white/70 wrap-break-word">{initError}</p>
           {/* A reinstall only helps when the library is missing; see
               lib/player-failure.ts. */}
           <p className="text-xs text-white/50">
@@ -525,10 +525,10 @@ export default function Player() {
 
       {/* Top bar: title + format badges */}
       <div
-        className={`absolute top-0 inset-x-0 px-4 pt-3 pb-8 bg-gradient-to-b from-black/70 to-transparent transition-opacity duration-300 pointer-events-none ${showControls ? 'opacity-100' : 'opacity-0'}`}
+        className={`absolute top-0 inset-x-0 px-4 pt-3 pb-8 bg-linear-to-b from-black/70 to-transparent transition-opacity duration-300 pointer-events-none ${showControls ? 'opacity-100' : 'opacity-0'}`}
       >
         <div className="flex items-center gap-2">
-          <h1 className="text-sm font-medium text-white truncate drop-shadow">{title}</h1>
+          <h1 className="text-sm font-medium text-white truncate drop-shadow-sm">{title}</h1>
           {loadError && (
             <span role="alert" className="shrink-0 max-w-[60%] truncate text-xs px-1.5 py-0.5 rounded bg-red-500/80 text-white" title={loadError}>
               {loadError}
@@ -575,7 +575,7 @@ export default function Player() {
 
       {/* Bottom controls */}
       <div
-        className={`absolute bottom-0 inset-x-0 px-4 pb-3 pt-10 bg-gradient-to-t from-black/80 to-transparent transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+        className={`absolute bottom-0 inset-x-0 px-4 pb-3 pt-10 bg-linear-to-t from-black/80 to-transparent transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
       >
         <div className="relative mb-2.5">
           <Slider
