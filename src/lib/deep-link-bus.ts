@@ -1,5 +1,5 @@
 // Hand-off between the app shell (which owns the deep-link subscription, the
-// Add sheet and window drops, and is always mounted) and the Dashboard (which
+// Add sheet and window drops, and is always mounted) and Downloads (which
 // knows how to submit links but may not be mounted when they arrive).
 
 import type { LinkOrigin } from '@/services/types';

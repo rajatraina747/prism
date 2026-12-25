@@ -19,7 +19,7 @@ function isVideoUrl(text: string): boolean {
   }
 }
 
-// Survives remounts so navigating back to the Dashboard doesn't re-offer the
+// Survives remounts so navigating back to Downloads doesn't re-offer the
 // same URL — and relaunches too: kept in module memory only, the same link was
 // offered again on every start (Windows test run 2026-09-26). Storage can be
 // unavailable, so every access is guarded; memory alone is the fallback.

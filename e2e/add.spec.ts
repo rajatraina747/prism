@@ -17,7 +17,7 @@ test.describe('Add sheet', () => {
       .fill('https://youtube.com/watch?v=one\nhttps://youtube.com/watch?v=two');
     await dialog.getByRole('button', { name: 'Add 2' }).click();
 
-    // Lands on the Dashboard, which parses and queues both.
+    // Lands on Downloads, which parses and queues both.
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByText(/2 added/)).toBeVisible({ timeout: 15000 });
   });

@@ -9,7 +9,7 @@ import { pushDeepLink } from '@/lib/deep-link-bus';
 
 const URL_FROM_WEB = 'https://example.com/watch/123';
 
-function renderDashboard() {
+function renderAddPanel() {
   const service = new MockPrismService();
   const parseUrl = vi.spyOn(service, 'parseUrl');
   render(
@@ -27,9 +27,9 @@ function renderDashboard() {
 /** S-6: a web page can open prism:// and magnet: links without the user's
  * intent, and parsing already reaches the network — so nothing is parsed
  * until the user says so. */
-describe('Dashboard links from outside the app', () => {
+describe('Links from outside the app', () => {
   it('asks before fetching, and fetches on Add', async () => {
-    const { parseUrl } = renderDashboard();
+    const { parseUrl } = renderAddPanel();
     act(() => pushDeepLink(URL_FROM_WEB, 'external'));
 
     expect(await screen.findByText('Download from this link?')).toBeInTheDocument();
@@ -41,7 +41,7 @@ describe('Dashboard links from outside the app', () => {
   });
 
   it('never fetches an ignored link', async () => {
-    const { parseUrl } = renderDashboard();
+    const { parseUrl } = renderAddPanel();
     act(() => pushDeepLink('magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567', 'external'));
 
     expect(await screen.findByText('Add this torrent?')).toBeInTheDocument();
@@ -52,7 +52,7 @@ describe('Dashboard links from outside the app', () => {
   });
 
   it('adds in-app links (tray paste, drops) without asking', async () => {
-    const { parseUrl } = renderDashboard();
+    const { parseUrl } = renderAddPanel();
     act(() => pushDeepLink(URL_FROM_WEB, 'app'));
 
     await waitFor(() => expect(parseUrl).toHaveBeenCalledWith(URL_FROM_WEB));
@@ -63,7 +63,7 @@ describe('Dashboard links from outside the app', () => {
     const LINKS = ['https://example.com/watch/1', 'https://example.com/watch/2'];
 
     it('asks how to download before looking anything up', async () => {
-      const { parseUrl } = renderDashboard();
+      const { parseUrl } = renderAddPanel();
       act(() => pushDeepLink(LINKS, 'app'));
 
       expect(await screen.findByRole('dialog', { name: 'Add 2 links' })).toBeInTheDocument();
@@ -75,7 +75,7 @@ describe('Dashboard links from outside the app', () => {
     });
 
     it('adds nothing when cancelled', async () => {
-      const { parseUrl } = renderDashboard();
+      const { parseUrl } = renderAddPanel();
       act(() => pushDeepLink(LINKS, 'app'));
       await screen.findByRole('dialog', { name: 'Add 2 links' });
 
@@ -85,7 +85,7 @@ describe('Dashboard links from outside the app', () => {
     });
 
     it("doesn't ask again when the Add sheet already did", async () => {
-      const { parseUrl } = renderDashboard();
+      const { parseUrl } = renderAddPanel();
       act(() => pushDeepLink(LINKS, 'app', { audioOnly: true, quality: '1080p' }));
 
       await waitFor(() => expect(parseUrl).toHaveBeenCalledTimes(2));
@@ -93,7 +93,7 @@ describe('Dashboard links from outside the app', () => {
     });
 
     it("doesn't ask about torrents", async () => {
-      renderDashboard();
+      renderAddPanel();
       const hash = (c: string) => c.repeat(40);
       act(() => pushDeepLink([`magnet:?xt=urn:btih:${hash('a')}`, `magnet:?xt=urn:btih:${hash('b')}`], 'app'));
 

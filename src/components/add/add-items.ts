@@ -1,4 +1,4 @@
-// What the Dashboard's add paths are built from: turning a link, a list
+// What the add paths are built from: turning a link, a list
 // entry or a quality into a queue item.
 import type { AudioQuality, BatchChoice, DefaultQuality, DownloadItem, FormatOption, MediaMetadata, PlaylistEntry } from '@/types/models';
 import { isTorrentUrl, isDirectFileUrl, directFileName, torrentDisplayName, siteKey, sanitizeFilename } from '@/services';

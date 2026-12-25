@@ -317,7 +317,7 @@ export class TauriPrismService implements IPrismService {
     let cancelled = false;
 
     // Everything the OS delivers is `external`: a web page can open magnet:
-    // and prism:// links without the user meaning to, so the Dashboard asks
+    // and prism:// links without the user meaning to, so Downloads asks
     // before parsing (which already reaches the network).
     const extract = (urls: string[]) => {
       if (cancelled) return;

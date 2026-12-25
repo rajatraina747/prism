@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { UrlInput } from '../dashboard/UrlInput';
+import { UrlInput } from '../add/UrlInput';
 
 describe('UrlInput', () => {
   it('renders the input and buttons', () => {
