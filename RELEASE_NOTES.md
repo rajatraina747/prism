@@ -6,17 +6,25 @@ in-app updater notes. This comment block is invisible in rendered markdown.
 
 ## What's New
 
-- **See how fast your downloads have been.** Open Activity in the Library for
-  a chart of your download speed over the last 24 hours or 7 days, with your
-  average and your fastest moment. It starts recording once you have this
-  version, stays on your computer, and keeps only the last 7 days.
-- **Copy the link of anything in the Library.** Failed, cancelled and missing
-  downloads have it too now, and it says whether you're copying a magnet or a
-  source link.
+- **Smart mode.** Paste a link and it starts, in your usual quality or one of
+  your presets, without asking how. Playlists still ask which videos, and
+  torrents which files. It's off until you turn it on in the Add window or in
+  Settings.
+- **Create a torrent from your own files.** Choose Add → Create a torrent…,
+  pick a file or folder, and Prism makes the .torrent file and its magnet link.
+  It can share it for you too, and only ever reads the files you share. For
+  people outside your home to connect, your router may need to allow it, either
+  with UPnP or by forwarding Prism's torrent port.
 
-## Changed
+## Fixed
 
-- "Reset statistics" also clears the speed history.
+- On a Mac, videos could freeze on the first frame, or play no sound, after
+  busy torrents had used up all the files macOS lets an app open. Prism now
+  asks for a much higher limit.
+- The Paste button could crash Prism on a Mac.
+- Magnet links shared by another computer on your network, or by another app
+  on the same one, are found much sooner.
+- Torrents could fail to start while another torrent app was using the same
+  network port.
 
-The framework Prism is built on, and many of its libraries, were also updated.
-As with 2.9, the Mac version needs macOS 13.3 or later.
+The Mac version needs macOS 13.3 or later.
