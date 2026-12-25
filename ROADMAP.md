@@ -286,6 +286,10 @@ decided after 2.7.0.
   change, move or delete them, and they aren't listed in the Library. Each
   launch reads them again in full before sharing, since the engine's saved
   state would bring them back with a storage that writes.
+- [x] A magnet shared on the same network (or the same computer) is found by
+  asking for it (`lookup` in torrent.rs); librqbit's lookup only listens.
+- [ ] Say whether people outside can reach a share. With no UPnP on the router
+  and no forwarded port they mostly can't, and nothing tells the user.
 - [ ] librqbit 9 also tells the session's extra trackers about a private
   torrent that has one tracker of its own. Prism refuses to share a private
   torrent it made while extra trackers are set; one added from elsewhere isn't
