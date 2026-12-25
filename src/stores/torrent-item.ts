@@ -15,6 +15,18 @@ export function buildTorrentItem(url: string, destination: string, selectedFiles
   });
 }
 
+/** A torrent Prism made of the user's own files, shared from where they are. */
+export function buildSharedItem(magnet: string, name: string, folder: string): DownloadItem {
+  return {
+    ...buildItem({
+      kind: 'torrent',
+      metadata: linkMetadata(magnet, name, 'magnet'),
+      settings: { format: null, destination: folder, filename: name },
+    }),
+    ownFiles: true,
+  };
+}
+
 /** Queue items for torrents brought over from another client: paused (so a
  * whole library doesn't start re-checking at once), each in the folder its
  * data is already in when Prism may use it, and none already in the queue. */

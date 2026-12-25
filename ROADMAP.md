@@ -284,7 +284,17 @@ decided after 2.7.0.
 - [ ] Capture for unsupported pages (a webview that sniffs media requests).
 - [ ] Safari Web Extension (free to build, needs Xcode).
 - [ ] Optional LAN web UI: off by default, token-guarded.
-- [ ] Torrent creation.
+- [x] Torrent creation (Add downloads → Create a torrent…): a file or folder,
+  with trackers and private if wanted, then save the .torrent, copy its magnet
+  or share it (`make_torrent.rs`). Shared files are the user's, so the engine
+  gets a storage that can only read (`own_files.rs`): nothing Prism does can
+  change, move or delete them, and they aren't listed in the Library. Each
+  launch reads them again in full before sharing, since the engine's saved
+  state would bring them back with a storage that writes.
+- [ ] librqbit 9 also tells the session's extra trackers about a private
+  torrent that has one tracker of its own. Prism refuses to share a private
+  torrent it made while extra trackers are set; one added from elsewhere isn't
+  covered.
 - [x] Smart mode: links start without the details dialog, as video or audio at
   the default quality, or by a preset (`stores/smart-mode.ts`). It settles how,
   never what: playlists still ask which videos (one after another when several

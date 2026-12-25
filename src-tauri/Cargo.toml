@@ -40,6 +40,8 @@ fs2 = "0.4"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "socks"] }  # socks: RSS polls honour a SOCKS proxy (already enabled by librqbit)
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }  # reqwest's own reading of the system proxy; already in the tree
 sha2 = "0.10"
+# Torrent pieces are SHA-1 (make_torrent.rs). Already in the tree.
+sha1 = "0.10"
 sentry = { version = "0.48", default-features = false, features = ["backtrace", "contexts", "panic", "reqwest", "rustls"] }
 anyhow = "1"
 # BitTorrent second-engine spike (go/no-go). See ROADMAP.md.
