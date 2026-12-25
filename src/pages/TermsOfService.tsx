@@ -11,7 +11,7 @@ export default function TermsOfService() {
       </div>
 
       <Panel className="animate-fade-in">
-        <div className="prose-sm space-y-4 text-xs text-muted-foreground leading-relaxed">
+        <div className="space-y-4 text-xs text-muted-foreground leading-relaxed">
           <section>
             <h3 className="text-sm font-semibold text-foreground mb-2">1. Acceptance of Terms</h3>
             <p>
