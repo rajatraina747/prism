@@ -13,6 +13,22 @@ export interface SourceInfo {
   hasAudio: boolean;
 }
 
+/** What the user chose to make a torrent of. */
+export interface TorrentSource {
+  name: string;
+  folder: boolean;
+  files: number;
+  size: number;
+  /** Hidden files and links, left out. */
+  skipped: number;
+}
+
+export interface MadeTorrent {
+  name: string;
+  /** Absent for a private torrent, which a magnet can't lead to. */
+  magnet?: string;
+}
+
 export type SignInState = 'signed_in' | 'signed_out' | 'blocked' | 'no_cookies' | 'locked' | 'in_use';
 
 export type ProgressCallback = (data: {
@@ -254,6 +270,18 @@ export interface IPrismService {
   importTorrentFile(name: string, bytes: Uint8Array): Promise<string>;
   /** Native "Open .torrent" picker; null when cancelled or unavailable. */
   pickTorrentFile(): Promise<string | null>;
+  /** Show a dialog for a file or folder to make a torrent of. Rust keeps what
+   *  was chosen, for the calls below; null when cancelled. */
+  pickTorrentSource(folder: boolean): Promise<TorrentSource | null>;
+  /** Read it and make the torrent. Null when cancelled. */
+  makeTorrent(trackers: string, isPrivate: boolean): Promise<MadeTorrent | null>;
+  cancelMakeTorrent(): Promise<void>;
+  onTorrentMaking(handler: (done: number, total: number) => void): () => void;
+  /** Save the torrent just made where the user picks; false if cancelled. */
+  saveMadeTorrent(): Promise<boolean>;
+  /** Get the torrent just made ready to be queued: its magnet, and the folder
+   *  its files are in. */
+  shareMadeTorrent(): Promise<{ magnet: string; folder: string }>;
 
   // System
   exportLogs(logs: DiagnosticsEntry[]): Promise<void>;

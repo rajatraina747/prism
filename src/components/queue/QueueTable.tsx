@@ -374,7 +374,7 @@ const QueueRow = React.memo(function QueueRow({
                     // Selection is editable mid-download (uTorrent-style skip):
                     // absent selectedFiles means "all files".
                     const fileSelected = item.settings.selectedFiles?.includes(i) ?? true;
-                    const canEdit = !!onUpdateFiles && (isActive || isPaused);
+                    const canEdit = !!onUpdateFiles && !item.ownFiles && (isActive || isPaused);
                     return (
                       <div key={i} className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
                         {canEdit && (
@@ -474,7 +474,7 @@ const QueueRow = React.memo(function QueueRow({
         {(isTerminal || isFailed) && (
           <ContextMenuItem onSelect={() => onRemove(item.id)}><Trash2 className="w-3.5 h-3.5 mr-2" />{t('queue.remove')}</ContextMenuItem>
         )}
-        {isTorrent && onRemoveWithData && (
+        {isTorrent && !item.ownFiles && onRemoveWithData && (
           <ContextMenuItem className="text-destructive focus:text-destructive" onSelect={() => onRemoveWithData(item.id)}>
             <Trash className="w-3.5 h-3.5 mr-2" />{t('queue.actions.removeDelete')}
           </ContextMenuItem>

@@ -587,7 +587,9 @@ pub fn emit_progress<T: Serialize>(app: &AppHandle, id: &str, payload: &T) {
     let was = rules::status(item).to_string();
     if rules::apply_progress(item, &data, seeding) {
         let now_seeding = rules::status(item) != was;
-        let listed = now_seeding.then(|| {
+        // The user's own files were never downloaded: not the Library's.
+        let started_seeding = now_seeding && !rules::own_files(item);
+        let listed = started_seeding.then(|| {
             let item = item.clone();
             Archived { history: rules::seeding_entry(&item, &now()), item: Value::Object(item), stage: "seeding" }
         });
@@ -597,6 +599,9 @@ pub fn emit_progress<T: Serialize>(app: &AppHandle, id: &str, payload: &T) {
             // Listed in the Library now, not when seeding ends (which can
             // take days); and its download slot is free.
             list_in_library(app, vec![entry]);
+            tick(app);
+        } else if now_seeding {
+            drop(inner);
             tick(app);
         }
     }
@@ -695,6 +700,11 @@ fn on_success(app: &AppHandle, complete: &DownloadComplete) {
         item
     };
     save_now(app);
+    // Sharing stopped, which the user just did: nothing arrived to announce.
+    if rules::own_files(&done) {
+        tick(app);
+        return;
+    }
     let title = title_of(&done);
     let requested = rules::settings(&done)
         .and_then(|s| s.get("format"))
@@ -858,6 +868,7 @@ async fn archive_due(app: &AppHandle) {
     let stamp = now();
     let entries: Vec<Archived> = due
         .iter()
+        .filter(|i| !rules::own_files(i) || rules::status(i) == "failed")
         .map(|i| Archived { history: rules::history_entry(i, &stamp), item: Value::Object(i.clone()), stage: "final" })
         .collect();
     let rows: Vec<Value> = entries.iter().map(|e| e.history.clone()).collect();
@@ -1039,10 +1050,14 @@ fn update(app: &AppHandle, id: &str, f: impl FnOnce(&mut Item) -> bool) -> Resul
 /// A destination the page hands in must be one a download may start in: the
 /// same check every engine makes at start, made at the door so nothing ever
 /// acts on an item with a destination no download could have used (D-1).
-fn check_destination(app: &AppHandle, settings: &serde_json::Map<String, Value>) -> Result<(), String> {
+///
+/// The user's own files are shared from wherever they are: Prism reads there
+/// and writes nothing. True for those.
+fn check_destination(app: &AppHandle, url: &str, settings: &serde_json::Map<String, Value>) -> Result<bool, String> {
     match settings.get("destination").and_then(Value::as_str).filter(|d| !d.is_empty()) {
-        Some(dest) => crate::validate_download_path(dest, &crate::picked_dirs(app)).map(|_| ()),
-        None => Ok(()),
+        Some(dest) if crate::own_files::shared_from(app, url, dest)?.is_some() => Ok(true),
+        Some(dest) => crate::validate_download_path(dest, &crate::picked_dirs(app)).map(|_| false),
+        None => Ok(false),
     }
 }
 
@@ -1064,8 +1079,11 @@ pub async fn queue_add(app: AppHandle, item: Value) -> Result<(), String> {
     }
     // Rust's own records are Rust's to write (D-1).
     item.remove(CLAIM);
+    item.remove(rules::OWN_FILES);
     if let Some(settings) = rules::settings(&item) {
-        check_destination(&app, settings)?;
+        if check_destination(&app, rules::source_url(&item), settings)? {
+            item.insert(rules::OWN_FILES.into(), json!(true));
+        }
     }
     item.entry("addedAt").or_insert_with(|| json!(now()));
     {
@@ -1091,7 +1109,7 @@ pub async fn queue_remove(app: AppHandle, id: String) -> Result<(), String> {
     stop_engine(&app, &id).await;
     let removed = require(&app)?.lock().remove(&id);
     // A torrent removed while seeding stays in the Library, no longer seeding.
-    if let Some(item) = removed.filter(|_| was_seeding) {
+    if let Some(item) = removed.filter(|i| was_seeding && !rules::own_files(i)) {
         let mut history = rules::seeding_entry(&item, &now());
         history["seeding"] = json!(false);
         list_in_library(&app, vec![Archived { history, item: Value::Object(item), stage: "update" }]);
@@ -1247,12 +1265,17 @@ pub async fn queue_set_settings(app: AppHandle, id: String, settings: Value, onl
     let Some(fields) = settings.as_object() else {
         return Err("Settings must be an object".into());
     };
-    check_destination(&app, fields)?;
+    let url = require(&app)?.lock().find(&id).map(|i| rules::source_url(i).to_string()).unwrap_or_default();
+    let own = check_destination(&app, &url, fields)?;
     let changed = update(&app, &id, |i| {
         if only_if.as_deref().is_some_and(|s| s != rules::status(i)) {
             return false;
         }
         i.insert("settings".into(), settings);
+        // Sent to another folder, it is an ordinary download from now on.
+        if !own {
+            i.remove(rules::OWN_FILES);
+        }
         true
     })?;
     tick(&app);

@@ -384,8 +384,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       : { ...item, settings: { ...item.settings, filenameTemplate: template } };
     // Sort it into a category, unless one was already chosen for it in the
     // details dialog. Also fixed now rather than looked up later, so editing
-    // a category can't move a download that is already under way.
-    const category = stamped.settings.categoryId || item.kind === 'convert' ? null : categoryFor(settings.categories, stamped);
+    // a category can't move a download that is already under way. The user's
+    // own files stay where they are.
+    const category = stamped.settings.categoryId || item.kind === 'convert' || item.ownFiles ? null : categoryFor(settings.categories, stamped);
     const filed = category ? applyCategory(stamped, category) : stamped;
     await remote.add(filed);
     diagnostics.log('info', `Added to queue: ${item.metadata.title}`);

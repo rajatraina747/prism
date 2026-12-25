@@ -273,6 +273,9 @@ struct ActiveTorrent {
     /// `output_dir` when it is this torrent's own folder, not the shared
     /// destination: the one folder a Cancel or a move may tidy away.
     own_dir: Option<String>,
+    /// Shares the user's own files (own_files.rs): never moved, flagged or
+    /// deleted.
+    users_files: bool,
     /// Uploaded bytes from earlier live phases of this item (folded in on
     /// every pause/reannounce/recheck, since librqbit's counter restarts).
     uploaded_offset: u64,
@@ -333,9 +336,17 @@ async fn ensure_session(
     // The saved queue (store.rs), read once at engine start to drop persisted
     // torrents no queue item refers to any more. None (the database couldn't
     // be read) drops nothing.
+    //
+    // The user's own files (own_files.rs) are dropped whatever the queue says:
+    // restored, they would get librqbit's ordinary storage, which writes. Their
+    // items add them again, checked, through the read-only one.
     let saved_queue = crate::store::queue_items(app);
-    if let (Some(dir), Some(queue)) = (&cfg.persistence_dir, saved_queue.as_deref().map(queue_torrents)) {
-        let dropped = prune_persisted(dir, &queue);
+    if let Some(dir) = &cfg.persistence_dir {
+        let own = crate::own_files::all(app).map_err(anyhow::Error::msg)?;
+        let own: HashSet<String> = own.into_iter().map(|(hash, _)| hash).collect();
+        let queue = saved_queue.as_deref().map(queue_torrents);
+        let wants = |hash: &str, folder: &Path| !own.contains(hash) && queue.as_ref().is_none_or(|q| q.wants(hash, folder));
+        let dropped = prune_persisted(dir, &wants)?;
         if !dropped.is_empty() {
             log::info!(
                 "torrent session: dropped {} torrent(s) no queue item wants: {}",
@@ -587,23 +598,24 @@ fn source_info_hash(url: &str) -> Option<String> {
 /// restored torrent's files as it adds it, so a torrent removed from the
 /// Library brought back a folder of empty files on every launch. Only the
 /// session entry and librqbit's own `<hash>.torrent`/`<hash>.bitv` go; data
-/// on disk is never touched. An entry this can't read is left alone.
-fn prune_persisted(dir: &Path, queue: &QueueTorrents) -> Vec<String> {
+/// on disk is never touched. An entry this can't read is left alone. Fails
+/// only if an unwanted entry could be neither dropped nor the session cleared.
+fn prune_persisted(dir: &Path, wants: &dyn Fn(&str, &Path) -> bool) -> std::io::Result<Vec<String>> {
     let db = dir.join("session.json");
     let Some(mut root) = std::fs::read_to_string(&db)
         .ok()
         .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
     else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
     let Some(torrents) = root.get_mut("torrents").and_then(|t| t.as_object_mut()) else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
     let mut dropped = Vec::new();
     torrents.retain(|_, t| {
         let hash = t["info_hash"].as_str().unwrap_or_default().to_ascii_lowercase();
         let folder = t["output_folder"].as_str().unwrap_or_default();
-        if hash.len() != 40 || folder.is_empty() || queue.wants(&hash, Path::new(folder)) {
+        if hash.len() != 40 || folder.is_empty() || wants(&hash, Path::new(folder)) {
             return true;
         }
         dropped.push(hash);
@@ -622,8 +634,10 @@ fn prune_persisted(dir: &Path, queue: &QueueTorrents) -> Vec<String> {
             .and_then(|_| std::fs::rename(&tmp, &db).ok());
         if written.is_none() {
             let _ = std::fs::remove_file(&tmp);
-            log::warn!("torrent session: could not rewrite {}", db.display());
-            return Vec::new();
+            // Without it every torrent is checked again, which only takes time.
+            log::warn!("torrent session: could not rewrite {}; starting afresh", db.display());
+            std::fs::remove_file(&db)?;
+            return Ok(dropped);
         }
     }
     // Metainfo and have-pieces files of anything no longer in the session:
@@ -637,7 +651,7 @@ fn prune_persisted(dir: &Path, queue: &QueueTorrents) -> Vec<String> {
             let _ = std::fs::remove_file(entry.path());
         }
     }
-    dropped
+    Ok(dropped)
 }
 
 /// Emit `torrent-session-stats` once a second while torrents are active
@@ -830,7 +844,8 @@ impl TorrentManager {
     /// Start (or resume) a magnet/`.torrent` download into `output_dir`. Emits
     /// progress until the seed policy is satisfied, then a completion event.
     /// Proxy, blocklist, UPnP, DHT etc. come from `cfg` (session-wide);
-    /// `download_limit` (bytes/sec) caps this torrent alone.
+    /// `download_limit` (bytes/sec) caps this torrent alone. `users_files` is
+    /// set when it shares the user's own file or folder (own_files.rs).
     #[allow(clippy::too_many_arguments)]
     pub fn start_torrent(
         &self,
@@ -842,6 +857,7 @@ impl TorrentManager {
         only_files: Option<Vec<usize>>,
         cfg: SessionConfig,
         download_limit: Option<u64>,
+        users_files: Option<PathBuf>,
     ) {
         // Taken now, before the task's first await: fetching a magnet's
         // metadata can take 45 s, and a stop in that time must be seen (B-5).
@@ -870,7 +886,9 @@ impl TorrentManager {
                 cache_dir: cfg.torrent_cache_dir.clone(),
                 fallback_name: fallback_folder_name(&source),
                 claims_file: cfg.claims_file.clone(),
+                users_files: users_files.clone(),
             };
+            let users_files = users_files.is_some();
 
             // `output_dir` from here on is the folder the files actually go
             // in (a subfolder of the destination for multi-file torrents).
@@ -892,7 +910,7 @@ impl TorrentManager {
                 None => {
                     // Nothing was added; a Cancel also takes the (empty) folder
                     // made for it.
-                    if take_discard(&id) {
+                    if take_discard(&id) && !users_files {
                         let own = effective_output_dir(&add_params.output_dir, None, &add_params.fallback_name);
                         if !same_dir(Path::new(&own), &add_params.output_dir) {
                             let _ = tauri::async_runtime::spawn_blocking(move || {
@@ -907,13 +925,13 @@ impl TorrentManager {
             };
             // Its own folder (a multi-file torrent's, or a single file's that
             // would have clashed) — never the shared destination.
-            let own_dir = (!same_dir(Path::new(&output_dir), &add_params.output_dir)).then(|| output_dir.clone());
+            let own_dir = (!users_files && !same_dir(Path::new(&output_dir), &add_params.output_dir)).then(|| output_dir.clone());
 
             // Removed while it was being added: take it back out of the
             // session, or it would download and seed with no queue item to
             // show it. Files are kept for a pause, deleted for a Cancel.
             if ticket.cancelled() {
-                let discard = take_discard(&id);
+                let discard = take_discard(&id) && !users_files;
                 let _ = session.delete(TorrentIdOrHash::from(handle.id()), discard).await;
                 if let (true, Some(dir)) = (discard, own_dir) {
                     let _ = tauri::async_runtime::spawn_blocking(move || {
@@ -932,6 +950,7 @@ impl TorrentManager {
                     handle: handle.clone(),
                     output_dir: output_dir.clone(),
                     own_dir: own_dir.clone(),
+                    users_files,
                     uploaded_offset: 0,
                     peer_prev: HashMap::new(),
                     reannounce_requested: false,
@@ -1005,7 +1024,7 @@ impl TorrentManager {
                 // Once the size is known, refuse up front if what's left won't
                 // fit, rather than fail on a full disk at 99% (the check
                 // yt-dlp downloads already get).
-                if let Some(remaining) = bytes_still_needed(&stats).filter(|_| !space_checked) {
+                if let Some(remaining) = bytes_still_needed(&stats).filter(|_| !space_checked && !users_files) {
                     space_checked = true;
                     if let Some(free) = crate::free_space_near(Path::new(&output_dir)) {
                         if free < remaining {
@@ -1030,6 +1049,14 @@ impl TorrentManager {
                     leave_session(&session, &handle, &id).await;
                     let msg = stats.error.unwrap_or_else(|| "Torrent failed".to_string());
                     return emit_failure(&app, &id, msg);
+                }
+
+                // The user's own files are only ever read. Checked and not
+                // whole means they changed; there is nothing to download.
+                if users_files && !stats.finished && !matches!(stats.state, TorrentStatsState::Initializing { .. }) {
+                    active.lock().await.remove(&id);
+                    leave_session(&session, &handle, &id).await;
+                    return emit_failure(&app, &id, crate::own_files::CHANGED.into());
                 }
 
                 // A paused torrent stays in the loop (cancel and resume still
@@ -1121,11 +1148,13 @@ impl TorrentManager {
                     // it again after a move is harmless; the ledger dedupes.
                     let single_file = handle.with_metadata(|m| m.file_infos.len() == 1).unwrap_or(false);
                     let (finish_app, p, dir) = (app.clone(), path.clone(), output_dir.clone());
-                    let _ = tauri::async_runtime::spawn_blocking(move || {
-                        quarantine_torrent(single_file, p.as_deref(), &dir);
-                        record_finished(&finish_app, single_file, p.as_deref(), &dir);
-                    })
-                    .await;
+                    if !users_files {
+                        let _ = tauri::async_runtime::spawn_blocking(move || {
+                            quarantine_torrent(single_file, p.as_deref(), &dir);
+                            record_finished(&finish_app, single_file, p.as_deref(), &dir);
+                        })
+                        .await;
+                    }
                     finished_at = Some(path);
                 }
                 crate::queue::emit_progress(
@@ -1193,6 +1222,9 @@ impl TorrentManager {
             let finish_app = app.clone();
             let own_dir = own_dir.clone();
             let finished = tauri::async_runtime::spawn_blocking(move || {
+                if users_files {
+                    return (file_path, output_dir);
+                }
                 quarantine_torrent(single_file, file_path.as_deref(), &output_dir);
                 // A multi-file torrent owns its folder and moves as one; a
                 // single-file torrent sits in the shared destination, so only its
@@ -1404,7 +1436,7 @@ impl TorrentManager {
         crate::jobs::cancel(id);
         let entry = self.active.lock().await.remove(id);
         match entry {
-            Some(ActiveTorrent { handle: h, output_dir, own_dir, .. }) => {
+            Some(ActiveTorrent { handle: h, output_dir, own_dir, users_files, .. }) => {
                 take_discard(id);
                 let stats = h.stats();
                 if stats.finished && !delete_files {
@@ -1412,11 +1444,13 @@ impl TorrentManager {
                     let single_file = h.with_metadata(|m| m.file_infos.len() == 1).unwrap_or(false);
                     // Disk work, off the async workers (M3).
                     let (finish_app, path, dir) = (app.clone(), file_path.clone(), output_dir.clone());
-                    let _ = tauri::async_runtime::spawn_blocking(move || {
-                        quarantine_torrent(single_file, path.as_deref(), &dir);
-                        record_finished(&finish_app, single_file, path.as_deref(), &dir);
-                    })
-                    .await;
+                    if !users_files {
+                        let _ = tauri::async_runtime::spawn_blocking(move || {
+                            quarantine_torrent(single_file, path.as_deref(), &dir);
+                            record_finished(&finish_app, single_file, path.as_deref(), &dir);
+                        })
+                        .await;
+                    }
                     log::info!("torrent {id}: seeding stopped by user; completed");
                     crate::finished::emit(
                         app,
@@ -1432,7 +1466,7 @@ impl TorrentManager {
                     );
                 }
                 if let Some(session) = self.session().await {
-                    let _ = session.delete(TorrentIdOrHash::from(h.id()), delete_files).await;
+                    let _ = session.delete(TorrentIdOrHash::from(h.id()), delete_files && !users_files).await;
                 }
                 // librqbit deletes the torrent's files, not the folders it made.
                 if let (true, Some(dir)) = (delete_files, own_dir) {
@@ -1461,6 +1495,10 @@ impl TorrentManager {
     /// where they can be proven its own; anything uncertain is left alone.
     pub async fn discard_stopped(&self, app: &AppHandle, destination: &str, url: &str, cfg: &SessionConfig) {
         let Some(hash) = source_info_hash(url) else { return };
+        // The user's own files, or no telling: leave them.
+        if !matches!(crate::own_files::shared_from(app, url, destination), Ok(None)) {
+            return;
+        }
         // Restored by the session at launch and still in it, paused.
         if let Some(session) = self.session().await {
             let managed = session.with_torrents(|mut t| {
@@ -1586,6 +1624,8 @@ struct AddParams {
     fallback_name: String,
     /// See `SessionConfig::claims_file`.
     claims_file: Option<PathBuf>,
+    /// The user's own file or folder this shares (own_files.rs).
+    users_files: Option<PathBuf>,
 }
 
 /// Metainfo bytes for the add, resolving them from the swarm if needed.
@@ -1642,6 +1682,14 @@ async fn add_or_adopt(
 ) -> Result<(ManagedTorrentHandle, String), String> {
     let bytes = metainfo_for_add(session, resolved, p).await;
     let effective = match bytes.as_deref().and_then(parse_layout) {
+        // Where the files already are, which nothing here may choose otherwise.
+        _ if p.users_files.is_some() => {
+            let folder = p.users_files.as_deref().map(crate::own_files::engine_folder).unwrap_or_default();
+            if !folder.is_dir() {
+                return Err(crate::own_files::CHANGED.into());
+            }
+            folder.to_string_lossy().into_owned()
+        }
         // A single file goes straight into the shared destination — unless
         // that would put it on top of a file it didn't write, or give it a
         // hidden name there (REVIEW 2026-09-26 H1).
@@ -1742,6 +1790,7 @@ async fn add_or_adopt(
             },
             peer_limit: p.peer_limit,
             trackers: Some(p.source.trackers()).filter(|t| !t.is_empty()),
+            storage_factory: p.users_files.is_some().then(|| crate::own_files::ReadOnly::factory(PathBuf::from(&effective))),
             ..Default::default()
         };
         match session.add_torrent(add, Some(opts)).await {
@@ -1764,7 +1813,8 @@ async fn add_or_adopt(
                 // re-hashing — otherwise drop it and add afresh. (A torrent
                 // persisted by 1.8.0 into the flat destination is therefore
                 // re-added into its own folder; the release notes say so.)
-                let same_folder = same_dir(h.output_folder(), &effective);
+                // Never for the user's files: it may not have the read-only storage.
+                let same_folder = p.users_files.is_none() && same_dir(h.output_folder(), &effective);
                 if same_folder && attempt < 3 {
                     if let Some(files) = &p.only_files {
                         let set: std::collections::HashSet<usize> = files.iter().copied().collect();
@@ -2960,7 +3010,7 @@ mod tests {
             },
         ]);
         let session_dir = dir.join("session");
-        let dropped = prune_persisted(&session_dir, &queue_torrents(queue.as_array().unwrap()));
+        let dropped = prune_persisted(&session_dir, &|h, f| queue_torrents(queue.as_array().unwrap()).wants(h, f)).unwrap();
         assert_eq!(dropped, vec![hash(&orphan)]);
         assert!(!session_dir.join(format!("{}.torrent", hash(&orphan))).exists());
         assert!(session_dir.join(format!("{}.torrent", hash(&wanted))).exists());
@@ -2976,4 +3026,116 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// The user's own files: shared from where they are, and nothing the
+    /// engine does writes to them, resizes them or deletes them.
+    #[tokio::test]
+    async fn the_users_own_files_are_only_ever_read() {
+        let dir = std::env::temp_dir().join(format!("prism-share-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mine = dir.join("Mine");
+        std::fs::create_dir_all(mine.join("empty folder")).unwrap();
+        std::fs::write(mine.join("a.bin"), vec![1u8; 40_000]).unwrap();
+        std::fs::write(mine.join("b.bin"), vec![2u8; 10]).unwrap();
+        let bytes = crate::make_torrent::test_torrent(&mine);
+        let (hash, _) = crate::torrent_identity(&bytes).unwrap();
+        let session = offline_session(&dir).await;
+        let params = AddParams {
+            source: TorrentSource::Bytes { key: "k".into(), bytes: bytes.clone(), trackers: vec![] },
+            output_dir: dir.to_string_lossy().into_owned(),
+            only_files: None,
+            download_limit: None,
+            peer_limit: None,
+            cache_dir: None,
+            fallback_name: "Mine".into(),
+            claims_file: None,
+            users_files: Some(mine.clone()),
+        };
+        let (active, resolved) = (Arc::default(), Arc::default());
+
+        let (h, folder) = add_or_adopt(&session, &active, &resolved, &params).await.expect("add");
+        assert_eq!(folder, mine.to_string_lossy());
+        h.wait_until_initialized().await.unwrap();
+        assert!(h.stats().finished, "whole, so it seeds at once");
+        session.delete(TorrentIdOrHash::from(h.id()), true).await.unwrap();
+        assert_eq!(std::fs::read(mine.join("a.bin")).unwrap(), vec![1u8; 40_000]);
+        assert!(mine.join("b.bin").exists() && mine.join("empty folder").exists(), "deleting left them");
+
+        // Edited, same size: the check fails, and the edit stays.
+        std::fs::write(mine.join("b.bin"), vec![3u8; 10]).unwrap();
+        let (h, _) = add_or_adopt(&session, &active, &resolved, &params).await.expect("add");
+        h.wait_until_initialized().await.unwrap();
+        assert!(!h.stats().finished);
+        assert_eq!(std::fs::read(mine.join("b.bin")).unwrap(), vec![3u8; 10]);
+
+        // Saved in the session, and dropped before one could load it.
+        session.stop().await;
+        let dropped = prune_persisted(&dir.join("session"), &|h, _| h != hash).unwrap();
+        assert_eq!(dropped, vec![hash.clone()]);
+
+        // Longer than it was, or gone: refused before the engine opens a thing.
+        let session = offline_session(&dir).await;
+        std::fs::write(mine.join("b.bin"), vec![2u8; 11]).unwrap();
+        assert!(add_or_adopt(&session, &active, &resolved, &params).await.is_err());
+        assert_eq!(std::fs::metadata(mine.join("b.bin")).unwrap().len(), 11);
+        std::fs::remove_file(mine.join("b.bin")).unwrap();
+        assert!(add_or_adopt(&session, &active, &resolved, &params).await.is_err());
+        assert!(!mine.join("b.bin").exists(), "not made again");
+        session.stop().await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// What Prism makes and shares, another client can download, whole.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn someone_else_can_download_what_is_shared() {
+        let dir = std::env::temp_dir().join(format!("prism-swarm-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mine = dir.join("Mine");
+        std::fs::create_dir_all(mine.join("sub")).unwrap();
+        std::fs::create_dir_all(dir.join("got")).unwrap();
+        let data: Vec<u8> = (0..300_000u32).map(|n| (n % 241) as u8).collect();
+        std::fs::write(mine.join("a.bin"), &data).unwrap();
+        std::fs::write(mine.join("sub").join("b.bin"), &data[..77_777]).unwrap();
+        let bytes = crate::make_torrent::test_torrent(&mine);
+
+        let local = |listen: bool| SessionOptions {
+            dht: None,
+            disable_local_service_discovery: true,
+            listen: listen.then(|| ListenerOptions {
+                listen_addr: ([127, 0, 0, 1], 0).into(),
+                mode: ListenerMode::TcpOnly,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let sharer = Session::new_with_opts(dir.clone(), local(true)).await.unwrap();
+        let params = AddParams {
+            source: TorrentSource::Bytes { key: "k".into(), bytes: bytes.clone(), trackers: vec![] },
+            output_dir: dir.to_string_lossy().into_owned(),
+            only_files: None,
+            download_limit: None,
+            peer_limit: None,
+            cache_dir: None,
+            fallback_name: "Mine".into(),
+            claims_file: None,
+            users_files: Some(mine.clone()),
+        };
+        let (h, _) = add_or_adopt(&sharer, &Arc::default(), &Arc::default(), &params).await.expect("share");
+        h.wait_until_initialized().await.unwrap();
+
+        let other = Session::new_with_opts(dir.join("got"), local(false)).await.unwrap();
+        let opts = AddTorrentOptions {
+            output_folder: Some(dir.join("got").to_string_lossy().into_owned()),
+            initial_peers: Some(vec![sharer.listen_addr().expect("listening")]),
+            ..Default::default()
+        };
+        let AddTorrentResponse::Added(_, got) = other.add_torrent(AddTorrent::from_bytes(bytes), Some(opts)).await.unwrap() else {
+            panic!("not added")
+        };
+        tokio::time::timeout(Duration::from_secs(30), got.wait_until_completed()).await.expect("in time").unwrap();
+        assert_eq!(std::fs::read(dir.join("got").join("a.bin")).unwrap(), data);
+        assert_eq!(std::fs::read(dir.join("got").join("sub").join("b.bin")).unwrap(), &data[..77_777]);
+        other.stop().await;
+        sharer.stop().await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

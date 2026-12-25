@@ -48,6 +48,14 @@ pub fn metadata_str<'a>(item: &'a Item, key: &str) -> Option<&'a str> {
     item.get("metadata").and_then(Value::as_object).and_then(|m| m.get(key)).and_then(Value::as_str)
 }
 
+/// Set by queue_add on a torrent that shares the user's own files
+/// (own_files.rs): it never downloaded anything, so the Library doesn't list it.
+pub const OWN_FILES: &str = "ownFiles";
+
+pub fn own_files(item: &Item) -> bool {
+    item.get(OWN_FILES).and_then(Value::as_bool).unwrap_or(false)
+}
+
 pub fn source_url(item: &Item) -> &str {
     item.get("metadata")
         .and_then(|m| m.get("source"))

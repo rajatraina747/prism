@@ -19,11 +19,12 @@ export const MOD_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.tes
 /** The one place to add anything: video and playlist links, magnets, a
  * .torrent file, or a text file of links. Opened from the sidebar or with
  * ⌘N / ⌘L from any page; drops anywhere in the window take the same path. */
-export function AddSheet({ open, onOpenChange, onAdd }: {
+export function AddSheet({ open, onOpenChange, onAdd, onCreateTorrent }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** `choice` is set when several links were added at once. */
   onAdd: (links: string[], choice?: BatchChoice) => void;
+  onCreateTorrent: () => void;
 }) {
   const service = useService();
   const [text, setText] = useState('');
@@ -161,6 +162,13 @@ export function AddSheet({ open, onOpenChange, onAdd }: {
             </button>
           </DisabledReason>
         </div>
+        <button
+          type="button"
+          onClick={() => { onOpenChange(false); onCreateTorrent(); }}
+          className="justify-self-start text-xs text-muted-foreground hover:text-foreground hover:underline"
+        >
+          {t('share.open')}
+        </button>
       </DialogContent>
     </Dialog>
   );

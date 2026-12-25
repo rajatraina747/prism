@@ -1,5 +1,5 @@
 import type { CookieBrowser, MediaMetadata, FormatOption, DownloadItem, HistoryItem, AppPreferences, PlaylistInfo, InspectResult, Subscription, TorrentFileEntry, TorrentPeer, TorrentDetails, SessionStats, WhenDoneAction, GlobalShortcuts, ShortcutAction } from '@/types/models';
-import type { SignInState, SourceInfo, IPrismService, RemoteQueue, ProgressCallback, CompletionCallback, EngineInfo, LinkProbe, TemplateVars, StorageSummary, DiskSpace, ContentMatch } from './types';
+import type { SignInState, SourceInfo, TorrentSource, MadeTorrent, IPrismService, RemoteQueue, ProgressCallback, CompletionCallback, EngineInfo, LinkProbe, TemplateVars, StorageSummary, DiskSpace, ContentMatch } from './types';
 import { generateId } from './utils';
 import { MockQueue } from './mock-queue';
 import type { SpeedSample } from '@/stores/speed-history';
@@ -145,8 +145,9 @@ export class MockPrismService implements IPrismService {
     onComplete: CompletionCallback,
   ): () => void {
     const isTorrent = item.kind === 'torrent';
-    let downloaded = item.downloadedBytes || 0;
     const total = item.totalBytes || 500_000_000;
+    // The user's own files are all there already.
+    let downloaded = item.ownFiles ? total : item.downloadedBytes || 0;
     const failChance = isTorrent || item.kind === 'convert' ? 0 : 0.08; // torrents self-heal via peers
     let seedTicks = 0; // once finished, a torrent seeds briefly before completing
 
@@ -181,7 +182,7 @@ export class MockPrismService implements IPrismService {
         return;
       }
 
-      if (isTorrent && seedTicks < 3) {
+      if (isTorrent && (item.ownFiles || seedTicks < 3)) {
         // Seeding phase: full progress, uploading only.
         seedTicks += 1;
         onProgress({
@@ -390,6 +391,35 @@ export class MockPrismService implements IPrismService {
   async pickTorrentFile(): Promise<string | null> {
     // The browser demo has no native file paths to hand to a torrent engine.
     return null;
+  }
+
+  async pickTorrentSource(folder: boolean): Promise<TorrentSource | null> {
+    return folder
+      ? { name: 'Field recordings', folder, files: 12, size: 840_000_000, skipped: 1 }
+      : { name: 'Field recording.flac', folder, files: 1, size: 70_000_000, skipped: 0 };
+  }
+
+  private made: { magnet: string } | null = null;
+
+  async makeTorrent(trackers: string, isPrivate: boolean): Promise<MadeTorrent | null> {
+    const name = 'Field recordings';
+    this.made = { magnet: `magnet:?xt=urn:btih:${'ab12'.repeat(10)}&dn=${encodeURIComponent(name)}${trackers.trim() ? `&tr=${encodeURIComponent(trackers.trim())}` : ''}` };
+    return isPrivate ? { name } : { name, magnet: this.made.magnet };
+  }
+
+  async cancelMakeTorrent(): Promise<void> {}
+
+  onTorrentMaking(_handler: (done: number, total: number) => void): () => void {
+    return () => {};
+  }
+
+  async saveMadeTorrent(): Promise<boolean> {
+    return true;
+  }
+
+  async shareMadeTorrent(): Promise<{ magnet: string; folder: string }> {
+    if (!this.made) throw new Error('Make a torrent first');
+    return { magnet: this.made.magnet, folder: '/demo/Music' };
   }
 
   async saveBackup(json: string, suggestedName: string): Promise<boolean> {

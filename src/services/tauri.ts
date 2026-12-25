@@ -12,7 +12,7 @@ import { relaunch } from '@tauri-apps/plugin-process';
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
 
 import type { CookieBrowser, MediaMetadata, DownloadItem, HistoryItem, AppPreferences, DiagnosticsEntry, PlaylistInfo, InspectResult, Subscription, TorrentFileEntry, TorrentPeer, TorrentDetails, SessionStats, WhenDoneAction, GlobalShortcuts, ShortcutAction } from '@/types/models';
-import type { SignInState, SourceInfo, IPrismService, UpdateCheckResult, LinkOrigin, EngineInfo, LinkProbe, TemplateVars, StorageSummary, DiskSpace, ContentMatch, RemoteQueue } from './types';
+import type { SignInState, SourceInfo, TorrentSource, MadeTorrent, IPrismService, UpdateCheckResult, LinkOrigin, EngineInfo, LinkProbe, TemplateVars, StorageSummary, DiskSpace, ContentMatch, RemoteQueue } from './types';
 import type { QueuePatch, ArchivedEntry, QueueNotice } from '@/stores/remote-queue';
 import { isTorrentUrl, parsePrismDeepLink } from './utils';
 import { flushSaves } from '@/lib/pending-saves';
@@ -421,6 +421,32 @@ export class TauriPrismService implements IPrismService {
       filters: [{ name: t('notices.filters.torrent'), extensions: ['torrent'] }],
     });
     return typeof picked === 'string' ? picked : null;
+  }
+
+  async pickTorrentSource(folder: boolean): Promise<TorrentSource | null> {
+    return invoke('pick_torrent_source', { folder });
+  }
+
+  async makeTorrent(trackers: string, isPrivate: boolean): Promise<MadeTorrent | null> {
+    return invoke('make_torrent', { trackers, private: isPrivate });
+  }
+
+  async cancelMakeTorrent(): Promise<void> {
+    await invoke('cancel_make_torrent');
+  }
+
+  onTorrentMaking(handler: (done: number, total: number) => void): () => void {
+    const stop = listen<{ done: number; total: number }>('torrent-making', e => handler(e.payload.done, e.payload.total));
+    stop.catch(() => {});
+    return () => { stop.then(fn => fn()).catch(() => {}); };
+  }
+
+  async saveMadeTorrent(): Promise<boolean> {
+    return invoke('save_made_torrent');
+  }
+
+  async shareMadeTorrent(): Promise<{ magnet: string; folder: string }> {
+    return invoke('share_made_torrent');
   }
 
   async exportLogs(logs: DiagnosticsEntry[]): Promise<void> {

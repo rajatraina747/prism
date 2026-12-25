@@ -9,6 +9,8 @@ mod clip;
 mod content_index;
 mod convert;
 mod convert_source;
+mod make_torrent;
+mod own_files;
 mod download_manager;
 mod encoders;
 mod finished;
@@ -719,17 +721,25 @@ async fn start_torrent(
 ) -> Result<(), String> {
     // output_path is the destination *directory* for the torrent's files.
     let picked = picked_dirs(&app);
-    let dir = validate_download_path(&output_path, &picked)?;
-    let cfg = torrent_session_config(&app);
+    let mut cfg = torrent_session_config(&app);
     let source = with_cached_metadata(
         resolve_torrent_source(&magnet, &picked)?,
         cfg.torrent_cache_dir.as_deref(),
     );
-    std::fs::create_dir_all(&dir)
-        .map_err(|e| format!("Failed to create download directory: {}", e))?;
-    let policy = seeding_policy(&app);
+    // The user's own files are read where they are, so the folder needn't be
+    // one Prism may write to; and they are shared until the user stops it.
+    let users_files = own_files::shared_from(&app, &magnet, &output_path)?;
+    let (dir, policy) = if users_files.is_some() {
+        cfg.seed_time_limit = None;
+        (expand_tilde(&output_path), torrent::SeedingPolicy::Forever)
+    } else {
+        let dir = validate_download_path(&output_path, &picked)?;
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| format!("Failed to create download directory: {}", e))?;
+        (dir, seeding_policy(&app))
+    };
     let manager = app.state::<torrent::TorrentManager>();
-    manager.start_torrent(app.clone(), id, source, dir, policy, only_files, cfg, speed_limit);
+    manager.start_torrent(app.clone(), id, source, dir, policy, only_files, cfg, speed_limit, users_files);
     Ok(())
 }
 
@@ -2932,6 +2942,11 @@ pub fn run() {
             convert::convert_file,
             convert_source::pick_convert_files,
             convert_source::convert_source_info,
+            make_torrent::pick_torrent_source,
+            make_torrent::make_torrent,
+            make_torrent::cancel_make_torrent,
+            make_torrent::save_made_torrent,
+            make_torrent::share_made_torrent,
             convert::cancel_convert,
         ])
         .build(tauri::generate_context!())
