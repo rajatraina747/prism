@@ -172,7 +172,7 @@ export class MockQueue implements RemoteQueue {
       this.archiveTimer = null;
       const done = this.items.filter(isTerminal);
       if (done.length === 0) return;
-      const entries: ArchivedEntry[] = done.map(item => ({ history: historyEntryFor(item), item, stage: 'final' }));
+      const entries: ArchivedEntry[] = done.filter(i => !i.ownFiles || i.status === 'failed').map(item => ({ history: historyEntryFor(item), item, stage: 'final' }));
       for (const h of this.handlers) h.archived(entries);
       this.apply({ type: 'removeMany', ids: done.map(d => d.id) });
     }, ARCHIVE_AFTER_MS);

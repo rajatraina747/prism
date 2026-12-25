@@ -482,7 +482,7 @@ function FilesTab({ item, onUpdateFiles, playerAvailable }: { item: DownloadItem
   if (files.length === 0) {
     return <p className="text-xs text-muted-foreground px-1">{t('details.filesPending')}</p>;
   }
-  const canEdit = !!onUpdateFiles && (item.status === 'downloading' || item.status === 'paused');
+  const canEdit = !!onUpdateFiles && !item.ownFiles && (item.status === 'downloading' || item.status === 'paused');
   const dest = (item.outputFolder || item.settings.destination || '~/Downloads/Prism').replace(/\/+$/, '');
   const folders = groupByFolder(files);
   const selectedSet = item.settings.selectedFiles;
@@ -519,6 +519,8 @@ function FilesTab({ item, onUpdateFiles, playerAvailable }: { item: DownloadItem
                 const base = f.name.split('/').pop() ?? f.name;
                 const full = torrentFilePath(item, f.name);
                 const complete = f.progress >= 100;
+                // Opening and playing are for what Prism downloaded.
+                const canOpen = complete && !item.ownFiles;
                 return (
                   <div key={f.index} className={cn('flex items-center gap-2 text-xs py-0.5 tabular-nums', folder.path && 'pl-6')}>
                     {canEdit ? (
@@ -532,19 +534,19 @@ function FilesTab({ item, onUpdateFiles, playerAvailable }: { item: DownloadItem
                       {/* Play while it downloads. Only for files the torrent is
                           actually fetching: selecting one here would mean
                           dropping every other file the user chose. */}
-                      {!complete && sel && playerAvailable && isStreamable(base) && (
+                      {!complete && !item.ownFiles && sel && playerAvailable && isStreamable(base) && (
                         <button title={t('details.playNow')} aria-label={t('details.playNowLabel', { name: base })} className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground"
                           onClick={() => import('@/lib/player-window').then(({ openInPlayer }) => openInPlayer({ stream: { torrentId: item.id, fileIdx: f.index }, title: base })).catch(errToast)}>
                           <MonitorPlay className="w-3 h-3" />
                         </button>
                       )}
-                      {complete && playerAvailable && (
+                      {canOpen && playerAvailable && (
                         <button title={t('details.playInPrism')} aria-label={t('details.playInPrismLabel', { name: base })} className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground"
                           onClick={() => import('@/lib/player-window').then(({ openInPlayer }) => openInPlayer({ path: full, title: base })).catch(errToast)}>
                           <MonitorPlay className="w-3 h-3" />
                         </button>
                       )}
-                      {complete && (
+                      {canOpen && (
                         <button title={t('details.open')} aria-label={t('details.openLabel', { name: base })} className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground" onClick={() => service.openFile(full).catch(errToast)}>
                           <Play className="w-3 h-3" />
                         </button>

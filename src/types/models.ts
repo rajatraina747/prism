@@ -250,6 +250,9 @@ export interface DownloadItem {
    * gets its own `<destination>/<name>` folder, so `files[].name` (relative
    * to this) must be joined against it, not against settings.destination. */
   outputFolder?: string;
+  /** Torrent only: shares files the user already had. Prism reads them and
+   * does nothing else to them. Rust decides this (own_files.rs), not the page. */
+  ownFiles?: boolean;
 }
 
 /** One peer of a live torrent (Peers tab). Speeds are differenced per poll. */

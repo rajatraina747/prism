@@ -44,6 +44,7 @@ export function folderNeeds(items: DownloadItem[]): FolderNeed[] {
   const needs = new Map<string, FolderNeed>();
   for (const item of items) {
     if (item.status !== 'queued' && item.status !== 'downloading') continue;
+    if (item.ownFiles) continue; // already there
     const folder = item.settings.destination;
     const need = needs.get(folder) ?? { folder, bytes: 0, merge: 0, unknown: 0 };
     needs.set(folder, need);

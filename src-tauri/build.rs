@@ -153,6 +153,11 @@ const COMMANDS: &[&str] = &[
     "convert_file",
     "pick_convert_files",
     "convert_source_info",
+    "pick_torrent_source",
+    "make_torrent",
+    "cancel_make_torrent",
+    "save_made_torrent",
+    "share_made_torrent",
     "cancel_convert",
 ];
 

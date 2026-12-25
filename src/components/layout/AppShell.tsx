@@ -13,6 +13,7 @@ import { setRemoteImagesAllowed } from '@/lib/remote-images';
 import { onNavigateRequest, onAddRequest } from '@/lib/nav-bus';
 import { onStoreProblem, describeStoreProblem } from '@/lib/store-problems';
 import { AddSheet, MOD_KEY } from '@/components/add/AddSheet';
+import { CreateTorrentDialog } from '@/components/add/CreateTorrentDialog';
 import { OutboundLink } from '@/components/common';
 import { toast } from 'sonner';
 import {
@@ -282,6 +283,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
   React.useLayoutEffect(() => { if (mainRef.current) mainRef.current.scrollTop = 0; }, [pathname]);
   const [addOpen, setAddOpen] = React.useState(false);
+  const [creatingTorrent, setCreatingTorrent] = React.useState(false);
   React.useEffect(() => onAddRequest(() => setAddOpen(true)), []);
   // Files opened with Prism from Finder / Explorer (Rust queues them, so a
   // cold start's arrive before this listens).
@@ -340,7 +342,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background">
       <SidebarNav onAdd={() => setAddOpen(true)} />
-      <AddSheet open={addOpen} onOpenChange={setAddOpen} onAdd={addLinks} />
+      <AddSheet open={addOpen} onOpenChange={setAddOpen} onAdd={addLinks} onCreateTorrent={() => setCreatingTorrent(true)} />
+      {creatingTorrent && <CreateTorrentDialog onClose={() => setCreatingTorrent(false)} />}
       {dragging && (
         <div aria-hidden="true" className="fixed inset-0 z-60 pointer-events-none flex items-center justify-center bg-background/70 border-2 border-dashed border-primary/60 rounded-xl m-2">
           <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-card border border-border/60 text-sm font-medium text-primary">
