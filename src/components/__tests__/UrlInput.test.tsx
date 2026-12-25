@@ -1,6 +1,11 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { UrlInput } from '../dashboard/UrlInput';
+
+const readClipboard = vi.fn();
+vi.mock('@/services/ServiceProvider', () => ({ useService: () => ({ readClipboard }) }));
+
+beforeEach(() => { readClipboard.mockReset(); });
 
 describe('UrlInput', () => {
   it('renders the input and buttons', () => {
@@ -69,6 +74,34 @@ describe('UrlInput', () => {
 
     // Multi-URL paste should set the text but NOT auto-submit
     expect(onBatchSubmit).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  // Regression (2026-12-26): navigator.clipboard made WebKit show its own
+  // paste bubble, which crashed the app.
+  it('the Paste button reads through the service, never the web clipboard', async () => {
+    const webRead = vi.fn();
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { readText: webRead } });
+    readClipboard.mockResolvedValue(' https://example.com/video ');
+    const onSubmit = vi.fn();
+    render(<UrlInput onSubmit={onSubmit} />);
+    fireEvent.click(screen.getByText('Paste'));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('https://example.com/video'));
+    expect(webRead).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('the Paste button puts the cursor in the box when there is nothing to read', async () => {
+    const onSubmit = vi.fn();
+    render(<UrlInput onSubmit={onSubmit} />);
+    const input = screen.getByPlaceholderText(/Paste a video URL/i);
+    readClipboard.mockResolvedValue('');
+    fireEvent.click(screen.getByText('Paste'));
+    await waitFor(() => expect(input).toHaveFocus());
+    input.blur();
+    readClipboard.mockRejectedValue(new Error('no text'));
+    fireEvent.click(screen.getByText('Paste'));
+    await waitFor(() => expect(input).toHaveFocus());
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });

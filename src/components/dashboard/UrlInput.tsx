@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback } from 'react';
 import { cn } from '@/lib/utils';
 import { ClipboardPaste, Link2, Loader2, AlertCircle, FileText, ListPlus } from 'lucide-react';
 import { DisabledReason } from '@/components/common/DisabledReason';
+import { useService } from '@/services/ServiceProvider';
 import { t } from '@/i18n';
 
 interface UrlInputProps {
@@ -32,6 +33,7 @@ function extractUrls(text: string): string[] {
 }
 
 export function UrlInput({ onSubmit, onBatchSubmit, isLoading, error, errorHint, errorActions, onErrorClear, clearSignal, hint, aside }: UrlInputProps) {
+  const service = useService();
   const [url, setUrl] = useState('');
   const [isDragOver, setIsDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -56,8 +58,14 @@ export function UrlInput({ onSubmit, onBatchSubmit, isLoading, error, errorHint,
 
   const handlePaste = async () => {
     try {
-      const text = await navigator.clipboard.readText();
-      if (!text) return;
+      // Through the service, never navigator.clipboard: on macOS that makes
+      // WebKit put up its own "Paste" bubble, and WebKit crashed the whole app
+      // while drawing it (2026-12-26).
+      const text = await service.readClipboard();
+      if (!text.trim()) {
+        inputRef.current?.focus();
+        return;
+      }
       const urls = extractUrls(text);
       if (urls.length > 1 && onBatchSubmit) {
         onBatchSubmit(urls);

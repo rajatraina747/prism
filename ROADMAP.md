@@ -100,6 +100,12 @@ From the 2026-12-23 review. The audit gates went in with #49.
   files, and three torrents used them all. Audio first set up in that state
   stays broken until the app restarts, and the video waits for the audio clock.
   Reproduced outside Prism. `file_limit.rs` raises the limit at launch.
+- [x] **The Paste button could crash the app** (2.10.0, macOS 27.4 beta,
+  2026-12-26). It was the one place that read the clipboard through the page
+  (`navigator.clipboard`), so WebKit put up its own "Paste" bubble and crashed
+  looking up that word. Prism had also run out of open files that session,
+  which may be why the lookup failed; not proven. The button now uses the
+  native reader, like the rest of Prism.
 - [x] **Files opened together from different folders lost track.** Resume
   positions, sibling subtitles and Recent files stayed on the first.
   `PlayerState` now remembers the opened-together list, and
