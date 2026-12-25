@@ -196,12 +196,10 @@ Upgrade only to versions at least two weeks old, one major per commit.
 
 - [ ] About window on Windows and Linux, which can't be run from this Mac
   (added in 2.6.4).
-- [ ] `src/components/dashboard/` and `e2e/dashboard.spec.ts` are named after
-  the Dashboard, which merged into Downloads in 2.5.1. Rename them when next
-  touched.
-- [ ] Clean up the remote branches. GitHub has 31 branches already merged into
-  main, plus `debug/linux-appimage`. Its fix landed on main as 84aae7e
-  (byte-identical patch); the rest is a temporary debug workflow.
+- [x] Files still named after the Dashboard, which merged into Downloads in
+  2.5.1: the link box and setup card are in `components/add/`, and their browser
+  tests in `e2e/link-box.spec.ts`.
+- [x] Clean up the remote branches. Everything merged into main is deleted.
 
 ### Player
 

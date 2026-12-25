@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { UrlInput } from '../dashboard/UrlInput';
+import { UrlInput } from '../add/UrlInput';
 
 const readClipboard = vi.fn();
 vi.mock('@/services/ServiceProvider', () => ({ useService: () => ({ readClipboard }) }));
