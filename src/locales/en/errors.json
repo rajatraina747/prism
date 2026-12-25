@@ -13,6 +13,7 @@
   "format": "Try a different quality",
   "checksum": "The file didn't match its expected checksum — retry, or check the checksum you entered",
   "invalidInput": "Check the link and your proxy settings",
+  "badPattern": "Fix or clear the pattern in this subscription's download options, then retry",
   "engineMissing": "Prism's downloader is missing — reinstall Prism",
   "busy": "Prism is busy — try again in a moment",
   "cancelled": "The download was stopped",

@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { SubscriptionsProvider, useSubscriptions } from '../SubscriptionsProvider';
 import { DEFAULT_PREFERENCES, type Subscription } from '@/types/models';
+import { classifyError, type EngineErrorCode } from '@/services/errors';
 
 const sub: Subscription = {
   id: 'c1', url: 'https://www.youtube.com/@whatabout', title: 'Playlist (286 videos)', type: 'channel',
@@ -60,13 +61,14 @@ describe('a subscription check', () => {
   it('a broken pattern fails the check without queueing or marking anything seen', async () => {
     service.fetchRss.mockResolvedValue({ title: 'T', entries: [] });
     service.parsePlaylist.mockResolvedValue({ title: 'T', entries: videos });
-    service.matchTitles.mockRejectedValue({ code: 'invalid_input', summary: "Prism can't read this pattern: unclosed group", retryable: false });
+    service.matchTitles.mockRejectedValue({ code: 'bad_pattern', summary: "Prism can't read this pattern: unclosed group", retryable: false });
     const { result } = renderHook(() => useSubscriptions(), { wrapper });
     act(() => result.current.updateSubscription('c1', { titlePattern: '(' }));
     await act(() => result.current.checkNow('c1'));
     expect(actions.addToQueue).not.toHaveBeenCalled();
     expect(result.current.items[0].seenUrls).toEqual([]);
     expect(result.current.items[0].lastError).toContain('unclosed group');
+    expect(classifyError('', result.current.items[0].lastErrorCode as EngineErrorCode).suggestion).toContain('pattern');
   });
 
   it('a preview queues nothing and marks nothing seen', async () => {

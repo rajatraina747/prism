@@ -267,6 +267,8 @@ decided after 2.7.0.
 - [x] Subscriptions: a per-feed regex filter and a dry run ("Preview these rules").
   The pattern narrows the keywords, runs in Rust (so it cannot hang), and a
   broken one fails the check before anything is marked seen.
+- [ ] A subscription marks a video seen even when the queue refuses it (a
+  download folder Prism isn't allowed to write to), so it is never tried again.
 - [ ] Speed history chart (24h/7d) in the Library's Activity strip.
 - [ ] Capture for unsupported pages (a webview that sniffs media requests).
 - [ ] Safari Web Extension (free to build, needs Xcode).
@@ -325,7 +327,8 @@ decided after 2.7.0.
 As for 2.8.0. Cancel the Mac job, then build at the tag, in a separate worktree:
 
 1. `npm ci`, then `scripts/fetch-sidecars.sh macos --player`.
-2. `CI=true APPLE_SIGNING_IDENTITY=- npx tauri build`, with
+2. `CI=true CARGO_PROFILE_RELEASE_STRIP=false APPLE_SIGNING_IDENTITY=- npx
+   tauri build` (macOS 27's `strip` breaks the compiler's plug-ins), with
    `TAURI_SIGNING_PRIVATE_KEY` and its password set as below. Without
    `RUSTFLAGS="--remap-path-prefix …"` and `CFLAGS`/`CXXFLAGS`
    `-ffile-prefix-map=…` for the home folder and the worktree, their paths end

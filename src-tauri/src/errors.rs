@@ -38,6 +38,8 @@ pub enum ErrorCode {
     Checksum,
     EngineMissing,
     InvalidInput,
+    /// A subscription's title pattern that isn't a valid regular expression.
+    BadPattern,
     Busy,
     Cancelled,
     /// yt-dlp's download archive already lists this video (subscriptions).
