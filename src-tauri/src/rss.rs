@@ -217,13 +217,13 @@ const MAX_PATTERN_BYTES: usize = 1 << 20;
 #[tauri::command]
 pub fn match_titles(pattern: String, titles: Vec<String>) -> Result<Vec<bool>, PrismError> {
     if pattern.chars().count() > MAX_PATTERN_CHARS {
-        return Err(PrismError::new(ErrorCode::InvalidInput, format!("The pattern is longer than {MAX_PATTERN_CHARS} characters")));
+        return Err(PrismError::new(ErrorCode::BadPattern, format!("The pattern is longer than {MAX_PATTERN_CHARS} characters")));
     }
     let regex = regex::RegexBuilder::new(&pattern)
         .case_insensitive(true)
         .size_limit(MAX_PATTERN_BYTES)
         .build()
-        .map_err(|e| PrismError::new(ErrorCode::InvalidInput, pattern_problem(&e)))?;
+        .map_err(|e| PrismError::new(ErrorCode::BadPattern, pattern_problem(&e)))?;
     Ok(titles.iter().map(|t| regex.is_match(t)).collect())
 }
 

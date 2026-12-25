@@ -20,7 +20,7 @@ export interface ClassifiedError {
 export type EngineErrorCode =
   | 'network' | 'timeout' | 'auth' | 'cookies_blocked' | 'geo' | 'unavailable' | 'rate_limited'
   | 'forbidden' | 'disk_full' | 'permission' | 'not_found' | 'unsupported'
-  | 'format' | 'checksum' | 'engine_missing' | 'invalid_input' | 'busy'
+  | 'format' | 'checksum' | 'engine_missing' | 'invalid_input' | 'bad_pattern' | 'busy'
   | 'cancelled' | 'already_downloaded' | 'unknown';
 
 /** A structured error from Rust: what commands reject with and what
@@ -76,6 +76,7 @@ const BY_CODE: Partial<Record<EngineErrorCode, ClassifiedError>> = {
   not_found: LINK_UNSUPPORTED,
   checksum: { category: 'unknown', suggestion: t('errors.checksum'), action: 'retry' },
   invalid_input: { category: 'parse', suggestion: t('errors.invalidInput'), action: 'none' },
+  bad_pattern: { category: 'parse', suggestion: t('errors.badPattern'), action: 'none' },
   engine_missing: { category: 'unknown', suggestion: t('errors.engineMissing'), action: 'none' },
   busy: { category: 'unknown', suggestion: t('errors.busy'), action: 'retry' },
   cancelled: { category: 'unknown', suggestion: t('errors.cancelled'), action: 'retry' },

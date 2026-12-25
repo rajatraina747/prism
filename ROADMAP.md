@@ -13,9 +13,9 @@ such as `REVIEW 2026-09-26 M4` refer to findings in those reviews.
 
 ## Status
 
-- **Latest release:** v2.8.1 (2026-12-24): the free-space forecast, and the
-  last small bugs and interface items from the 2026-12-23 review. Earlier
-  releases are summarised in [History](#history).
+- **Latest release:** v2.9.0: subscription title patterns and the rules
+  preview, smaller crash reports, and most libraries brought up to date.
+  Earlier releases are summarised in [History](#history).
 - **Not tried by hand yet:** the Convert dialog, Locate, Check sign-in with a
   signed-in browser, the torrent limit with real torrents, and converting on
   Windows or Linux.
@@ -267,6 +267,8 @@ decided after 2.7.0.
 - [x] Subscriptions: a per-feed regex filter and a dry run ("Preview these rules").
   The pattern narrows the keywords, runs in Rust (so it cannot hang), and a
   broken one fails the check before anything is marked seen.
+- [x] A video the queue refuses (a download folder Prism isn't allowed to write
+  to) stays unseen, so its subscription tries it again.
 - [ ] Speed history chart (24h/7d) in the Library's Activity strip.
 - [ ] Capture for unsupported pages (a webview that sniffs media requests).
 - [ ] Safari Web Extension (free to build, needs Xcode).
@@ -325,7 +327,8 @@ decided after 2.7.0.
 As for 2.8.0. Cancel the Mac job, then build at the tag, in a separate worktree:
 
 1. `npm ci`, then `scripts/fetch-sidecars.sh macos --player`.
-2. `CI=true APPLE_SIGNING_IDENTITY=- npx tauri build`, with
+2. `CI=true CARGO_PROFILE_RELEASE_STRIP=false APPLE_SIGNING_IDENTITY=- npx
+   tauri build` (macOS 27's `strip` breaks the compiler's plug-ins), with
    `TAURI_SIGNING_PRIVATE_KEY` and its password set as below. Without
    `RUSTFLAGS="--remap-path-prefix …"` and `CFLAGS`/`CXXFLAGS`
    `-ffile-prefix-map=…` for the home folder and the worktree, their paths end
@@ -489,6 +492,9 @@ What shipped is in git and in each release's notes.
 
 **Releases since 2.4:**
 
+- **2.9.0**: subscription title patterns and preview, refused videos tried
+  again, error-only crash reports, Vite 8, Tailwind 4, Sentry 11. Needs macOS
+  13.3: add `depends_on macos: ">= :ventura"` to the cask.
 - **2.8.1** (2026-12-24): the free-space forecast, named actions on Library
   cards, small fixes. Mac files built locally again, so no crash reporting.
 - **2.8.0** (2026-12-24): Convert, sign-in checks, presets, bulk retry and

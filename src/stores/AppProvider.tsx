@@ -47,6 +47,8 @@ function reportQueueError(e: unknown) {
 interface QueueActions {
   items: DownloadItem[];
   addToQueue: (item: DownloadItem) => void;
+  /** The same, for a caller that has to know: rejects when Rust refuses it. */
+  tryAddToQueue: (item: DownloadItem) => Promise<void>;
   removeFromQueue: (id: string) => void;
   pauseDownload: (id: string) => void;
   resumeDownload: (id: string) => void;
@@ -371,8 +373,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => { stop(); stopRemoved?.(); };
   }, [remote, service]);
 
-  const addToQueue = useCallback((item: DownloadItem) => {
-    diagnostics.log('info', `Added to queue: ${item.metadata.title}`);
+  const tryAddToQueue = useCallback(async (item: DownloadItem) => {
     // Fix the naming rule when the item is queued, so changing the preference
     // later can't rename a download halfway (a resume must find its partial
     // file). The default template leaves naming exactly as it was; torrents
@@ -386,8 +387,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // a category can't move a download that is already under way.
     const category = stamped.settings.categoryId || item.kind === 'convert' ? null : categoryFor(settings.categories, stamped);
     const filed = category ? applyCategory(stamped, category) : stamped;
-    remote.add(filed).catch(e => toast.error(t('notices.addFailed', { title: item.metadata.title, error: errorText(e).message })));
+    await remote.add(filed);
+    diagnostics.log('info', `Added to queue: ${item.metadata.title}`);
   }, [settings.filenameTemplate, settings.categories, remote]);
+
+  const addToQueue = useCallback((item: DownloadItem) => {
+    tryAddToQueue(item).catch(e => toast.error(t('notices.addFailed', { title: item.metadata.title, error: errorText(e).message })));
+  }, [tryAddToQueue]);
 
   const removeFromQueue = useCallback((id: string) => {
     remote.remove(id).catch(reportQueueError);
@@ -580,12 +586,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [settings, updatePreference, resetToDefaults, importSettings],
   );
   const queueActions = useMemo(
-    () => ({ addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, retryInFolder, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine }),
-    [addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, retryInFolder, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine],
+    () => ({ addToQueue, tryAddToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, retryInFolder, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine }),
+    [addToQueue, tryAddToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, retryInFolder, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine],
   );
   const queueValue = useMemo(
-    () => ({ items: queue, addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, retryInFolder, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine }),
-    [queue, addToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, retryInFolder, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine],
+    () => ({ items: queue, addToQueue, tryAddToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, retryInFolder, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine }),
+    [queue, addToQueue, tryAddToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, retryInFolder, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine],
   );
   const historyValue = useMemo(
     () => ({ items: history, removeFromHistory, removeManyFromHistory, restoreHistory, relocateHistory, importHistory, clearHistory }),
