@@ -437,7 +437,7 @@ export interface AppPreferences {
   // Re-encode VP9/AV1/Opus MP4 downloads to H.264/AAC so QuickTime, iMessage
   // and iOS open them. Read Rust-side; unset means on for macOS, off elsewhere.
   applePlayable?: boolean;
-  // First-run setup card on the Dashboard (destination, ffmpeg, cookies).
+  // First-run setup card on Downloads (destination, ffmpeg, cookies).
   setupCardDismissed: boolean;
   // Torrent seeding: what to do once a torrent finishes downloading.
   // 'stop' = stop uploading immediately, 'ratio' = seed until share ratio 1.0

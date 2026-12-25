@@ -195,7 +195,7 @@ export function entryToDownloadItem(
       useArchive: true,
     },
     // An RSS enclosure can be a magnet or a plain file rather than a page, so
-    // the engine is chosen from the URL — with the same rule the Dashboard
+    // the engine is chosen from the URL — with the same rule Downloads
     // uses, so a feed link and a pasted link behave identically. Channel feeds
     // classify as 'http' and go to yt-dlp exactly as before.
     kind,

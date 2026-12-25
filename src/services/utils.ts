@@ -148,7 +148,7 @@ export function isFormatlessLookup(metadata: { formats: unknown[]; mediaKey?: st
  *
  * Composed from the two predicates above rather than re-deriving the rules, so
  * a magnet arriving in an RSS enclosure is classified exactly the way the same
- * magnet pasted into the Dashboard is. A second, subtly different rule here is
+ * magnet pasted into Downloads is. A second, subtly different rule here is
  * how feeds would start behaving differently from hand-added links. */
 export function classifyLink(url: string): DownloadKind {
   if (isTorrentUrl(url)) return 'torrent';

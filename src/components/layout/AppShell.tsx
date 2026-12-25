@@ -193,7 +193,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const navigateRef = React.useRef(navigate);
   React.useLayoutEffect(() => { navigateRef.current = navigate; }, [navigate]);
 
-  // Deep links can arrive on any page; buffer them and jump to the Dashboard,
+  // Deep links can arrive on any page; buffer them and jump to Downloads,
   // which drains the buffer and submits the URL (after confirming, for links
   // from outside the app).
   React.useEffect(() => service.onDeepLink((url, origin) => {
