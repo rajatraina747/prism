@@ -205,6 +205,36 @@ fn file_name_of(url: &str) -> String {
         .unwrap_or_else(|| "Untitled".to_string())
 }
 
+/// The longest title pattern taken, and the most memory one may compile to.
+const MAX_PATTERN_CHARS: usize = 500;
+const MAX_PATTERN_BYTES: usize = 1 << 20;
+
+/// Which of these titles a subscription's pattern matches, ignoring case.
+///
+/// Here rather than in the page because the titles are strangers' text: a
+/// browser's regular expressions can take exponential time on the wrong pair
+/// of pattern and title and freeze the window, and this engine can't.
+#[tauri::command]
+pub fn match_titles(pattern: String, titles: Vec<String>) -> Result<Vec<bool>, PrismError> {
+    if pattern.chars().count() > MAX_PATTERN_CHARS {
+        return Err(PrismError::new(ErrorCode::InvalidInput, format!("The pattern is longer than {MAX_PATTERN_CHARS} characters")));
+    }
+    let regex = regex::RegexBuilder::new(&pattern)
+        .case_insensitive(true)
+        .size_limit(MAX_PATTERN_BYTES)
+        .build()
+        .map_err(|e| PrismError::new(ErrorCode::InvalidInput, pattern_problem(&e)))?;
+    Ok(titles.iter().map(|t| regex.is_match(t)).collect())
+}
+
+/// The last line of the engine's message says what is wrong ("error: unclosed
+/// group"); the rest draws the pattern in fixed-width text.
+fn pattern_problem(e: &regex::Error) -> String {
+    let text = e.to_string();
+    let last = text.lines().last().unwrap_or_default().trim().trim_start_matches("error: ").to_string();
+    format!("Prism can't read this pattern: {last}")
+}
+
 #[tauri::command]
 pub async fn rss_fetch(
     app: AppHandle,
@@ -379,5 +409,28 @@ mod tests {
             let proxy = reqwest::Proxy::all(&accepted).unwrap_or_else(|e| panic!("{raw}: {e}"));
             reqwest::Client::builder().proxy(proxy).build().unwrap_or_else(|e| panic!("{raw}: {e}"));
         }
+    }
+
+    #[test]
+    fn title_patterns_ignore_case_and_answer_in_order() {
+        let titles = ["Episode 12: Rust", "Trailer", "EPISODE 3"].map(String::from).to_vec();
+        assert_eq!(match_titles(r"^episode \d+".into(), titles).unwrap(), [true, false, true]);
+    }
+
+    #[test]
+    fn a_broken_or_huge_title_pattern_is_refused_with_a_reason() {
+        let refused = |p: &str| match_titles(p.into(), vec!["x".into()]).unwrap_err().summary;
+        assert_eq!(refused("(abc"), "Prism can't read this pattern: unclosed group");
+        assert!(refused("(?!x)y").contains("look-around"), "{}", refused("(?!x)y"));
+        assert!(refused(r"\w{1000}{1000}").contains("size limit"), "{}", refused(r"\w{1000}{1000}"));
+        assert!(refused(&"a".repeat(MAX_PATTERN_CHARS + 1)).contains("longer than"));
+    }
+
+    // The pattern that hangs a browser on this title.
+    #[test]
+    fn a_title_pattern_cannot_hang() {
+        let started = std::time::Instant::now();
+        assert_eq!(match_titles("^(a+)+$".into(), vec![format!("{}!", "a".repeat(5000))]).unwrap(), [false]);
+        assert!(started.elapsed() < Duration::from_secs(2));
     }
 }

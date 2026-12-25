@@ -264,7 +264,9 @@ decided after 2.7.0.
 - [ ] Sequential "watch while downloading" per torrent. librqbit has no piece
   priorities yet; the stream already prioritizes what it reads.
 - [ ] Copy magnet / source link from the Library row menu.
-- [ ] Subscriptions: a per-feed regex filter and a dry run.
+- [x] Subscriptions: a per-feed regex filter and a dry run ("Preview these rules").
+  The pattern narrows the keywords, runs in Rust (so it cannot hang), and a
+  broken one fails the check before anything is marked seen.
 - [ ] Speed history chart (24h/7d) in the Library's Activity strip.
 - [ ] Capture for unsupported pages (a webview that sniffs media requests).
 - [ ] Safari Web Extension (free to build, needs Xcode).

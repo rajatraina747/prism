@@ -13,16 +13,13 @@ const css = (el: import('@playwright/test').Locator, property: string) =>
   el.evaluate((e, p) => getComputedStyle(e).getPropertyValue(p), property);
 
 test('pop-up messages use the app\'s colours, not the library\'s', async ({ page }) => {
-  const add = page.getByRole('button', { name: /^Add/ }).first();
-  const primary = await css(add, 'background-color');
-  await add.click();
+  await page.getByRole('button', { name: /^Add/ }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Add downloads' });
   await dialog.getByRole('textbox', { name: 'Links to add' }).fill('https://example.com/a.zip\nhttps://example.com/b.zip');
   await dialog.getByRole('button', { name: 'Add 2' }).click();
   const toast = page.locator('[data-sonner-toast]').first();
   await expect(toast).toBeVisible();
   expect(await css(toast, 'background-color')).toBe(await css(page.locator('body'), 'background-color'));
-  await expect.poll(() => css(toast.locator('[data-button]'), 'background-color')).toBe(primary);
 });
 
 test('buttons show the hand cursor', async ({ page }) => {

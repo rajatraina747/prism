@@ -464,6 +464,12 @@ export class MockPrismService implements IPrismService {
     return { title: `${host} feed`, entries };
   }
 
+  async matchTitles(pattern: string, titles: string[]): Promise<boolean[]> {
+    // The browser's engine will do for made-up titles; the app uses Rust's.
+    const regex = new RegExp(pattern, 'i');
+    return titles.map(title => regex.test(title));
+  }
+
   async diskSpace(folders: string[]): Promise<(DiskSpace | null)[]> {
     // One roomy disk; /full/ is for trying the "won't all fit" warning.
     return folders.map(f => (f.startsWith('/full/') ? { disk: 'full', freeBytes: 2e9 } : { disk: 'home', freeBytes: 128_849_018_880 }));

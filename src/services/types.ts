@@ -200,6 +200,9 @@ export interface IPrismService {
    * Returns the same shape as `parsePlaylist` so subscription checking doesn't
    * have to care which fetcher ran. */
   fetchRss(url: string, limit?: number): Promise<PlaylistInfo>;
+  /** Which titles a subscription's pattern matches, in order, ignoring case.
+   * Rejects with a readable reason when the pattern is broken. */
+  matchTitles(pattern: string, titles: string[]): Promise<boolean[]>;
 
   /** Register the user's global hotkeys, replacing whatever was registered
    * before. Rejects with the first accelerator the OS wouldn't give us —

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { betterTitle, diffFeed, entryToDownloadItem, entryMatches, likelyFeedType, feedEntryAllowed, sameSiteAsSubscription, feedShowsNothingNew, youtubeVideoId, FULL_CHECK_EVERY_MS } from '../subscription-check';
+import { betterTitle, diffFeed, entryToDownloadItem, entryMatches, judgeEntry, likelyFeedType, feedEntryAllowed, sameSiteAsSubscription, feedShowsNothingNew, youtubeVideoId, FULL_CHECK_EVERY_MS } from '../subscription-check';
 import type { Subscription, PlaylistEntry, AppPreferences } from '@/types/models';
 import { DEFAULT_PREFERENCES } from '@/types/models';
 
@@ -330,5 +330,28 @@ describe('betterTitle', () => {
     expect(betterTitle('Playlist (286 videos)', 'Playlist (100 videos)')).toBe('Playlist (286 videos)');
     expect(betterTitle('Playlist (286 videos)', ' ')).toBe('Playlist (286 videos)');
     expect(betterTitle('My talks', 'Talks Channel')).toBe('My talks');
+  });
+});
+
+describe('a title pattern', () => {
+  const sub = makeSub({ titlePattern: '^Episode', includeKeywords: ['rust', 'news'], excludeKeywords: ['trailer'] });
+  const titles = new Set(['Episode 1: Rust', 'Episode 2: Rust trailer', 'Episode 3']);
+
+  it('narrows the keywords rather than replacing them, and says which rule decided', () => {
+    const judge = (title: string) => judgeEntry(sub, entry('https://y/1', title), titles);
+    expect(judge('Episode 1: Rust')).toBe('wanted');
+    expect(judge('Episode 2: Rust trailer')).toBe('excluded');
+    expect(judge('Episode 3')).toBe('notIncluded');
+    expect(judge('News special')).toBe('pattern');
+  });
+
+  it('takes nothing when nobody said what the pattern matches', () => {
+    expect(entryMatches(makeSub({ titlePattern: '.' }), entry('https://y/1', 'Anything'))).toBe(false);
+  });
+
+  it('marks what it turns down as seen', () => {
+    const { newEntries, seenUrls } = diffFeed(makeSub({ titlePattern: '^A' }), [entry('https://y/a', 'A'), entry('https://y/b', 'B')], new Set(['A']));
+    expect(newEntries.map(e => e.title)).toEqual(['A']);
+    expect(seenUrls).toEqual(['https://y/a', 'https://y/b']);
   });
 });

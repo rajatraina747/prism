@@ -144,6 +144,7 @@ const COMMANDS: &[&str] = &[
     "storage_summary",
     "move_to_trash",
     "rss_fetch",
+    "match_titles",
     "set_shortcuts",
     "set_progress",
     "index_download",

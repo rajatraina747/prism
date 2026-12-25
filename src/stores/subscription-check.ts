@@ -69,16 +69,25 @@ export function feedShowsNothingNew(sub: Subscription, feed: PlaylistEntry[], no
  * Exclude beats include: someone who writes both means "these, but never
  * those". An empty include list means everything, rather than nothing, since
  * that is what a subscription with no rules has always meant. */
-export function entryMatches(sub: Subscription, entry: PlaylistEntry): boolean {
+export function entryMatches(sub: Subscription, entry: PlaylistEntry, patternTitles?: ReadonlySet<string>): boolean {
+  return judgeEntry(sub, entry, patternTitles) === 'wanted';
+}
+
+/** Why a video would be taken or left, for the preview. */
+export type Verdict = 'wanted' | 'excluded' | 'notIncluded' | 'pattern';
+
+/** `patternTitles`: the titles Rust said the subscription's pattern matches.
+ * Without them a subscription that has a pattern takes nothing, rather than
+ * everything the pattern was there to keep out. */
+export function judgeEntry(sub: Subscription, entry: PlaylistEntry, patternTitles?: ReadonlySet<string>): Verdict {
   const clean = (words?: string[]) =>
     (words ?? []).map(w => w.trim().toLowerCase()).filter(Boolean);
   const include = clean(sub.includeKeywords);
   const exclude = clean(sub.excludeKeywords);
-  if (include.length === 0 && exclude.length === 0) return true;
-
   const haystack = `${entry.title}\n${entry.url}`.toLowerCase();
-  if (exclude.some(word => haystack.includes(word))) return false;
-  return include.length === 0 || include.some(word => haystack.includes(word));
+  if (exclude.some(word => haystack.includes(word))) return 'excluded';
+  if (include.length > 0 && !include.some(word => haystack.includes(word))) return 'notIncluded';
+  return sub.titlePattern && !patternTitles?.has(entry.title) ? 'pattern' : 'wanted';
 }
 
 /** Entries in the feed that this subscription hasn't seen yet, plus the
@@ -88,10 +97,10 @@ export function entryMatches(sub: Subscription, entry: PlaylistEntry): boolean {
  * the rules reject is still *seen*. Otherwise every poll would reconsider it
  * forever, and loosening the rules later would suddenly download a channel's
  * whole back catalogue. */
-export function diffFeed(sub: Subscription, feed: PlaylistEntry[]): SubscriptionCheckResult {
+export function diffFeed(sub: Subscription, feed: PlaylistEntry[], patternTitles?: ReadonlySet<string>): SubscriptionCheckResult {
   const seen = new Set(sub.seenUrls);
   const pending = new Set(feed.filter(notYetDownloadable).map(e => e.url));
-  const newEntries = feed.filter(e => !seen.has(e.url) && !pending.has(e.url) && entryMatches(sub, e));
+  const newEntries = feed.filter(e => !seen.has(e.url) && !pending.has(e.url) && entryMatches(sub, e, patternTitles));
   // Feed order first (newest first), then previously-seen URLs, capped. A
   // premiere or live stream stays out, so it is new again once it has aired.
   const merged = [
