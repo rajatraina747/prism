@@ -57,6 +57,8 @@ const COMMANDS: &[&str] = &[
     "store_load",
     "store_update_history",
     "store_save_doc",
+    "speed_history",
+    "speed_history_clear",
     "queue_snapshot",
     "queue_add",
     "queue_remove",

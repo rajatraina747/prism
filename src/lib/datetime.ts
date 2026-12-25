@@ -25,6 +25,10 @@ function shown(at: Date, options: Intl.DateTimeFormatOptions): string {
 export const formatDate = (iso: string) => shown(new Date(iso), { dateStyle: 'medium' });
 export const formatDateTime = (iso: string) => shown(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
 
+/** A stretch of time as one phrase: "3:15 – 3:30 PM", or with its day. */
+export const formatTimeRange = (from: Date, to: Date, withDay = false) =>
+  new Intl.DateTimeFormat(undefined, { ...(withDay && { weekday: 'short' }), hour: 'numeric', minute: '2-digit' }).formatRange(from, to);
+
 /** A statistics bucket, "2026-11-24" or "2026-11". Those are local days;
  * `new Date` would read them as UTC and show the day before in the Americas. */
 export function formatBucket(key: string): string {

@@ -247,6 +247,7 @@ pub fn start(app: &AppHandle) {
             }
             archive_due(&app).await;
             flush(&app).await;
+            sample_speed(&app).await;
             tokio::time::sleep(FLUSH_EVERY).await;
         }
     });
@@ -969,6 +970,19 @@ async fn flush(app: &AppHandle) {
     if save {
         let handle = app.clone();
         let _ = tauri::async_runtime::spawn_blocking(move || persist(&handle)).await;
+    }
+}
+
+/// Feed the speed history (speed.rs), about once a second.
+async fn sample_speed(app: &AppHandle) {
+    if !crate::speed::sample_due() {
+        return;
+    }
+    let Some(state) = manager(app) else { return };
+    let speed = crate::speed::total(&state.lock().items);
+    if crate::speed::sample(speed) {
+        let handle = app.clone();
+        let _ = tauri::async_runtime::spawn_blocking(move || crate::speed::save(&handle)).await;
     }
 }
 

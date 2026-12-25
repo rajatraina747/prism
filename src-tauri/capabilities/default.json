@@ -55,6 +55,8 @@
     "allow-store-load",
     "allow-store-update-history",
     "allow-store-save-doc",
+    "allow-speed-history",
+    "allow-speed-history-clear",
     "allow-queue-snapshot",
     "allow-queue-add",
     "allow-queue-remove",

@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS queue (id TEXT PRIMARY KEY, position INTEGER NOT NULL
 CREATE TABLE IF NOT EXISTS history (id TEXT PRIMARY KEY, completed_at TEXT NOT NULL, data TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS history_by_time ON history (completed_at DESC);
 CREATE TABLE IF NOT EXISTS docs (name TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS speed (at INTEGER PRIMARY KEY, bytes REAL NOT NULL, secs REAL NOT NULL, peak REAL NOT NULL);
 ";
 
 /// Documents kept whole (small, and read and written as one).

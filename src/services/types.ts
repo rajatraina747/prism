@@ -2,6 +2,7 @@ import type { CookieBrowser, MediaMetadata, DownloadItem, HistoryItem, AppPrefer
 
 export type { ConvertPreset };
 import type { EngineError } from '@/services/errors';
+import type { SpeedSample } from '@/stores/speed-history';
 
 export interface SourceInfo {
   /** 0 when the file doesn't say. */
@@ -175,6 +176,9 @@ export interface IPrismService {
   /** Ask where a missing Library file went. Null when cancelled; rejects when
    *  the file chosen can't stand in for it. */
   locateDownload(missing: string): Promise<string | null>;
+  /** The last week's download speed in 15-minute buckets, oldest first. */
+  speedHistory(): Promise<SpeedSample[]>;
+  clearSpeedHistory(): Promise<void>;
   /** Show a dialog for files to convert. Rust remembers what was chosen;
    *  empty when cancelled. */
   pickConvertFiles(): Promise<{ path: string; title: string }[]>;

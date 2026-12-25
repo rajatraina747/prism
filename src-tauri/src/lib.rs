@@ -34,6 +34,7 @@ mod queue_rules;
 mod rss;
 mod shortcuts;
 mod spawn;
+mod speed;
 mod store;
 mod stream_server;
 mod template;
@@ -2835,6 +2836,8 @@ pub fn run() {
             store::store_load,
             store::store_update_history,
             store::store_save_doc,
+            speed::speed_history,
+            speed::speed_history_clear,
             queue::queue_snapshot,
             queue::queue_add,
             queue::queue_remove,
@@ -2971,6 +2974,7 @@ pub fn run() {
                 // The queue's last few seconds of progress, now that a save
                 // writes only what changed (P-1).
                 queue::save_on_exit(app);
+                speed::save(app);
             }
         });
 }
