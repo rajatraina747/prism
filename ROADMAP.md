@@ -13,12 +13,9 @@ such as `REVIEW 2026-09-26 M4` refer to findings in those reviews.
 
 ## Status
 
-- **Latest release:** v2.8.0 (2026-12-24): Convert, sign-in checks, presets,
-  bulk retry and edit, locating missing files, saving on quit. Earlier releases
-  are summarised in [History](#history).
-- **Releasing next:** 2.8.1 (the free-space forecast, and the last small bugs
-  and interface items from the 2026-12-23 review). `RELEASE_NOTES.md`
-  describes it.
+- **Latest release:** v2.8.1 (2026-12-24): the free-space forecast, and the
+  last small bugs and interface items from the 2026-12-23 review. Earlier
+  releases are summarised in [History](#history).
 - **Not tried by hand yet:** the Convert dialog, Locate, Check sign-in with a
   signed-in browser, the torrent limit with real torrents, and converting on
   Windows or Linux.
@@ -148,7 +145,8 @@ Virtualization holds, and progress events are batched every 250 ms in Rust.
 "Progress in its own store" stays shelved.
 
 - [x] **The demo's mock service loaded with the desktop app.** It's its own
-  chunk now, fetched only by the web demo.
+  chunk now, fetched only by the web demo. (`services/index.ts` re-exported it
+  until the Vite 8 upgrade, whose warning caught that.)
 - [x] **A pointless dynamic import** of `@/lib/nav-bus`, which Vite warned
   about on every build.
 
@@ -156,11 +154,14 @@ Virtualization holds, and progress events are batched every 250 ms in Rust.
 
 Upgrade only to versions at least two weeks old, one major per commit.
 
-- [ ] **Majors behind:** Vite 5 → 8, Vitest 3 → 5, Tailwind 3 → 4, ESLint 9 →
-  10, TypeScript 5.8 → 7, lucide-react 0.462 → 1.x, sonner 1 → 2,
-  tailwind-merge 2 → 3, @sentry/react 10 → 11, i18next 26 → 27. Vite first:
-  esbuild ≤0.24.2 lets websites read the dev server (dev only; the dev server
-  is on loopback since 2.6).
+- [x] **Vite 5 → 8 and Vitest 3 → 5**, together because each needs the other,
+  with `@vitejs/plugin-react` in place of the SWC one. This drops the old
+  esbuild that let websites read the dev server. 36 screens compared before
+  and after: no visible change. `src/test/jest-dom.d.ts` can go once jest-dom
+  is on a version that knows Vitest 5.
+- [ ] **Majors behind:** Tailwind 3 → 4, ESLint 9 → 10, TypeScript 5.8 → 7,
+  lucide-react 0.462 → 1.x, sonner 1 → 2, tailwind-merge 2 → 3, @sentry/react
+  10 → 11, i18next 26 → 27.
 - [ ] **Minors behind:** Tauri 2.12 → 2.13 (the npm `@tauri-apps/api` and the
   `tauri` crate must move together), the Tauri plugins, Radix and
   @tanstack/react-virtual.
@@ -478,6 +479,8 @@ What shipped is in git and in each release's notes.
 
 **Releases since 2.4:**
 
+- **2.8.1** (2026-12-24): the free-space forecast, named actions on Library
+  cards, small fixes. Mac files built locally again, so no crash reporting.
 - **2.8.0** (2026-12-24): Convert, sign-in checks, presets, bulk retry and
   edit, locating missing files, saving on quit. Its Mac files were built
   locally, so that build has no opt-in crash reporting.
