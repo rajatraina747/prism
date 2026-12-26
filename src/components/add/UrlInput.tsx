@@ -106,7 +106,11 @@ export function UrlInput({ onSubmit, onBatchSubmit, isLoading, error, errorHint,
   }, [handleFileRead]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') handleSubmit();
+    if (e.key !== 'Enter') return;
+    // This press ends here. A question the link opens takes the focus at once,
+    // and its first button was pressed by the same Enter.
+    e.preventDefault();
+    handleSubmit();
   };
 
   // Detect multi-line paste in input — just set text, don't auto-submit

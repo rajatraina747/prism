@@ -484,6 +484,12 @@ export function AddPanel() {
 
   handleBatchSubmitRef.current = handleBatchSubmit;
 
+  const pickFromList = (which: 'videoUrl' | 'playlistUrl') => {
+    if (!listChoice) return; // pressed again while the question closes
+    setListChoice(null);
+    handleUrlSubmitRef.current(listChoice[which]);
+  };
+
   return (
     <div className="mb-4">
 
@@ -602,21 +608,13 @@ export function AddPanel() {
           </DialogHeader>
           <div className="flex flex-col gap-2 pt-1">
             <button
-              onClick={() => {
-                const target = listChoice!.videoUrl;
-                setListChoice(null);
-                handleUrlSubmitRef.current(target);
-              }}
+              onClick={() => pickFromList('videoUrl')}
               className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors active:scale-[0.98]"
             >
               <Film className="w-3.5 h-3.5" /> {t('add.panel.justThis')}
             </button>
             <button
-              onClick={() => {
-                const target = listChoice!.playlistUrl;
-                setListChoice(null);
-                handleUrlSubmitRef.current(target);
-              }}
+              onClick={() => pickFromList('playlistUrl')}
               className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors active:scale-[0.98]"
             >
               <ListMusic className="w-3.5 h-3.5" /> {t('add.panel.wholePlaylist')}
