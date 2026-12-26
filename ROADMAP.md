@@ -16,10 +16,10 @@ such as `REVIEW 2026-09-26 M4` refer to findings in those reviews.
 - **Latest release:** v2.11.0: Smart mode, making and sharing your own
   torrents, and fixes for the frozen player and the Paste button crash.
   Earlier releases are summarised in [History](#history).
-- **Not tried by hand yet:** the Convert dialog, Locate, Check sign-in with a
-  signed-in browser, the torrent limit with real torrents, converting on
-  Windows or Linux, and in a packaged app the frozen-player and Paste button
-  fixes.
+- **Not tried by hand yet:** the Convert dialog, Locate for a torrent with
+  several files, Check sign-in with a signed-in browser, the torrent limit with
+  real torrents, converting on Windows or Linux, and in a packaged app the
+  frozen-player and Paste button fixes.
 
 Last full review: **2026-12-23**, of code, screens, performance, dependencies
 and housekeeping. No High or Critical findings. Rust still owns every trust
@@ -65,7 +65,6 @@ Open work only. What's finished is in git, in each release's notes and under
   made while extra trackers are set; one added from elsewhere isn't covered.
 - [ ] Subscriptions use the default audio quality; there is no choice per
   subscription.
-- [ ] Locate can't find a multi-file torrent's folder.
 - [ ] The free-space warning doesn't cover the disk "Move completed" sends
   files to.
 - [ ] The About window hasn't been tried on Windows or Linux, which can't be
@@ -265,6 +264,10 @@ Why things are the way they are, where the code alone doesn't say.
 
 - A blocked cookie store (`cookies_blocked`, Safari without Full Disk Access)
   is not a sign-in wall, and has its own code and button.
+- Locate records the files it recognises in the folder the user picks, never
+  the folder (`locate.rs`): a recorded folder can be trashed whole, and this one
+  may hold anything. A Library row with several files and no `filePath` is one
+  of these.
 - A subscription's pattern runs in Rust, so it can't hang. A broken one fails
   the check before anything is marked seen, and a video the queue refuses stays
   unseen.

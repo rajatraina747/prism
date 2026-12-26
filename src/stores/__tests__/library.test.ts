@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sortHistory, gridColumns, trashTarget, baseName } from '../library';
+import { sortHistory, gridColumns, ownPaths, trashTarget, relocated, baseName } from '../library';
 import type { HistoryItem } from '@/types/models';
 
 function item(partial: {
@@ -105,7 +105,7 @@ describe('trashTarget', () => {
   };
 
   it('takes a downloaded file', () => {
-    expect(trashTarget(row({ filePath: `${dest}/clip.mp4` }))).toEqual({ path: `${dest}/clip.mp4`, folder: false });
+    expect(trashTarget(row({ filePath: `${dest}/clip.mp4` }))).toEqual({ paths: [`${dest}/clip.mp4`], folder: false });
   });
 
   // Regression (REVIEW 2026-09-23 B-3): a single-file torrent recorded the
@@ -119,8 +119,15 @@ describe('trashTarget', () => {
   it("takes a multi-file torrent's own folder, and says it is one", () => {
     const own = `${dest}/Pack`;
     const files = [{ name: 'a', size: 1 }, { name: 'b', size: 1 }];
-    expect(trashTarget(row({ outputFolder: own, files }))).toEqual({ path: own, folder: true });
-    expect(trashTarget(row({ filePath: own, outputFolder: own, files }))).toEqual({ path: own, folder: true });
+    expect(trashTarget(row({ filePath: own, outputFolder: own, files }))).toEqual({ paths: [own], folder: true });
+  });
+
+  it('takes only the files of a torrent found again in some other folder', () => {
+    const files = [{ name: 'S1/a.mkv', size: 1 }, { name: 'S1/b.mkv', size: 1 }];
+    expect(trashTarget(row({ outputFolder: '/Volumes/Media/TV', files }))).toEqual({
+      paths: ['/Volumes/Media/TV/S1/a.mkv', '/Volumes/Media/TV/S1/b.mkv'],
+      folder: false,
+    });
   });
 
   it('leaves a single-file output folder alone even when it is not the destination', () => {
@@ -129,6 +136,37 @@ describe('trashTarget', () => {
 
   it('has nothing to take for a row with no path', () => {
     expect(trashTarget(row({}))).toBeUndefined();
+  });
+});
+
+describe('relocated', () => {
+  const found = (...names: string[]) => ({ folder: '/m/Films', files: names.map(name => ({ name, size: 5 })) });
+  const pack = { ...item({ id: 'x' }), filePath: '/d/Pack', outputFolder: '/d/Pack', files: [{ name: 'a.mkv', size: 5 }, { name: 'b.mkv', size: 5 }] };
+
+  it('gives a plain download its new path', () => {
+    const before = { ...item({ id: 'x' }), filePath: '/d/clip.mp4' };
+    expect(relocated(before, found('Clip.mp4'))).toEqual({ ...before, filePath: '/m/Films/Clip.mp4' });
+  });
+
+  // Regression: only `filePath` moved, so the buttons in the row's file list
+  // still looked in the old folder.
+  it("moves a one-file torrent's list along with it", () => {
+    const before = { ...item({ id: 'x' }), filePath: '/d/a.mkv', outputFolder: '/d', files: [{ name: 'a.mkv', size: 5 }] };
+    expect(relocated(before, found('A (2026).mkv'))).toEqual({
+      ...before, filePath: '/m/Films/A (2026).mkv', outputFolder: '/m/Films', files: [{ name: 'A (2026).mkv', size: 5 }],
+    });
+  });
+
+  it("counts a torrent's files as its own, and not the folder they are in", () => {
+    const after = relocated(pack, found('a.mkv', 'Two/b.mkv'));
+    expect(after.filePath).toBeUndefined();
+    expect(ownPaths(after)).toEqual(['/m/Films/a.mkv', '/m/Films/Two/b.mkv']);
+  });
+
+  it('makes a plain file of a torrent with one file left', () => {
+    const after = relocated(pack, found('a.mkv'));
+    expect(after).toMatchObject({ filePath: '/m/Films/a.mkv', files: [{ name: 'a.mkv' }] });
+    expect(trashTarget(after)).toEqual({ paths: ['/m/Films/a.mkv'], folder: false });
   });
 });
 

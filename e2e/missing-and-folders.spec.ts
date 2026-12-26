@@ -34,6 +34,62 @@ test('a missing file can be located, and then plays its part again', async ({ pa
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('prism_history')!)[0].filePath)).toBe('/demo/found/Moved.mkv');
 });
 
+const pack = (over: object = {}) => {
+  const base = row('t', 'Pack', { filePath: '/gone/Pack', outputFolder: '/gone/Pack', files: [{ name: 'ep1.mkv', size: 10 }, { name: 'ep2.mkv', size: 20 }, { name: 'gone.txt', size: 1 }] });
+  return { ...base, metadata: { ...base.metadata, source: { ...base.metadata.source, url: `magnet:?xt=urn:btih:${'a'.repeat(40)}` } }, ...over };
+};
+const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('prism_history')!)[0]);
+
+test("a torrent's files can be located too, and a wrong folder undone", async ({ page }) => {
+  await seed(page, [pack()]);
+  await page.goto('/library');
+  const card = page.getByRole('option', { name: /Pack/ });
+  // Its files are gone, so their list offers nothing that needs them.
+  await card.getByRole('button', { name: /Show the 3 files/ }).click();
+  await expect(page.getByRole('dialog').getByText('ep1.mkv')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open ep1.mkv' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await card.getByRole('button', { name: 'Locate…' }).click();
+  await expect(page.getByText('Found 2 of 3 files for Pack')).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Locate…' })).toHaveCount(0);
+  // Its files, and not the folder they are in now, which may hold others.
+  await expect.poll(async () => { const { filePath, outputFolder, files } = await stored(page); return [filePath, outputFolder, files.length]; })
+    .toEqual([undefined, '/demo/found', 2]);
+  await card.getByRole('button', { name: /Show the 2 files/ }).click();
+  await expect(page.getByRole('button', { name: 'Open ep1.mkv' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(card.getByRole('button', { name: 'Locate…' })).toBeVisible();
+  await expect.poll(async () => { const { filePath, files } = await stored(page); return [filePath, files.length]; }).toEqual(['/gone/Pack', 3]);
+});
+
+// At the narrowest a card gets.
+test("a missing card's buttons stay on one line", async ({ page }) => {
+  await page.setViewportSize({ width: 1230, height: 800 });
+  await seed(page, [pack(), row('a', 'Moved', { filePath: '/gone/Moved.mkv' }), row('b', 'Here')]);
+  await page.goto('/library');
+  const card = page.getByRole('option', { name: /Pack/ });
+  await expect(card.getByRole('button', { name: 'Locate…' })).toBeVisible();
+  expect((await card.boundingBox())!.width).toBeLessThan(240);
+  const boxes = await Promise.all(['Locate…', 'Download again', /More actions/].map(name => card.getByRole('button', { name }).boundingBox()));
+  for (const box of boxes) expect(box!.height).toBeLessThan(28);
+  expect(new Set(boxes.map(b => Math.round(b!.y + b!.height / 2))).size).toBe(1);
+  await expect(card.getByRole('button', { name: /More actions/ })).toBeInViewport({ ratio: 1 });
+});
+
+test('what to do about a failure is never cut off', async ({ page }) => {
+  await seed(page, [row('f', 'No access', {
+    status: 'failed', filePath: undefined,
+    error: { code: 'DOWNLOAD_FAILED', engineCode: 'permission', message: 'Permission denied', category: 'permission', timestamp: '2026-12-23T10:00:00Z' },
+  })]);
+  await page.goto('/');
+  await page.getByRole('tab', { name: /Needs attention/ }).click();
+  const failed = page.getByRole('option', { name: /No access/ });
+  for (const name of ['Choose another folder…', 'Retry']) await expect(failed.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+});
+
 test('selecting in the Library moves nothing', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 700 });
   await seed(page, Array.from({ length: 30 }, (_, i) => row(`h${i}`, `Video ${i}`)));

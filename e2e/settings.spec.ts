@@ -33,6 +33,24 @@ test.describe('Settings', () => {
     await expect(page.getByRole('switch', { name: 'Sound effects' })).toBeVisible();
   });
 
+  // The other tabs' sections stay in the page, hidden, and used to leave their
+  // spacing under the last row.
+  test('every tab has as much room under its last row as above its first', async ({ page }) => {
+    await page.goto('/settings');
+    for (const name of ['General', 'Downloads', 'Torrents', 'Network', 'Privacy & advanced']) {
+      await page.getByRole('tab', { name }).click();
+      const [above, below] = await page.locator('.panel').evaluate(panel => {
+        const box = panel.getBoundingClientRect();
+        const lines: DOMRect[] = [];
+        const range = document.createRange();
+        const texts = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode()) { range.selectNodeContents(texts.currentNode); lines.push(...range.getClientRects()); }
+        return [Math.min(...lines.map(r => r.top)) - box.top, box.bottom - Math.max(...lines.map(r => r.bottom))];
+      });
+      expect(Math.abs(above - below), name).toBeLessThan(6);
+    }
+  });
+
   test('advanced torrent settings are behind a disclosure', async ({ page }) => {
     await page.goto('/settings?section=bittorrent');
     await expect(page.getByRole('switch', { name: 'DHT' })).toHaveCount(0);

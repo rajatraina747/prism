@@ -196,8 +196,11 @@ export default function Settings() {
 
         <div className="flex-1 min-w-0">
           <SettingsQuery.Provider value={query}>
-          <Panel className="animate-fade-in" key={searching ? 'search' : activeSection}>
-            <TabsContent value="downloads" forceMount={searching || undefined} className="mt-0 mb-6 last:mb-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
+          {/* `gap`, not a margin on all but the last section: the other tabs'
+              sections stay in the page hidden, so the last one shown is rarely
+              the last. Less room at the bottom, as rows have their own. */}
+          <Panel className="animate-fade-in flex flex-col gap-6 pb-1.5" key={searching ? 'search' : activeSection}>
+            <TabsContent value="downloads" forceMount={searching || undefined} className="mt-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
               <h2 className="text-sm font-semibold text-foreground mb-2">{t('settings.page.video')}</h2>
               {!ffmpegOk && (
                 <div className="flex items-start gap-2.5 px-3 py-2.5 mb-2 rounded-lg bg-warning/10 border border-warning/25">
@@ -261,7 +264,7 @@ export default function Settings() {
               </SettingGroup>
             </TabsContent>
 
-            <TabsContent value="torrents" forceMount={searching || undefined} className="mt-0 mb-6 last:mb-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
+            <TabsContent value="torrents" forceMount={searching || undefined} className="mt-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
               <h2 className="text-sm font-semibold text-foreground mb-2">{t('settings.page.torrents')}</h2>
               <SettingGroup title={t('settings.page.seeding')}>
                 <SettingRow label={t('settings.page.whenATorrentFinishes')} description={t('settings.page.howLongToKeepUploading')}>
@@ -325,7 +328,7 @@ export default function Settings() {
               </SettingGroup>
             </TabsContent>
 
-            <TabsContent value="downloads" forceMount={searching || undefined} className="mt-0 mb-6 last:mb-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
+            <TabsContent value="downloads" forceMount={searching || undefined} className="mt-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
               <h2 className="text-sm font-semibold text-foreground mb-2">{t('settings.page.speedSchedule')}</h2>
               <SettingGroup title={t('settings.page.queue')}>
                 <SettingRow label={t('settings.page.maxConcurrentDownloads')} description={t('settings.page.videosAndDirectDownloadsRunning')}>
@@ -487,7 +490,7 @@ export default function Settings() {
               </SettingGroup>
             </TabsContent>
 
-            <TabsContent value="network" forceMount={searching || undefined} className="mt-0 mb-6 last:mb-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
+            <TabsContent value="network" forceMount={searching || undefined} className="mt-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
               <h2 className="text-sm font-semibold text-foreground mb-2">{t('settings.page.network')}</h2>
               <SettingGroup title={t('settings.page.connection')}>
                 <SettingRow label={t('settings.page.proxy')} help={HELP.proxy} description={t('settings.page.videoAndDirectDownloadsFeeds')}>
@@ -502,7 +505,7 @@ export default function Settings() {
               </SettingGroup>
             </TabsContent>
 
-            <TabsContent value="downloads" forceMount={searching || undefined} className="mt-0 mb-6 last:mb-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
+            <TabsContent value="downloads" forceMount={searching || undefined} className="mt-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
               <h2 className="text-sm font-semibold text-foreground mb-2">{t('settings.page.storage')}</h2>
               <StorageTile
                 folder={p.defaultSaveFolder}
@@ -703,7 +706,7 @@ export default function Settings() {
               </div>
             </TabsContent>
 
-            <TabsContent value="general" forceMount={searching || undefined} className="mt-0 mb-6 last:mb-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
+            <TabsContent value="general" forceMount={searching || undefined} className="mt-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
               <h2 className="text-sm font-semibold text-foreground mb-2">{t('settings.page.notifications')}</h2>
               <div className="divide-y divide-border/30">
                 <SettingRow label={t('settings.page.showNotifications')} description={t('settings.page.showNotificationsForDownloadEvents')}>
@@ -718,7 +721,7 @@ export default function Settings() {
               </div>
             </TabsContent>
 
-            <TabsContent value="general" forceMount={searching || undefined} className="mt-0 mb-6 last:mb-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
+            <TabsContent value="general" forceMount={searching || undefined} className="mt-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
               <h2 className="text-sm font-semibold text-foreground mb-2">{t('settings.page.appearance')}</h2>
               <div className="divide-y divide-border/30">
                 <SettingRow label={t('settings.page.theme')} description={t('settings.page.applicationColorScheme')}>
@@ -731,7 +734,7 @@ export default function Settings() {
               </div>
             </TabsContent>
 
-            <TabsContent value="general" forceMount={searching || undefined} className="mt-0 mb-6 last:mb-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
+            <TabsContent value="general" forceMount={searching || undefined} className="mt-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
               <h2 className="text-sm font-semibold text-foreground mb-2">{t('settings.page.updates')}</h2>
               <div className="divide-y divide-border/30">
                 <SettingRow label={t('settings.page.autoUpdate')} description={t('settings.page.checkForANewVersion')}>
@@ -861,7 +864,7 @@ export default function Settings() {
               </div>
             </TabsContent>
 
-            <TabsContent value="privacy" forceMount={searching || undefined} className="mt-0 mb-6 last:mb-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
+            <TabsContent value="privacy" forceMount={searching || undefined} className="mt-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
               <h2 className="text-sm font-semibold text-foreground mb-2">{t('settings.page.diagnostics')}</h2>
               <div className="divide-y divide-border/30">
                 <SettingRow label={t('settings.page.logLevel')} description={t('settings.page.verbosityOfDiagnosticLogs')}>
@@ -901,7 +904,7 @@ export default function Settings() {
               </div>
             </TabsContent>
 
-            <TabsContent value="privacy" forceMount={searching || undefined} className="mt-0 mb-6 last:mb-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
+            <TabsContent value="privacy" forceMount={searching || undefined} className="mt-0 [&:not(:has([data-setting-row]))]:data-[searching=true]:hidden" data-searching={searching}>
               <h2 className="text-sm font-semibold text-foreground mb-2">{t('settings.page.aboutLegal')}</h2>
               <div className="space-y-3">
                 <p className="text-xs text-muted-foreground text-pretty leading-relaxed">
