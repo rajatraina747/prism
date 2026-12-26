@@ -23,6 +23,11 @@ function shown(at: Date, options: Intl.DateTimeFormatOptions): string {
 }
 
 export const formatDate = (iso: string) => shown(new Date(iso), { dateStyle: 'medium' });
+/** Where many stand together: "21 Dec", and the year only when it isn't this one. */
+export function formatDay(iso: string, now = new Date()): string {
+  const at = new Date(iso);
+  return at.getFullYear() === now.getFullYear() ? shown(at, { day: 'numeric', month: 'short' }) : formatDate(iso);
+}
 export const formatDateTime = (iso: string) => shown(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
 
 /** A stretch of time as one phrase: "3:15 – 3:30 PM", or with its day. */

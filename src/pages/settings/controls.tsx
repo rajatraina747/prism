@@ -2,8 +2,8 @@ import { SettingsQuery, SettingsGroupTitle, matchesQuery } from './query';
 import React from 'react';
 import type { StorageSummary } from '@/services/types';
 import { CommitInput } from '@/components/common';
+import { Switch } from '@/components/common/Switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
 import { ChevronRight, ChevronDown, HelpCircle } from 'lucide-react';
 import { t, locale } from '@/i18n';
 
@@ -108,25 +108,7 @@ export function Advanced({ children }: { children: React.ReactNode }) {
 }
 
 export function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
-  const a11y = useRowA11y();
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      {...a11y}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        'relative w-9 h-5 rounded-full transition-colors duration-200 active:scale-[0.95]',
-        checked ? 'bg-primary' : 'bg-muted'
-      )}
-    >
-      <div className={cn(
-        'absolute top-0.5 w-4 h-4 rounded-full bg-foreground transition-transform duration-200',
-        checked ? 'translate-x-4' : 'translate-x-0.5'
-      )} />
-    </button>
-  );
+  return <Switch checked={checked} onChange={onChange} {...useRowA11y()} />;
 }
 
 /** What the download folder is holding, above the setting that chooses it.

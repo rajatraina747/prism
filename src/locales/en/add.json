@@ -14,12 +14,9 @@
   "url": {
     "label": "Video URL or magnet link",
     "placeholder": "Paste a video URL or magnet link...",
-    "waitReading": "Wait for this link to finish reading",
-    "importFile": "Import URLs from text file",
-    "alreadyReading": "Already reading this link",
-    "parsing": "Parsing…",
+    "parsing": "Reading the link…",
     "fetch": "Fetch",
-    "supports": "Supports single or multiple URLs · Drag and drop URLs or text files · Paste from clipboard"
+    "clear": "Clear the link"
   },
   "paste": "Paste",
   "pasteFirst": "Paste a link first",
@@ -61,8 +58,6 @@
     "italian": "Italian",
     "russian": "Russian",
     "qualityFormat": "Quality & format",
-    "formatAudio": "{{format}} Audio",
-    "audioHint": "Best quality audio extracted from video · format set in Settings",
     "filename": "Filename",
     "subtitles": "Download subtitles",
     "embedSubs": "Inside the video",
@@ -94,7 +89,7 @@
     "readFailed": "Could not read that link",
     "addedToQueue": "Added to queue: {{title}}",
     "addedTorrent": "Added torrent: {{title}}",
-    "batchProgress": "Parsing batch… {{done}} / {{total}}",
+    "batchProgress": "Reading links: {{done}} of {{total}}",
     "stop": "Stop",
     "addLinks_one": "Add {{count}} link",
     "addLinks_other": "Add {{count}} links",
@@ -125,7 +120,7 @@
   "smart": {
     "label": "Smart mode",
     "hint": "Start downloading links straight away, without asking how",
-    "on": "Links start downloading straight away",
+    "on": "Links start downloading straight away as",
     "description": "Links start downloading straight away, into your default folder, without asking how. Playlists still ask which videos, and torrents which files",
     "as": "Smart mode downloads",
     "asDescription": "Uses the default quality and audio quality below, or one of your presets"

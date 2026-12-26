@@ -180,12 +180,11 @@ export default function Settings() {
               key={s.id}
               value={s.id}
               className={cn(
-                'justify-start gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors',
-                'text-muted-foreground hover:bg-secondary hover:text-secondary-foreground',
-                'data-[state=active]:bg-primary/12 data-[state=active]:text-primary data-[state=active]:shadow-none',
+                'group h-7.5 justify-start gap-2.5 rounded-md px-3 text-muted-foreground hover:bg-secondary',
+                'data-[state=active]:bg-secondary data-[state=active]:text-foreground',
               )}
             >
-              <s.icon className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />
+              <s.icon className="size-4 group-data-[state=active]:text-primary" strokeWidth={1.8} aria-hidden="true" />
               {s.label}
               {s.id === 'general' && engine?.updateAvailable && (
                 <span className="ml-auto w-1.5 h-1.5 rounded-full bg-primary" aria-label={t('settings.page.engineUpdateAvailable')} />
@@ -762,7 +761,7 @@ export default function Settings() {
                             setUpdateState('available');
                           }
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-primary text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors active:scale-[0.97]"
+                        className="px-3 py-1.5 rounded-lg bg-primary-fill text-xs font-medium text-primary-foreground hover:bg-primary-fill/90 transition-colors active:scale-[0.97]"
                       >
                         {t('settings.page.installUpdate')}
                       </button>

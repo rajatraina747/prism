@@ -364,7 +364,7 @@ export default function Subscriptions() {
             <button
               onClick={handleAdd}
               disabled={adding || !url.trim()}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors active:scale-[0.97] disabled:opacity-50"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary-fill text-xs font-medium text-primary-foreground hover:bg-primary-fill/90 transition-colors active:scale-[0.97] disabled:opacity-50"
             >
               {adding ? <Loader2 className="w-3 h-3 animate-spin" /> : <Rss className="w-3 h-3" />}
               {adding ? t('subscriptions.adding') : t('subscriptions.subscribe')}

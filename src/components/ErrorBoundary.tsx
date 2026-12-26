@@ -1,7 +1,9 @@
 import React from 'react';
 import { diagnostics } from '@/services/diagnostics';
 import { reportError } from '@/services/crash-reporting';
-import { AlertCircle, RotateCcw } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
+import { EmptyState } from '@/components/common';
+import { Button } from '@/components/ui/button';
 import { t } from '@/i18n';
 
 interface ErrorBoundaryState {
@@ -31,22 +33,12 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex flex-col items-center justify-center min-h-[300px] p-8 text-center">
-          <div className="mb-4 rounded-2xl bg-destructive/10 p-4">
-            <AlertCircle className="h-8 w-8 text-destructive" strokeWidth={1.5} />
-          </div>
-          <h3 className="text-sm font-medium text-foreground mb-1">{t('common.errorBoundary.title')}</h3>
-          <p className="text-xs text-muted-foreground max-w-[320px] mb-4">
-            {this.state.error?.message || t('common.errorBoundary.fallback')}
-          </p>
-          <button
-            onClick={this.handleReset}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors active:scale-[0.97]"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            {t('common.tryAgain')}
-          </button>
-        </div>
+        <EmptyState
+          icon={AlertCircle}
+          title={t('common.errorBoundary.title')}
+          description={this.state.error?.message || t('common.errorBoundary.fallback')}
+          action={<Button variant="primary" onClick={this.handleReset}>{t('common.tryAgain')}</Button>}
+        />
       );
     }
 

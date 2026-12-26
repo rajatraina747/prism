@@ -14,8 +14,9 @@ import { classifyError, errorText } from './errors';
 
 type Handlers = Parameters<RemoteQueue['subscribe']>[0];
 
-/** How long a finished item stays in the queue before it moves to the Library. */
-const ARCHIVE_AFTER_MS = 300;
+/** How long a finished item stays in the queue before it moves to the Library:
+ * long enough to see it finish. */
+const ARCHIVE_AFTER_MS = 1000;
 
 /** The Library row for a finished queue item. */
 export function historyEntryFor(i: DownloadItem): HistoryItem {

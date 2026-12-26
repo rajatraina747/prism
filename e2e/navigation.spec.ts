@@ -51,7 +51,7 @@ test.describe('Navigation', () => {
 
   test('sidebar shows active state for current route', async ({ page }) => {
     await page.goto('/settings');
-    const settingsLink = page.locator('a[href="/settings"]');
-    await expect(settingsLink).toHaveClass(/text-primary/);
+    await expect(page.locator('a[href="/settings"]')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('aside a[aria-current]')).toHaveCount(1);
   });
 });

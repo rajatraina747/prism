@@ -54,6 +54,18 @@ export function sortHistory(items: HistoryItem[], sort: LibrarySort): HistoryIte
   }
 }
 
+/** The quality that came, and what was asked for when it came out lower.
+ *
+ * A vertical video is named by its short side but recorded by its height, so
+ * "more" than was asked for is what was asked for: 1080p came out 1920 high. */
+export function delivered(item: HistoryItem): { quality: string; asked?: string } | null {
+  const asked = item.settings.format?.resolution || undefined;
+  const got = item.actualHeight;
+  if (got && asked && got < parseInt(asked, 10)) return { quality: `${got}p`, asked };
+  const quality = asked ?? (got ? `${got}p` : undefined);
+  return quality ? { quality } : null;
+}
+
 /** Columns a grid should use for a given width.
  *
  * Kept here rather than in the component so the breakpoints are testable and

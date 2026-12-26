@@ -33,8 +33,8 @@ describe('transfers helpers', () => {
     expect(counts).toEqual({ all: 5, downloading: 1, seeding: 1, paused: 1, queued: 1, errored: 1 });
   });
 
-  it('filters, searches and never shows completed/canceled', () => {
-    expect(visibleTransfers(items, 'all', 'added', '').map(i => i.id)).toEqual(['a', 'b', 'c', 'd', 'f']);
+  it('filters and searches, keeping a finished one in view until it is in the Library', () => {
+    expect(visibleTransfers([...items, item('g', 'canceled')], 'all', 'added', '').map(i => i.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
     expect(visibleTransfers(items, 'errored', 'added', '').map(i => i.id)).toEqual(['d']);
     expect(visibleTransfers(items, 'all', 'added', 'aard').map(i => i.id)).toEqual(['f']);
   });

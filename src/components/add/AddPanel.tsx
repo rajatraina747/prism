@@ -19,8 +19,8 @@ import { referrerFor } from '@/lib/referrers';
 import { COOKIES_SETTINGS_PATH, ENGINE_SETTINGS_PATH } from '@/lib/nav-bus';
 import { browserSignIn } from '@/lib/browser-sign-in';
 import { classifyError, conciseError, errorText, type ErrorText } from '@/services/errors';
-import { Loader2, Film, ListMusic } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { applyAddOptions } from '@/stores/build-item';
 import { smartChoice } from '@/stores/smart-mode';
 import { BATCH_LOOKUPS, qualityToFormat, videoItem, buildDirectItem, watchWithListInfo, describeExternalLink, playlistEntryItem, mayBeVideo } from './add-items';
@@ -491,13 +491,12 @@ export function AddPanel() {
   };
 
   return (
-    <div className="mb-4">
-
-      {/* URL Input */}
+    <div className="mb-6">
       <UrlInput
         onSubmit={handleUrlSubmit}
         onBatchSubmit={handleBatchSubmit}
         isLoading={isParsing}
+        progress={batchProgress ? batchProgress.done / batchProgress.total : undefined}
         error={parseProblem?.message ?? null}
         errorHint={parseProblem?.suggestion}
         errorActions={parseProblem?.action === 'cookies'
@@ -514,34 +513,16 @@ export function AddPanel() {
                 : undefined}
         onErrorClear={() => setParseError(null)}
         clearSignal={queuedCount}
-        hint={smart ? t('add.smart.on') : undefined}
-        aside={<SmartModeBar />}
       />
+      <SmartModeBar />
 
       {/* First-run setup: destination, ffmpeg, cookies. Dismissible. */}
       <SetupCard />
 
-      {/* Batch progress indicator */}
       {batchProgress && (
-        <div className="mt-3 flex items-center gap-3 px-4 py-2.5 rounded-xl bg-primary/8 border border-primary/20 animate-fade-in">
-          <Loader2 className="w-4 h-4 text-primary animate-spin shrink-0" />
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-foreground">
-              {t('add.panel.batchProgress', { done: batchProgress.done, total: batchProgress.total })}
-            </p>
-            <div className="mt-1.5 w-full h-1 rounded-full bg-secondary overflow-hidden">
-              <div
-                className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
-                style={{ width: `${(batchProgress.done / batchProgress.total) * 100}%` }}
-              />
-            </div>
-          </div>
-          <button
-            onClick={() => { abortBulkRef.current = true; }}
-            className="shrink-0 px-2.5 py-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors active:scale-[0.97]"
-          >
-            {t('add.panel.stop')}
-          </button>
+        <div role="status" className="mt-1 flex items-center gap-3 text-sm text-foreground">
+          <span className="flex-1 tabular-nums">{t('add.panel.batchProgress', { done: batchProgress.done, total: batchProgress.total })}</span>
+          <Button size="sm" onClick={() => { abortBulkRef.current = true; }}>{t('add.panel.stop')}</Button>
         </div>
       )}
 
@@ -565,80 +546,66 @@ export function AddPanel() {
 
       {/* Several links from the link box, a drop or the tray: how to get them. */}
       <Dialog open={!!pendingBatch} onOpenChange={(open) => { if (!open) setPendingBatch(null); }}>
-        <DialogContent className="glass-strong max-w-sm border-border/40 bg-card/95">
+        <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-base">
-              {t('add.panel.addLinks', { count: pendingBatch?.length ?? 0 })}
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              {t('add.panel.batchHint')}
-            </DialogDescription>
+            <DialogTitle>{t('add.panel.addLinks', { count: pendingBatch?.length ?? 0 })}</DialogTitle>
+            <DialogDescription>{t('add.panel.batchHint')}</DialogDescription>
           </DialogHeader>
           <BatchOptions value={batchChoice} onChange={setBatchChoice} />
-          <div className="flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setPendingBatch(null)}
-              className="px-4 py-2 rounded-lg bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors active:scale-[0.97]"
-            >
-              {t('common.cancel')}
-            </button>
-            <button
-              type="button"
+          <DialogFooter>
+            <Button onClick={() => setPendingBatch(null)}>{t('common.cancel')}</Button>
+            <Button
+              variant="primary"
               onClick={() => {
                 if (pendingBatch) void runBatch(pendingBatch, batchChoice);
                 setPendingBatch(null);
               }}
-              className="px-4 py-2 rounded-lg bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors active:scale-[0.97]"
             >
               {t('add.sheet.addMany', { count: pendingBatch?.length ?? 0 })}
-            </button>
-          </div>
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Video-or-playlist choice for ambiguous watch?v=…&list=… links */}
       <Dialog open={!!listChoice} onOpenChange={(open) => { if (!open) setListChoice(null); }}>
-        <DialogContent className="glass-strong max-w-sm border-border/40 bg-card/95">
+        <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-base">{t('add.panel.inPlaylist')}</DialogTitle>
-            <DialogDescription className="text-xs">
-              {t('add.panel.inPlaylistHint')}
-            </DialogDescription>
+            <DialogTitle>{t('add.panel.inPlaylist')}</DialogTitle>
+            <DialogDescription>{t('add.panel.inPlaylistHint')}</DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-2 pt-1">
-            <button
-              onClick={() => pickFromList('videoUrl')}
-              className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors active:scale-[0.98]"
-            >
-              <Film className="w-3.5 h-3.5" /> {t('add.panel.justThis')}
-            </button>
-            <button
+          <DialogFooter>
+            <Button
               onClick={() => pickFromList('playlistUrl')}
-              className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors active:scale-[0.98]"
             >
-              <ListMusic className="w-3.5 h-3.5" /> {t('add.panel.wholePlaylist')}
-            </button>
-          </div>
+              {t('add.panel.wholePlaylist')}
+            </Button>
+            {/* Focused, so Enter takes the one video and not the lot. */}
+            <Button
+              variant="primary"
+              autoFocus
+              onClick={() => pickFromList('videoUrl')}
+            >
+              {t('add.panel.justThis')}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Confirmation for links opened from outside Prism (S-6). "Ignore" is
           first so it takes initial focus — Enter never adds by accident. */}
       <Dialog open={!!pendingExternalLink} onOpenChange={(open) => { if (!open) settleExternalLink(false); }}>
-        <DialogContent className="glass-strong max-w-md border-border/40 bg-card/95">
+        <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-base">
+            <DialogTitle>
               {pendingExternalLink && isTorrentUrl(pendingExternalLink) ? t('add.panel.externalTorrent') : t('add.panel.externalLink')}
             </DialogTitle>
-            <DialogDescription className="text-xs">
-              {t('add.panel.externalHint')}
-            </DialogDescription>
+            <DialogDescription>{t('add.panel.externalHint')}</DialogDescription>
           </DialogHeader>
           {pendingExternalLink && (
             <div className="space-y-1.5 min-w-0">
-              <p className="text-xs font-medium text-foreground truncate">{describeExternalLink(pendingExternalLink)}</p>
-              <p className="max-h-24 overflow-auto rounded-md bg-secondary/60 px-2.5 py-2 font-mono text-xs text-muted-foreground break-all">
+              <p className="text-sm font-medium text-foreground truncate">{describeExternalLink(pendingExternalLink)}</p>
+              <p className="max-h-24 overflow-auto rounded-md bg-cover px-2.5 py-2 font-mono text-xs text-muted-foreground break-all">
                 {pendingExternalLink}
               </p>
               {referrerFor(pendingExternalLink) && (
@@ -653,20 +620,10 @@ export function AddPanel() {
               )}
             </div>
           )}
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              onClick={() => settleExternalLink(false)}
-              className="px-3 py-1.5 rounded-lg bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors active:scale-[0.97]"
-            >
-              {t('add.panel.ignore')}
-            </button>
-            <button
-              onClick={() => settleExternalLink(true)}
-              className="px-3 py-1.5 rounded-lg bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors active:scale-[0.97]"
-            >
-              {t('add.sheet.add')}
-            </button>
-          </div>
+          <DialogFooter>
+            <Button onClick={() => settleExternalLink(false)}>{t('add.panel.ignore')}</Button>
+            <Button variant="primary" onClick={() => settleExternalLink(true)}>{t('add.sheet.add')}</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

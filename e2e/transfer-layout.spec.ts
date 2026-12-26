@@ -9,8 +9,8 @@ for (const w of [1500, 900]) test('transfer row and peers table fit at ' + w, as
   await page.goto('/');
   const row = page.locator('[aria-label^="Lucifer"]').first();
   await expect(row).toBeVisible();
-  const statsH = await page.locator('div.tabular-nums', { hasText: 'ETA' }).first().evaluate(e => e.getBoundingClientRect().height);
-  expect(statsH).toBeLessThanOrEqual(16.5);
+  const factsH = await row.getByText(/ left$/).locator('..').evaluate(e => e.getBoundingClientRect().height);
+  expect(factsH).toBeLessThanOrEqual(16.5);
   await row.dblclick();
   await page.getByRole('tab', { name: 'Peers' }).click();
   await page.locator('table td').first().waitFor();

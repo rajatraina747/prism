@@ -2,6 +2,7 @@ import React from 'react';
 import { Moon } from 'lucide-react';
 import { useSettings } from '@/stores/AppProvider';
 import { quietHoursStatus } from '@/stores/schedule';
+import { Button } from '@/components/ui/button';
 import { requestNavigate } from '@/lib/nav-bus';
 import { useTranslation } from 'react-i18next';
 
@@ -26,9 +27,9 @@ export function QuietHoursBanner({ className }: { className?: string }) {
   return (
     <div
       role="status"
-      className={`flex items-center gap-2.5 px-3 py-2 rounded-lg bg-warning/10 border border-warning/25 text-xs ${className ?? ''}`}
+      className={`flex items-center gap-2.5 px-4 text-sm ${className ?? ''}`}
     >
-      <Moon className="w-3.5 h-3.5 text-warning shrink-0" aria-hidden="true" />
+      <Moon className="size-4 text-warning shrink-0" aria-hidden="true" />
       <p className="flex-1 min-w-0 text-foreground">
         <span className="font-medium">{t('common.quietHours.until', { time: status.until })}</span>{' '}
         <span className="text-muted-foreground">
@@ -37,13 +38,7 @@ export function QuietHoursBanner({ className }: { className?: string }) {
             : t('common.quietHours.limit', { mbps: status.limitMBps })}
         </span>
       </p>
-      <button
-        type="button"
-        onClick={() => requestNavigate('/settings?section=speed')}
-        className="shrink-0 px-2 py-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-      >
-        {t('common.change')}
-      </button>
+      <Button size="sm" onClick={() => requestNavigate('/settings?section=speed')}>{t('common.change')}</Button>
     </div>
   );
 }

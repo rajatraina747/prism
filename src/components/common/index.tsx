@@ -1,7 +1,6 @@
 import React from 'react';
 import { useRemoteImagesAllowed } from '@/lib/remote-images';
 import { useCachedThumb } from '@/lib/thumb-cache';
-import type { DownloadStatus } from '@/types/models';
 import { cn } from '@/lib/utils';
 import { useService } from '@/services/ServiceProvider';
 import { toast } from 'sonner';
@@ -11,7 +10,9 @@ import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogFooter,
   AlertDialogTitle, AlertDialogDescription, AlertDialogAction, AlertDialogCancel,
 } from '@/components/ui/alert-dialog';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { requestAdd } from '@/lib/nav-bus';
+import { playAFile } from '@/lib/play';
 import { t } from '@/i18n';
 
 // ── Commit Input ──
@@ -103,34 +104,24 @@ interface ConfirmDialogProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description: string;
-  confirmLabel?: string;
+  confirmLabel: string;
   destructive?: boolean;
   onConfirm: () => void;
 }
 
 export function ConfirmDialog({
-  open, onOpenChange, title, description, confirmLabel = 'Confirm', destructive, onConfirm,
+  open, onOpenChange, title, description, confirmLabel, destructive, onConfirm,
 }: ConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="glass-strong max-w-sm border-border/40 bg-card/95">
+      <AlertDialogContent className="max-w-sm">
         <AlertDialogHeader>
-          <AlertDialogTitle className="text-base">{title}</AlertDialogTitle>
-          <AlertDialogDescription className="text-xs">{description}</AlertDialogDescription>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="px-4 py-2 h-auto rounded-lg bg-secondary border-0 text-xs font-medium text-secondary-foreground hover:bg-secondary/80 hover:text-secondary-foreground">
-            {t('common.cancel')}
-          </AlertDialogCancel>
-          <AlertDialogAction
-            onClick={onConfirm}
-            className={cn(
-              'px-4 py-2 h-auto rounded-lg text-xs font-semibold',
-              destructive
-                ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
-                : 'bg-primary text-primary-foreground hover:bg-primary/90',
-            )}
-          >
+          <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm} className={buttonVariants({ variant: destructive ? 'danger' : 'primary' })}>
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -153,21 +144,9 @@ interface EmptyStateProps {
 export function EmptyActions({ play = false }: { play?: boolean }) {
   return (
     <div className="flex items-center justify-center gap-2">
-      <button
-        type="button"
-        onClick={() => requestAdd()}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
-      >
-        {t('common.empty.addLink')}
-      </button>
+      <Button variant="primary" onClick={() => requestAdd()}>{t('common.empty.addLink')}</Button>
       {play && (
-        <button
-          type="button"
-          onClick={() => import('@/lib/player-window').then(({ pickAndPlay }) => pickAndPlay()).catch(() => {})}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-secondary text-secondary-foreground text-sm font-medium hover:bg-secondary/80 transition-colors"
-        >
-          {t('common.empty.playFile')}
-        </button>
+        <Button onClick={playAFile}>{t('common.empty.playFile')}</Button>
       )}
     </div>
   );
@@ -175,36 +154,12 @@ export function EmptyActions({ play = false }: { play?: boolean }) {
 
 export function EmptyState({ icon: Icon, title, description, action, className }: EmptyStateProps) {
   return (
-    <div className={cn('flex flex-col items-center justify-center py-16 text-center animate-fade-in', className)}>
-      <div className="mb-4 rounded-2xl bg-secondary/50 p-4">
-        <Icon className="h-8 w-8 text-muted-foreground" strokeWidth={1.5} />
-      </div>
-      <h3 className="text-sm font-medium text-foreground mb-1">{title}</h3>
-      <p className="text-xs text-muted-foreground max-w-[280px] text-pretty">{description}</p>
+    <div className={cn('flex flex-col items-center justify-center py-16 text-center', className)}>
+      <Icon className="mb-3 size-6 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
+      <h3 className="text-base font-semibold text-foreground mb-1">{title}</h3>
+      <p className="text-sm text-muted-foreground max-w-[340px] text-pretty">{description}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>
-  );
-}
-
-// ── Status Badge ──
-const STATUS_CONFIG: Record<DownloadStatus, { label: string; className: string }> = {
-  queued: { label: t('common.status.queued'), className: 'bg-secondary text-secondary-foreground' },
-  parsing: { label: t('common.status.parsing'), className: 'bg-warning/15 text-warning animate-pulse-soft' },
-  ready: { label: t('common.status.ready'), className: 'bg-primary/15 text-primary' },
-  downloading: { label: t('common.status.downloading'), className: 'bg-primary/15 text-primary animate-pulse-soft' },
-  seeding: { label: t('common.status.seeding'), className: 'bg-success/15 text-success animate-pulse-soft' },
-  paused: { label: t('common.status.paused'), className: 'bg-warning/15 text-warning' },
-  completed: { label: t('common.status.completed'), className: 'bg-success/15 text-success' },
-  failed: { label: t('common.status.failed'), className: 'bg-destructive/15 text-destructive' },
-  canceled: { label: t('common.status.canceled'), className: 'bg-muted text-muted-foreground' },
-};
-
-export function StatusBadge({ status, converting = false }: { status: DownloadStatus; converting?: boolean }) {
-  const config = STATUS_CONFIG[status];
-  return (
-    <span className={cn('inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium', config.className)}>
-      {converting && status === 'downloading' ? t('common.status.converting') : config.label}
-    </span>
   );
 }
 
@@ -212,66 +167,20 @@ export function StatusBadge({ status, converting = false }: { status: DownloadSt
 interface ProgressBarProps {
   value: number;
   className?: string;
-  size?: 'sm' | 'md';
-  animated?: boolean;
 }
 
-export function ProgressBar({ value, className, size = 'sm', animated = true }: ProgressBarProps) {
-  const height = size === 'sm' ? 'h-1' : 'h-1.5';
+export function ProgressBar({ value, className }: ProgressBarProps) {
   return (
-    <div className={cn('w-full rounded-full bg-secondary overflow-hidden', height, className)}>
+    <div className={cn('h-0.5 w-full bg-border', className)}>
       <div
-        className={cn(
-          'h-full rounded-full bg-primary transition-[width] duration-300 ease-out',
-          animated && value < 100 && value > 0 && 'bg-linear-to-r from-primary to-primary/80'
-        )}
+        className="h-full bg-primary transition-[width] duration-300 ease-linear"
         style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
       />
     </div>
   );
 }
 
-// ── Panel ──
-interface PanelProps {
-  title?: string;
-  children: React.ReactNode;
-  className?: string;
-  action?: React.ReactNode;
-  style?: React.CSSProperties;
-}
-
-export function Panel({ title, children, className, action, style }: PanelProps) {
-  return (
-    <div className={cn('panel', className)} style={style}>
-      {(title || action) && (
-        <div className="flex items-center justify-between mb-3">
-          {title && <span className="panel-header mb-0">{title}</span>}
-          {action}
-        </div>
-      )}
-      {children}
-    </div>
-  );
-}
-
-// ── Bulk action button ──
-// The button used in a multi-select bar. Shared rather than defined per page:
-// two copies of the same bar drift apart, and a bulk action that looks
-// different on one screen reads as a different action.
-export function BulkButton({ icon: Icon, label, onClick }: {
-  icon: React.ElementType;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className="flex items-center gap-1 px-2 py-1 rounded-md bg-secondary text-xs text-secondary-foreground hover:bg-secondary/80 transition-colors active:scale-[0.97]"
-    >
-      <Icon className="w-3 h-3" /> {label}
-    </button>
-  );
-}
+export { Panel } from './Panel';
 
 // ── Thumbnail with graceful fallback ──
 // Video thumbnails are remote (often expiring CDN) URLs — render a neutral
@@ -280,10 +189,13 @@ export function BulkButton({ icon: Icon, label, onClick }: {
 interface ThumbProps {
   src?: string;
   className?: string;
+  /** Without a picture: a word that tells it from the next (`coverText`)… */
+  fallbackText?: string | null;
+  /** …or, when there's none to say, what kind of thing it is. */
   fallbackIcon?: React.ReactNode;
 }
 
-export function Thumb({ src, className, fallbackIcon }: ThumbProps) {
+export function Thumb({ src, className, fallbackText, fallbackIcon }: ThumbProps) {
   const [failed, setFailed] = React.useState(false);
   // Remote pictures bypass the proxy; with one set they aren't loaded (M6)
   // — unless Prism keeps a local copy, fetched through the proxy.
@@ -293,8 +205,8 @@ export function Thumb({ src, className, fallbackIcon }: ThumbProps) {
   const shown = local ?? (remote && !remoteAllowed ? null : src);
   if (!shown || failed || local === undefined) {
     return (
-      <div className={cn('rounded-md bg-secondary flex items-center justify-center shrink-0', className)}>
-        {fallbackIcon}
+      <div aria-hidden="true" className={cn('flex shrink-0 items-center justify-center rounded-sm bg-cover text-xs font-semibold text-muted-foreground', className)}>
+        {fallbackText ?? fallbackIcon}
       </div>
     );
   }
@@ -304,7 +216,7 @@ export function Thumb({ src, className, fallbackIcon }: ThumbProps) {
       alt=""
       loading="lazy"
       onError={() => setFailed(true)}
-      className={cn('rounded-md object-cover bg-secondary shrink-0', className)}
+      className={cn('shrink-0 rounded-sm bg-cover object-cover', className)}
     />
   );
 }

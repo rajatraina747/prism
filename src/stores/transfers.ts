@@ -24,9 +24,10 @@ export const SORTS: { id: TransfersSort; label: string }[] = [
   { id: 'ratio', label: t('queue.sorts.ratio') },
 ];
 
-/** Items the Transfers page shows at all: everything not yet archived. */
+/** Items the Downloads page shows at all: everything not yet in the Library.
+ * One that's finished stays a second more, so you see it finish. */
 export function isTransfer(item: DownloadItem): boolean {
-  return item.status !== 'completed' && item.status !== 'canceled';
+  return item.status !== 'canceled';
 }
 
 export function matchesFilter(item: DownloadItem, filter: TransfersFilter): boolean {

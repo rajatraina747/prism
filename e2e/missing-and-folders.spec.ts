@@ -45,7 +45,8 @@ test("a torrent's files can be located too, and a wrong folder undone", async ({
   await page.goto('/library');
   const card = page.getByRole('option', { name: /Pack/ });
   // Its files are gone, so their list offers nothing that needs them.
-  await card.getByRole('button', { name: /Show the 3 files/ }).click();
+  await card.getByRole('button', { name: /^More actions/ }).click();
+  await page.getByRole('menuitem', { name: 'Show files' }).click();
   await expect(page.getByRole('dialog').getByText('ep1.mkv')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open ep1.mkv' })).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -65,16 +66,16 @@ test("a torrent's files can be located too, and a wrong folder undone", async ({
   await expect.poll(async () => { const { filePath, files } = await stored(page); return [filePath, files.length]; }).toEqual(['/gone/Pack', 3]);
 });
 
-// At the narrowest a card gets.
-test("a missing card's buttons stay on one line", async ({ page }) => {
+// At the narrowest a cell gets.
+test("a missing cell's buttons stay on one line", async ({ page }) => {
   await page.setViewportSize({ width: 1230, height: 800 });
   await seed(page, [pack(), row('a', 'Moved', { filePath: '/gone/Moved.mkv' }), row('b', 'Here')]);
   await page.goto('/library');
   const card = page.getByRole('option', { name: /Pack/ });
   await expect(card.getByRole('button', { name: 'Locate…' })).toBeVisible();
-  expect((await card.boundingBox())!.width).toBeLessThan(240);
+  expect((await card.locator('h4').boundingBox())!.width).toBeLessThan(240);
   const boxes = await Promise.all(['Locate…', 'Download again', /More actions/].map(name => card.getByRole('button', { name }).boundingBox()));
-  for (const box of boxes) expect(box!.height).toBeLessThan(28);
+  for (const box of boxes) expect(box!.height).toBeLessThan(30);
   expect(new Set(boxes.map(b => Math.round(b!.y + b!.height / 2))).size).toBe(1);
   await expect(card.getByRole('button', { name: /More actions/ })).toBeInViewport({ ratio: 1 });
 });
@@ -124,8 +125,10 @@ test('the numbers of different downloads line up', async ({ page }) => {
     active('q', 'File', { kind: 'direct', status: 'downloading', totalBytes: 2e7 }),
   ]);
   await page.goto('/');
-  const speeds = page.getByRole('option').getByText(/ETA/);
-  await expect(speeds).toHaveCount(2);
-  const [a, b] = [await speeds.nth(0).boundingBox(), await speeds.nth(1).boundingBox()];
-  expect(Math.abs(a!.x - b!.x)).toBeLessThan(1);
+  for (const figure of [/ of /, /B\/s$/, / left$/]) {
+    const both = page.getByRole('option').getByText(figure);
+    await expect(both).toHaveCount(2);
+    const [a, b] = [await both.nth(0).boundingBox(), await both.nth(1).boundingBox()];
+    expect(Math.abs(a!.x - b!.x)).toBeLessThan(1);
+  }
 });

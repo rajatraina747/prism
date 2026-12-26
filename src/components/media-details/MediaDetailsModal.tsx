@@ -407,7 +407,7 @@ export function MediaDetailsModal({ open, onClose, metadata, onAddToQueue, prefe
                 <button
                   onClick={handleAdd}
                   disabled={!audioOnly && !selectedFormat}
-                  className="px-4 py-2 rounded-lg bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors active:scale-[0.97] disabled:opacity-40"
+                  className="px-4 py-2 rounded-lg bg-primary-fill text-xs font-semibold text-primary-foreground hover:bg-primary-fill/90 transition-colors active:scale-[0.97] disabled:opacity-40"
                 >
                   {t('add.details.addToQueue')}
                 </button>

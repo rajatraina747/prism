@@ -6,17 +6,19 @@ test.describe('Link box', () => {
     await expect(page.getByPlaceholder(/Paste a video URL/i)).toBeVisible();
   });
 
-  test('Fetch button is disabled when input is empty', async ({ page }) => {
+  test('offers Paste while empty, and Fetch or a fresh start once there is a link', async ({ page }) => {
     await page.goto('/');
-    const fetchBtn = page.getByRole('button', { name: 'Fetch' });
-    await expect(fetchBtn).toBeDisabled();
-  });
-
-  test('Fetch button enables when URL is typed', async ({ page }) => {
-    await page.goto('/');
-    await page.getByPlaceholder(/Paste a video URL/i).fill('https://youtube.com/watch?v=test');
-    const fetchBtn = page.getByRole('button', { name: 'Fetch' });
-    await expect(fetchBtn).toBeEnabled();
+    const box = page.getByPlaceholder(/Paste a video URL/i);
+    const paste = page.getByRole('button', { name: 'Paste' });
+    const fetch = page.getByRole('button', { name: 'Fetch' });
+    await expect(paste).toBeVisible();
+    await expect(fetch).toHaveCount(0);
+    await box.fill('https://youtube.com/watch?v=test');
+    await expect(fetch).toBeEnabled();
+    await expect(paste).toHaveCount(0);
+    await page.getByRole('button', { name: 'Clear the link' }).click();
+    await expect(box).toHaveValue('');
+    await expect(box).toBeFocused();
   });
 
   test('submitting a URL shows the media details modal', async ({ page }) => {

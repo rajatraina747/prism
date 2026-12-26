@@ -1,23 +1,19 @@
 import React, { useState, useRef, useCallback } from 'react';
 import type { DownloadItem, ListDensity } from '@/types/models';
-import { StatusBadge, ProgressBar, Thumb } from '@/components/common';
+import { Bar, Controls, Cover, IconButton, ListRow, MoreMenu, RightClickMenu, type MenuEntry } from '@/components/common/list';
 import { PiecesBar } from '@/components/queue/PiecesBar';
 import { formatBytes, formatSpeed, formatEta } from '@/services';
 import { presetName } from '@/stores/convert';
 import { FailureNote } from '@/components/common/FailureNote';
 import { INTERNAL_DRAG_TYPE } from '@/hooks/use-drop-to-add';
+import { useEnded } from '@/hooks/use-ended';
 import { useService } from '@/services/ServiceProvider';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import { VirtualList } from '@/components/common/VirtualList';
-import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
-import {
-  ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger,
-} from '@/components/ui/context-menu';
-import { FileOutput,
-  Pause, Play, X, RotateCcw, Trash2, GripVertical, ArrowDownToLine, Link, Magnet, RefreshCw,
-  ShieldCheck, ArrowUpToLine, ArrowDownToLine as ToBottom, FolderOpen, Info, Trash,
-} from 'lucide-react';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { ChevronDown, GripVertical, Info, Pause, Play, Trash2, X } from 'lucide-react';
 import { t } from '@/i18n';
 
 /** Everything a row can ask the page to do. Torrent-only handlers are optional
@@ -108,8 +104,8 @@ export function QueueTable({ items, selectedIds, onSelect, onReorder, heldUntil,
     <VirtualList
       items={items}
       getKey={item => item.id}
-      estimateSize={72}
-      gap={6}
+      estimateSize={density === 'compact' ? 62 : 74}
+      gap={0}
       threshold={100}
       role="listbox"
       aria-label={t('queue.table.label')}
@@ -121,16 +117,17 @@ export function QueueTable({ items, selectedIds, onSelect, onReorder, heldUntil,
         return (
           <div
             role="presentation"
+            data-moves={item.id}
             draggable={!!onReorder}
             onDragStart={(e) => handleDragStart(e, index)}
             onDragEnd={handleDragEnd}
             onDragOver={(e) => handleDragOver(e, index)}
             onDrop={(e) => handleDrop(e, index)}
             className={cn(
-              'transition-all duration-200',
-              isDropTarget && dragIndex !== null && dragIndex < index && 'translate-y-1 border-b-2 border-b-primary/40',
-              isDropTarget && dragIndex !== null && dragIndex > index && '-translate-y-1 border-t-2 border-t-primary/40',
-              isBeingDragged && 'opacity-50 scale-[0.98]',
+              // Where it will land, on the edge it will land against.
+              isDropTarget && dragIndex < index && 'shadow-[0_2px_0_hsl(var(--primary))]',
+              isDropTarget && dragIndex > index && 'shadow-[0_-2px_0_hsl(var(--primary))]',
+              isBeingDragged && 'opacity-50',
             )}
           >
             <QueueRow
@@ -183,32 +180,76 @@ const QueueRow = React.memo(function QueueRow({
       .catch(() => toast.error(t('queue.table.copyFailed')));
   }, [service, item.metadata.source.url, item.kind]);
 
-  const isActive = item.status === 'downloading';
-  const isPaused = item.status === 'paused';
+  const { status, progress } = item;
+  const isActive = status === 'downloading';
+  const isPaused = status === 'paused';
   // Added with "Start immediately" off: waits for Start.
-  const isHeld = item.status === 'ready';
-  const isSeeding = item.status === 'seeding';
-  const isFailed = item.status === 'failed';
-  const isQueued = item.status === 'queued';
-  const isTerminal = item.status === 'completed' || item.status === 'canceled';
+  const isHeld = status === 'ready';
+  const isSeeding = status === 'seeding';
+  const isFailed = status === 'failed';
+  const isQueued = status === 'queued';
+  // Here for a second more, before it's in the Library.
+  const isDone = status === 'completed';
   const isTorrent = item.kind === 'torrent';
   const isConvert = item.kind === 'convert';
   const isLive = isActive || isSeeding;
-  const [showFiles, setShowFiles] = useState(false);
-  const files = item.files ?? [];
-  const sizeKnown = item.totalBytes > 0;
+  // Under way or part of the way there, rather than waiting or over.
+  const isPartial = isActive || isPaused;
   // Showing live numbers, rather than waiting, converting or finishing up.
   const isTransferring = isActive && !isConvert && !item.retryAt && item.stage !== 'processing';
-  const what = !isConvert && (
-    <>
-      {item.settings.audioOnly ? (
-        <span className="text-primary/80 whitespace-nowrap">{t('add.batch.audioOnly')}</span>
-      ) : item.settings.format ? (
-        <span className="whitespace-nowrap">{item.settings.format.resolution} · {item.settings.format.container.toUpperCase()}</span>
-      ) : null}
-      {item.settings.downloadSubtitles && <span>{t('queue.table.subs')}</span>}
-    </>
-  );
+  const ended = useEnded(status);
+  const [showFiles, setShowFiles] = useState(false);
+  const files = item.files ?? [];
+  const hasFiles = isTorrent && files.length > 1 && (isLive || isPaused);
+  const format = item.settings.format;
+
+  // Quality and what comes with it: a torrent and a conversion have none.
+  const what = [
+    item.settings.audioOnly ? t('add.batch.audioOnly') : format && `${format.resolution} ${format.container.toUpperCase()}`,
+    item.settings.downloadSubtitles && t('queue.table.subs'),
+  ].filter(Boolean).join(t('common.separator'));
+  const upload = <span title={t('queue.table.uploadSpeed')} className="min-w-19">{t('queue.table.up', { speed: formatSpeed(item.uploadSpeed ?? 0) })}</span>;
+  const ratio = <span title={t('queue.table.shareRatio')}>{t('queue.table.ratio', { ratio: (item.ratio ?? 0).toFixed(2) })}</span>;
+  const facts = isActive && item.retryAt ? <span title={item.retryReason}>{item.retryReason?.split(' — ')[0]}</span>
+    : isActive && item.stage === 'processing' && !isConvert ? <span>{t('queue.table.processing')}</span>
+    : isConvert ? (
+      <>
+        {isActive && progress > 0 && <span className="min-w-10 text-foreground">{percent(progress)}</span>}
+        <span>{presetName(item.settings.convertPreset ?? 'mp4-h264')}</span>
+        {isActive && item.eta > 0 && <span>{t('queue.table.timeLeft', { time: formatEta(item.eta) })}</span>}
+      </>
+    ) : isSeeding ? (
+      <>
+        {upload}
+        <span>{t('queue.session.peers', { count: item.peers ?? 0 })}</span>
+        {ratio}
+        {item.uploadedBytes !== undefined && <span>{t('queue.table.uploaded', { size: formatBytes(item.uploadedBytes) })}</span>}
+        {item.totalBytes > 0 && <span>{formatBytes(item.totalBytes)}</span>}
+      </>
+    ) : (
+      // Fixed columns first, each as wide as its longest figure, so they line
+      // up from row to row and don't shuffle along as they change; what differs
+      // between rows comes after. 100% is for when it's there.
+      <>
+        {(isPartial || isDone) && <span className="min-w-10 text-foreground">{isDone ? percent(100) : `${Math.min(99.9, progress).toFixed(1)}%`}</span>}
+        {isPartial || isDone ? (
+          <span className="min-w-34">
+            {isDone ? formatBytes(item.totalBytes)
+              : item.totalBytes > 0
+              ? t('queue.table.progressBytes', { done: formatBytes(item.downloadedBytes), total: formatBytes(item.totalBytes) })
+              : isTorrent ? t('queue.table.sizePending') : formatBytes(item.downloadedBytes)}
+          </span>
+        ) : item.totalBytes > 0 && <span>{formatBytes(item.totalBytes)}</span>}
+        {(isTransferring || isDone) && <span className="min-w-16.5 text-foreground">{isTransferring && formatSpeed(item.speed)}</span>}
+        {(isTransferring || isDone) && <span className="min-w-18.5 text-foreground">{isTransferring && item.eta > 0 && t('queue.table.timeLeft', { time: formatEta(item.eta) })}</span>}
+        {isTorrent && isTransferring && upload}
+        {what && <span>{what}</span>}
+        {isTorrent && isTransferring && <SwarmHealth item={item} />}
+        {isTorrent && isTransferring && (item.ratio ?? 0) > 0 && ratio}
+      </>
+    );
+  // Where it's filed.
+  const tags = [item.settings.categoryName, ...(item.settings.labelIds ?? []).map(id => labelNames?.[id])].filter(Boolean).join(t('common.separator'));
 
   const handleClick = (e: React.MouseEvent) => {
     // Clicks on controls inside the row shouldn't change the selection.
@@ -216,31 +257,47 @@ const QueueRow = React.memo(function QueueRow({
     onSelect?.(item.id, { shift: e.shiftKey, meta: e.metaKey || e.ctrlKey });
   };
 
-  const row = (
-    <div
-      ref={rowRef}
-      role="option"
-      aria-selected={selected}
-      aria-label={t('queue.table.rowLabel', { title: item.metadata.title, status: t(`common.status.${item.status}`) })}
-      tabIndex={focusable ? 0 : -1}
-      data-selected={selected || undefined}
-      onClick={handleClick}
-      onDoubleClick={() => onOpenDetails?.(item.id)}
-      className={cn(
-        'surface-row rounded-xl animate-fade-in cursor-default transition-shadow',
-        density === 'compact' ? 'p-2' : 'p-3.5',
-        selected && 'ring-1 ring-primary/60 bg-primary/5',
-      )}
-      style={{ animationDelay: `${Math.min(index, 10) * 40}ms` }}
-    >
-      <div className="flex items-start gap-3">
-        {/* Drag Handle — also a keyboard control: focus it and use arrow keys */}
-        {onReorder && (
+  const menu: MenuEntry[] = [
+    onOpenDetails && { label: t('queue.actions.details'), run: () => onOpenDetails(item.id) },
+    // A conversion can't pick up where it left off, only stop.
+    isLive && !isConvert && { label: t('queue.pause'), run: () => onPause(item.id) },
+    isPaused && { label: t('queue.resume'), run: () => onResume(item.id) },
+    isHeld && { label: t('queue.actions.start'), run: () => onResume(item.id) },
+    isFailed && { label: t('common.retry'), run: () => onRetry(item.id) },
+    isTorrent && isLive && onReannounce && { label: t('queue.updateTracker'), run: () => onReannounce(item.id) },
+    isTorrent && (isLive || isPaused) && onRecheck && { label: t('queue.actions.recheck'), run: () => onRecheck(item.id) },
+    null,
+    !isDone && onMoveTop && { label: t('queue.actions.moveTop'), run: () => onMoveTop(item.id), disabled: index === 0 },
+    !isDone && onMoveBottom && { label: t('queue.actions.moveBottom'), run: () => onMoveBottom(item.id), disabled: index === count - 1 },
+    null,
+    !isConvert && { label: isTorrent ? t('queue.actions.copyMagnet') : t('queue.actions.copySource'), run: copyLink },
+    onShowInFolder && { label: t('queue.actions.showInFolder'), run: () => onShowInFolder(item.id) },
+    null,
+    (isActive || isPaused || isSeeding || isQueued || isHeld) && { label: isSeeding ? t('queue.actions.stopSeeding') : t('common.cancel'), run: () => onCancel(item.id) },
+    isFailed && { label: t('queue.remove'), run: () => onRemove(item.id) },
+    isTorrent && !isDone && !item.ownFiles && onRemoveWithData && { label: t('queue.actions.removeDelete'), run: () => onRemoveWithData(item.id), danger: true },
+  ];
+
+  return (
+    <RightClickMenu actions={menu}>
+      <div
+        ref={rowRef}
+        role="option"
+        aria-selected={selected}
+        aria-label={t('queue.table.rowLabel', { title: item.metadata.title, status: t(`common.status.${status}`) })}
+        tabIndex={focusable ? 0 : -1}
+        data-selected={selected || undefined}
+        onClick={handleClick}
+        onDoubleClick={() => onOpenDetails?.(item.id)}
+        className={cn('group/row relative -mx-2.5 rounded-md px-2.5', selected ? 'bg-selected' : 'hover:bg-secondary/50')}
+      >
+        {/* Also a keyboard control: focus it and use the arrow keys. */}
+        {onReorder && count > 1 && (
           <div
             role="button"
             tabIndex={0}
             data-reorder-handle
-            className="flex items-center justify-center w-5 h-12 shrink-0 cursor-grab active:cursor-grabbing text-muted-foreground hover:text-muted-foreground focus:text-muted-foreground transition-colors"
+            className="absolute inset-y-0 -left-4 flex w-4 cursor-grab items-center text-muted-foreground/80 hover:text-foreground focus:text-foreground active:cursor-grabbing"
             title={t('queue.table.dragTitle')}
             aria-label={t('queue.table.reorder', { title: item.metadata.title, position: index + 1, count })}
             onKeyDown={(e) => {
@@ -253,271 +310,118 @@ const QueueRow = React.memo(function QueueRow({
               else if (e.key === 'ArrowDown' && index < count - 1) onReorder(index, index + 1);
             }}
           >
-            <GripVertical className="w-4 h-4" strokeWidth={1.5} />
+            <GripVertical className="size-4" strokeWidth={1.5} />
           </div>
         )}
-
-        {/* Thumbnail — Thumb falls back to a neutral tile (torrents have none) */}
-        <Thumb
-          src={item.metadata.thumbnail}
-          className="w-20 h-12"
-          fallbackIcon={isTorrent
-            ? <Magnet className="w-4 h-4 text-muted-foreground" />
-            : <ArrowDownToLine className="w-4 h-4 text-muted-foreground" />}
-        />
-
-        {/* Info */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <KindBadge kind={isConvert ? 'convert' : isTorrent ? 'torrent' : 'direct'} />
-            <h4 className="text-xs font-medium text-foreground truncate">{item.metadata.title}</h4>
-            {item.settings.categoryName && (
-              <span
-                title={t('queue.table.category', { name: item.settings.categoryName })}
-                className="shrink-0 px-1.5 py-0.5 rounded-md bg-secondary/70 text-xs font-medium text-muted-foreground max-w-24 truncate"
-              >
-                {item.settings.categoryName}
-              </span>
-            )}
-            {item.settings.labelIds?.map(id => labelNames?.[id]).filter(Boolean).map(name => (
-              <span
-                key={name}
-                title={t('queue.table.labelName', { name })}
-                className="shrink-0 px-1.5 py-0.5 rounded-md bg-primary/10 text-xs font-medium text-primary/90 max-w-24 truncate"
-              >
-                {name}
-              </span>
-            ))}
-            <StatusBadge status={item.status} converting={isConvert} />
-          </div>
-
-          {/* Progress bar for active/paused/seeding, with the pieces map beneath for torrents */}
-          {(isActive || isPaused || isSeeding) && (
-            <div className="mb-1.5 space-y-0.5">
-              <ProgressBar value={item.progress} />
-              {isTorrent && item.pieces && item.pieces.length > 0 && !isSeeding && (
-                <PiecesBar pieces={item.pieces} height="h-[3px]" className="opacity-80" />
+        <ListRow
+          density={density}
+          picture={<Cover item={item} size={density} />}
+          title={item.metadata.title}
+          state={
+            <>
+              {tags && <span title={t('queue.table.filed', { tags })} className="mr-3 font-normal text-muted-foreground">{tags}</span>}
+              <RowState item={item} heldUntil={heldUntil} />
+            </>
+          }
+          bar={(isPartial || isDone) && (
+            <>
+              <Bar progress={progress} moving={isDone || (isActive && !item.retryAt)} busy={isActive && item.stage === 'processing' && progress <= 0} ended={ended} />
+              {isPartial && density !== 'compact' && !!item.pieces?.length && <PiecesBar pieces={item.pieces} height="h-[3px]" className="opacity-80" />}
+            </>
+          )}
+          facts={
+            <div className="flex items-center gap-4">
+              {/* One line: changing numbers mustn't make the row jump, so
+                  what doesn't fit is left to Details. */}
+              <div className="flex h-4 min-w-0 flex-1 flex-wrap gap-x-3.5 overflow-hidden whitespace-nowrap">{facts}</div>
+              {hasFiles && (
+                <Button size="sm" className="-my-1 h-5 px-1.5" aria-expanded={showFiles} onClick={() => setShowFiles(v => !v)}>
+                  {t('queue.table.files', { count: files.length })}
+                  <ChevronDown className={cn('transition-transform', showFiles && 'rotate-180')} aria-hidden="true" />
+                </Button>
               )}
             </div>
-          )}
-
-          {/* Stats row */}
-          {/* While transferring it stays one line: changing numbers mustn't make
-              the row jump, so whatever doesn't fit (the last stats) is hidden.
-              They're all in the details panel. */}
-          <div className={cn(
-            'flex items-center gap-4 text-xs text-muted-foreground tabular-nums flex-wrap',
-            isTransferring && 'h-4 content-start overflow-hidden',
-          )}>
-            {!isTransferring && what}
-            {isActive && item.retryAt ? (
-              <RetryCountdown at={item.retryAt} reason={item.retryReason} />
-            ) : isConvert && (isActive || isQueued) ? (
-              <ConvertStatus item={item} active={isActive} />
-            ) : isActive && item.stage === 'processing' ? (
-              <span className="text-primary/80">{t('queue.table.processing')}</span>
-            ) : isActive && (
-              <>
-                {/* Fixed columns, so they line up from row to row; what differs
-                    between rows comes after. */}
-                <span className="min-w-11">{item.progress.toFixed(1)}%</span>
-                <span className="min-w-34 whitespace-nowrap">
-                  {sizeKnown
-                    ? t('queue.table.progressBytes', { done: formatBytes(item.downloadedBytes), total: formatBytes(item.totalBytes) })
-                    : isTorrent ? t('queue.table.sizePending') : formatBytes(item.downloadedBytes)}
-                </span>
-                <span className="min-w-18 whitespace-nowrap">{formatSpeed(item.speed)}</span>
-                <span className="min-w-20 whitespace-nowrap">{t('queue.table.eta', { eta: formatEta(item.eta) })}</span>
-                {isTorrent && <span title={t('queue.table.uploadSpeed')} className="min-w-20 whitespace-nowrap">{t('queue.table.up', { speed: formatSpeed(item.uploadSpeed ?? 0) })}</span>}
-                {what}
-                {isTorrent && <SwarmHealth item={item} />}
-                {isTorrent && (item.ratio ?? 0) > 0 && <span title={t('queue.table.shareRatio')}>{t('queue.table.ratio', { ratio: (item.ratio ?? 0).toFixed(2) })}</span>}
-              </>
-            )}
-            {isSeeding && (
-              <>
-                <span className="text-success">{t('common.status.seeding')}</span>
-                <span>↑ {formatSpeed(item.uploadSpeed ?? 0)}</span>
-                <span>{t('queue.session.peers', { count: item.peers ?? 0 })}</span>
-                <span>{t('queue.table.ratio', { ratio: (item.ratio ?? 0).toFixed(2) })}</span>
-                {item.uploadedBytes !== undefined && <span>{t('queue.table.uploaded', { size: formatBytes(item.uploadedBytes) })}</span>}
-              </>
-            )}
-            {isPaused && (
-              <span>
-                {sizeKnown
-                  ? t('queue.table.pausedProgress', { done: formatBytes(item.downloadedBytes), total: formatBytes(item.totalBytes), percent: item.progress.toFixed(1) })
-                  : t('queue.table.pausedPending', { done: formatBytes(item.downloadedBytes) })}
-              </span>
-            )}
-            {isQueued && (heldUntil
-              ? <span className="text-warning">{t('queue.table.held', { time: heldUntil })}</span>
-              : <span>{t('queue.table.waiting')}</span>)}
-          </div>
-
-          {isFailed && item.error && (
+          }
+          actions={
+            // Kept in place, unseen, while it's Done: nothing jumps along.
+            <Controls className={cn(isDone && 'invisible')}>
+              {onOpenDetails && <IconButton icon={Info} label={t('queue.actions.details')} onClick={() => onOpenDetails(item.id)} />}
+              {(isLive || isDone) && !isConvert && <IconButton icon={Pause} label={t('queue.pause')} onClick={() => onPause(item.id)} />}
+              {isPaused && <IconButton icon={Play} label={t('queue.resume')} onClick={() => onResume(item.id)} />}
+              {isHeld && <IconButton icon={Play} label={t('queue.actions.start')} onClick={() => onResume(item.id)} />}
+              {isFailed
+                ? <IconButton icon={Trash2} label={t('queue.remove')} onClick={() => onRemove(item.id)} />
+                : <IconButton icon={X} label={isSeeding ? t('queue.actions.stopSeeding') : t('common.cancel')} onClick={() => onCancel(item.id)} />}
+              <MoreMenu actions={menu} label={t('common.moreActionsFor', { title: item.metadata.title })} />
+            </Controls>
+          }
+        >
+          {isFailed && item.error ? (
             <FailureNote error={item.error} url={item.metadata.source.url} onRetry={() => onRetry(item.id)} onChooseFolder={onRetryElsewhere && (() => onRetryElsewhere(item))} />
+          ) : hasFiles && showFiles && (
+            <RowFiles item={item} onUpdateFiles={!item.ownFiles && isPartial ? onUpdateFiles : undefined} />
           )}
-
-          {/* Multi-file torrent breakdown (quick glance; the detail panel has the full tree) */}
-          {isTorrent && files.length > 1 && (isActive || isSeeding || isPaused) && (
-            <div className="mt-1.5">
-              <button
-                onClick={() => setShowFiles(v => !v)}
-                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-              >
-                {showFiles ? '▾' : '▸'} {t('queue.table.files', { count: files.length })}
-              </button>
-              {showFiles && (
-                <div className="mt-1 space-y-0.5">
-                  {files.map((f, i) => {
-                    // Selection is editable mid-download (uTorrent-style skip):
-                    // absent selectedFiles means "all files".
-                    const fileSelected = item.settings.selectedFiles?.includes(i) ?? true;
-                    const canEdit = !!onUpdateFiles && !item.ownFiles && (isActive || isPaused);
-                    return (
-                      <div key={i} className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                        {canEdit && (
-                          <input
-                            type="checkbox"
-                            checked={fileSelected}
-                            aria-label={t('queue.table.downloadFile', { name: f.name.split('/').pop() })}
-                            className="w-3 h-3 accent-primary shrink-0 cursor-pointer"
-                            onChange={() => {
-                              const current = item.settings.selectedFiles ?? files.map((_, idx) => idx);
-                              const next = fileSelected
-                                ? current.filter(x => x !== i)
-                                : [...current, i].sort((a, b) => a - b);
-                              if (next.length === 0) {
-                                toast.error(t('queue.table.keepOne'));
-                                return;
-                              }
-                              onUpdateFiles(item.id, next);
-                            }}
-                          />
-                        )}
-                        <span className={cn('truncate flex-1', !fileSelected && 'line-through opacity-50')} title={f.name}>
-                          {f.name.split('/').pop()}
-                        </span>
-                        <span>{formatBytes(f.size)}</span>
-                        <span className="w-9 text-right">{fileSelected ? `${f.progress.toFixed(0)}%` : '—'}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Actions */}
-        <div className="flex items-center gap-1 shrink-0">
-          {onOpenDetails && (
-            <ActionButton icon={Info} onClick={() => onOpenDetails(item.id)} tooltip={t('queue.actions.details')} />
-          )}
-          {!isConvert && (
-            <ActionButton
-              icon={Link}
-              onClick={copyLink}
-              tooltip={isTorrent ? t('queue.actions.copyMagnet') : t('queue.actions.copySource')}
-            />
-          )}
-          {isTorrent && isLive && onReannounce && (
-            <ActionButton icon={RefreshCw} onClick={() => onReannounce(item.id)} tooltip={t('queue.updateTracker')} />
-          )}
-          {/* A conversion can't pick up where it left off, only stop. */}
-          {isLive && !isConvert && (
-            <ActionButton icon={Pause} onClick={() => onPause(item.id)} tooltip={t('queue.pause')} />
-          )}
-          {isPaused && (
-            <ActionButton icon={Play} onClick={() => onResume(item.id)} tooltip={t('queue.resume')} />
-          )}
-          {isHeld && (
-            <ActionButton icon={Play} onClick={() => onResume(item.id)} tooltip={t('queue.actions.start')} />
-          )}
-          {(isActive || isPaused || isSeeding || isQueued || isHeld) && (
-            <ActionButton icon={X} onClick={() => onCancel(item.id)} tooltip={isSeeding ? t('queue.actions.stopSeeding') : t('common.cancel')} />
-          )}
-          {(isTerminal || isFailed) && (
-            <ActionButton icon={Trash2} onClick={() => onRemove(item.id)} tooltip={t('queue.remove')} />
-          )}
-        </div>
+        </ListRow>
       </div>
-    </div>
-  );
-
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
-      <ContextMenuContent className="w-56">
-        {onOpenDetails && <ContextMenuItem onSelect={() => onOpenDetails(item.id)}><Info className="w-3.5 h-3.5 mr-2" />{t('queue.actions.details')}</ContextMenuItem>}
-        {isLive && !isConvert && <ContextMenuItem onSelect={() => onPause(item.id)}><Pause className="w-3.5 h-3.5 mr-2" />{t('queue.pause')}</ContextMenuItem>}
-        {isPaused && <ContextMenuItem onSelect={() => onResume(item.id)}><Play className="w-3.5 h-3.5 mr-2" />{t('queue.resume')}</ContextMenuItem>}
-        {isHeld && <ContextMenuItem onSelect={() => onResume(item.id)}><Play className="w-3.5 h-3.5 mr-2" />{t('queue.actions.start')}</ContextMenuItem>}
-        {isFailed && <ContextMenuItem onSelect={() => onRetry(item.id)}><RotateCcw className="w-3.5 h-3.5 mr-2" />{t('common.retry')}</ContextMenuItem>}
-        {isTorrent && isLive && onReannounce && (
-          <ContextMenuItem onSelect={() => onReannounce(item.id)}><RefreshCw className="w-3.5 h-3.5 mr-2" />{t('queue.updateTracker')}</ContextMenuItem>
-        )}
-        {isTorrent && (isLive || isPaused) && onRecheck && (
-          <ContextMenuItem onSelect={() => onRecheck(item.id)}><ShieldCheck className="w-3.5 h-3.5 mr-2" />{t('queue.actions.recheck')}</ContextMenuItem>
-        )}
-        {(onMoveTop || onMoveBottom) && <ContextMenuSeparator />}
-        {onMoveTop && <ContextMenuItem disabled={index === 0} onSelect={() => onMoveTop(item.id)}><ArrowUpToLine className="w-3.5 h-3.5 mr-2" />{t('queue.actions.moveTop')}</ContextMenuItem>}
-        {onMoveBottom && <ContextMenuItem disabled={index === count - 1} onSelect={() => onMoveBottom(item.id)}><ToBottom className="w-3.5 h-3.5 mr-2" />{t('queue.actions.moveBottom')}</ContextMenuItem>}
-        <ContextMenuSeparator />
-        {!isConvert && <ContextMenuItem onSelect={copyLink}><Link className="w-3.5 h-3.5 mr-2" />{isTorrent ? t('queue.actions.copyMagnet') : t('queue.actions.copySource')}</ContextMenuItem>}
-        {onShowInFolder && <ContextMenuItem onSelect={() => onShowInFolder(item.id)}><FolderOpen className="w-3.5 h-3.5 mr-2" />{t('queue.actions.showInFolder')}</ContextMenuItem>}
-        <ContextMenuSeparator />
-        {(isActive || isPaused || isSeeding || isQueued) && (
-          <ContextMenuItem onSelect={() => onCancel(item.id)}><X className="w-3.5 h-3.5 mr-2" />{isSeeding ? t('queue.actions.stopSeeding') : t('common.cancel')}</ContextMenuItem>
-        )}
-        {(isTerminal || isFailed) && (
-          <ContextMenuItem onSelect={() => onRemove(item.id)}><Trash2 className="w-3.5 h-3.5 mr-2" />{t('queue.remove')}</ContextMenuItem>
-        )}
-        {isTorrent && !item.ownFiles && onRemoveWithData && (
-          <ContextMenuItem className="text-destructive focus:text-destructive" onSelect={() => onRemoveWithData(item.id)}>
-            <Trash className="w-3.5 h-3.5 mr-2" />{t('queue.actions.removeDelete')}
-          </ContextMenuItem>
-        )}
-      </ContextMenuContent>
-    </ContextMenu>
+    </RightClickMenu>
   );
 });
 
-/** What a conversion is making, and how far along it is. The percentage is
- * left out when the file's length isn't known. */
-function ConvertStatus({ item, active }: { item: DownloadItem; active: boolean }) {
-  const format = presetName(item.settings.convertPreset ?? 'mp4-h264');
-  if (!active) return <span>{format}</span>;
+const percent = (n: number) => `${Math.floor(n)}%`;
+
+/** How it's doing, in a word or two: green while it's getting on with it,
+ * amber or red when it needs you. */
+function RowState({ item, heldUntil }: { item: DownloadItem; heldUntil?: string }) {
+  const { status } = item;
+  if (status === 'failed') return <span className="text-destructive">{t('common.status.failed')}</span>;
+  if (status === 'queued' && heldUntil) return <span className="text-warning">{t('queue.table.held', { time: heldUntil })}</span>;
+  if (status === 'downloading' && item.retryAt) return <RetryCountdown at={item.retryAt} reason={item.retryReason} />;
+  const now = (text: string) => <span className="text-primary">{text}</span>;
+  if (status === 'completed') return now(t('common.done'));
+  if (status === 'seeding') return now(t('common.status.seeding'));
+  if (status === 'downloading') return now(t(item.kind === 'convert' ? 'common.status.converting' : item.stage === 'processing' ? 'queue.table.finishing' : 'common.status.downloading'));
+  return <span className="text-muted-foreground">{status === 'queued' ? t('queue.table.waiting') : t(`common.status.${status}`)}</span>;
+}
+
+/** A torrent's files at a glance; the details panel has the whole tree. Which
+ * ones download can be changed on the way (uTorrent-style skip). */
+function RowFiles({ item, onUpdateFiles }: { item: DownloadItem; onUpdateFiles?: (id: string, onlyFiles: number[]) => void }) {
+  const files = item.files ?? [];
+  // None picked means all of them.
+  const chosen = item.settings.selectedFiles ?? files.map((_, i) => i);
+  const toggle = (i: number) => {
+    const next = chosen.includes(i) ? chosen.filter(x => x !== i) : [...chosen, i].sort((a, b) => a - b);
+    if (next.length === 0) { toast.error(t('queue.table.keepOne')); return; }
+    onUpdateFiles?.(item.id, next);
+  };
   return (
-    <>
-      <span className="text-primary/80">
-        {item.progress > 0
-          ? t('convert.progress', { format, percent: Math.floor(item.progress) })
-          : t('convert.working', { format })}
-      </span>
-      {item.eta > 0 && <span>{t('convert.timeLeft', { time: formatEta(item.eta) })}</span>}
-    </>
+    <ul className="space-y-1 text-xs text-muted-foreground tabular-nums">
+      {files.map((f, i) => {
+        const on = chosen.includes(i);
+        const name = f.name.split('/').pop();
+        return (
+          <li key={i} className="flex items-center gap-2">
+            {onUpdateFiles && (
+              <input
+                type="checkbox"
+                checked={on}
+                aria-label={t('queue.table.downloadFile', { name })}
+                className="size-3 shrink-0 cursor-pointer accent-primary"
+                onChange={() => toggle(i)}
+              />
+            )}
+            <span className={cn('min-w-0 flex-1 truncate', !on && 'line-through opacity-60')} title={f.name}>{name}</span>
+            <span>{formatBytes(f.size)}</span>
+            <span className="w-9 text-right">{on ? percent(f.progress) : '—'}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-function KindBadge({ kind }: { kind: 'torrent' | 'convert' | 'direct' }) {
-  const Icon = kind === 'torrent' ? Magnet : kind === 'convert' ? FileOutput : Link;
-  const label = kind === 'torrent' ? t('queue.table.bittorrent') : kind === 'convert' ? t('convert.badge') : t('queue.table.direct');
-  return (
-    <span
-      className="inline-flex items-center justify-center w-4 h-4 rounded bg-secondary/70 text-muted-foreground shrink-0"
-      title={label}
-      aria-label={label}
-    >
-      <Icon className="w-2.5 h-2.5" strokeWidth={2} />
-    </span>
-  );
-}
-
-/// "Retrying in m:ss — why", counting down, while the queue waits to retry a
-/// failure by itself (a rate limit waits minutes). Replaces the last speed and
-/// ETA, which read as a stalled download.
+/// "Retrying in m:ss", counting down, while the queue waits to retry a failure
+/// by itself (a rate limit waits minutes).
 function RetryCountdown({ at, reason }: { at: string; reason?: string }) {
   const [now, setNow] = useState(() => Date.now());
   React.useEffect(() => {
@@ -526,12 +430,9 @@ function RetryCountdown({ at, reason }: { at: string; reason?: string }) {
   }, []);
   const secs = Math.max(0, Math.round((Date.parse(at) - now) / 1000));
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  // The reason without its advice ("… — wait a few minutes, then retry"),
-  // which the countdown already is; the whole text stays in the tooltip.
-  const short = reason?.split(' — ')[0];
   return (
     <span className="text-warning" title={reason}>
-      {secs > 0 ? t('queue.table.retryIn', { clock }) : t('queue.table.retrying')}{short ? ` — ${short}` : ''}
+      {secs > 0 ? t('queue.table.retryIn', { clock }) : t('queue.table.retrying')}
     </span>
   );
 }
@@ -546,34 +447,17 @@ export function SwarmHealth({ item }: { item: DownloadItem }) {
   const peerless = item.peerlessSecs ?? 0;
   const since = peerless >= 60 ? ` · ${formatEta(peerless)}` : '';
   if (peers > 0) {
-    return <span title={t('queue.swarm.discovered', { count: seen })}>{t('queue.session.peers', { count: peers })}{seen > peers ? t('queue.swarm.seen', { count: seen }) : ''}</span>;
+    return <span title={t('queue.swarm.discovered', { count: seen })}>{seen > peers ? t('queue.swarm.peersOf', { count: seen, peers }) : t('queue.session.peers', { count: peers })}</span>;
   }
   if (connecting > 0) {
-    return <span className="text-primary/80">{t('queue.swarm.connecting', { count: connecting })}</span>;
+    return <span>{t('queue.swarm.connecting', { count: connecting })}</span>;
   }
   if (seen > 0) {
     return <span className="text-warning" title={t('queue.swarm.unreachableTitle')}>{t('queue.swarm.unreachable', { count: seen })}{since}</span>;
   }
   return (
-    <span className="text-muted-foreground" title={t('queue.swarm.searchingTitle')}>
+    <span title={t('queue.swarm.searchingTitle')}>
       {t('queue.swarm.searching')}{since || '…'}
     </span>
-  );
-}
-
-function ActionButton({ icon: Icon, onClick, tooltip }: { icon: React.ElementType; onClick: () => void; tooltip: string }) {
-  return (
-    <Tooltip delayDuration={400}>
-      <TooltipTrigger asChild>
-        <button
-          onClick={onClick}
-          aria-label={tooltip}
-          className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors active:scale-[0.95]"
-        >
-          <Icon className="w-3.5 h-3.5" strokeWidth={1.8} />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" className="text-xs">{tooltip}</TooltipContent>
-    </Tooltip>
   );
 }

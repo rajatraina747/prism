@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { ringsForKeysOnly } from '@/lib/focus-ring';
 import { DisabledReason } from '../common/DisabledReason';
 
 describe('DisabledReason', () => {
@@ -12,6 +13,8 @@ describe('DisabledReason', () => {
     const { container } = render(<DisabledReason reason="Paste a link first"><button disabled>Go</button></DisabledReason>);
     const wrapper = container.querySelector('span') as HTMLElement;
     expect(wrapper).toHaveAttribute('tabindex', '0');
+    ringsForKeysOnly();
+    fireEvent.keyDown(document.body, { key: 'Tab' });
     act(() => wrapper.focus());
     await waitFor(() => expect(screen.getByRole('tooltip')).toHaveTextContent('Paste a link first'));
   });

@@ -154,7 +154,7 @@ export function TorrentFilesModal({ open, onClose, title, files, onConfirm, dest
                 <button
                   onClick={() => onConfirm([...selected])}
                   disabled={selected.size === 0 || tooBig}
-                  className="px-4 py-2 rounded-lg bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors active:scale-[0.97] disabled:opacity-40"
+                  className="px-4 py-2 rounded-lg bg-primary-fill text-xs font-semibold text-primary-foreground hover:bg-primary-fill/90 transition-colors active:scale-[0.97] disabled:opacity-40"
                 >
                   {t('add.torrent.download', { count: selected.size })}
                 </button>

@@ -54,9 +54,5 @@
   "pickFailed": "Couldn't open the file dialog: {{error}}",
   "done": "Converted: {{title}}",
   "failed": "Couldn't convert: {{title}}",
-  "badge": "Conversion",
-  "progress": "Converting to {{format}} · {{percent}}%",
-  "working": "Converting to {{format}}…",
-  "timeLeft": "{{time}} left",
   "dropHint": "{{name}} can't be added as a download. To convert it, use Library → Convert files…"
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sortHistory, gridColumns, ownPaths, trashTarget, relocated, baseName } from '../library';
+import { sortHistory, gridColumns, delivered, ownPaths, trashTarget, relocated, baseName } from '../library';
 import type { HistoryItem } from '@/types/models';
 
 function item(partial: {
@@ -94,6 +94,28 @@ describe('gridColumns', () => {
     expect(gridColumns(720)).toBe(3);
     expect(gridColumns(1280)).toBe(5);
     expect(gridColumns(4000)).toBe(6);
+  });
+});
+
+describe('delivered', () => {
+  const video = (resolution: string | null, actualHeight?: number): HistoryItem => {
+    const i = item({ id: 'v' });
+    return { ...i, actualHeight, settings: { ...i.settings, format: resolution === null ? null : { id: 'f', label: '', resolution, container: 'mp4', codec: '', fileSize: 0, quality: 'high' } } };
+  };
+
+  it('says what came when it is what was asked for, or all there is to go by', () => {
+    expect(delivered(video('1080p', 1080))).toEqual({ quality: '1080p' });
+    expect(delivered(video('1080p'))).toEqual({ quality: '1080p' });
+    expect(delivered(video(null, 720))).toEqual({ quality: '720p' });
+    expect(delivered(video(null))).toBeNull();
+  });
+
+  it('says so when less came', () => {
+    expect(delivered(video('1080p', 720))).toEqual({ quality: '720p', asked: '1080p' });
+  });
+
+  it('is not fooled by a vertical video, which is taller than its name', () => {
+    expect(delivered(video('1080p', 1920))).toEqual({ quality: '1080p' });
   });
 });
 

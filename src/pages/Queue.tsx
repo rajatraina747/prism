@@ -5,30 +5,33 @@ import { useQueue, useSettings, useHistory } from '@/stores/AppProvider';
 // page owns that list (its rows, retry and missing-file logic); loaded only
 // when the filter is opened, so the home page doesn't carry the Library.
 const AttentionList = lazy(() => import('@/pages/Library').then(m => ({
-  default: () => <m.LibraryView mode="attention" embedded />,
+  default: ({ search }: { search: string }) => <m.LibraryView mode="attention" search={search} />,
 })));
 import { useService } from '@/services/ServiceProvider';
 import { QueueTable, type SelectMods } from '@/components/queue/QueueTable';
 import { AddPanel } from '@/components/add/AddPanel';
 import { useFindShortcut } from '@/hooks/use-find-shortcut';
+import { usePlayerAvailable } from '@/hooks/use-player-available';
 import { DetailPanel } from '@/components/queue/DetailPanel';
 import { BulkEditDialog } from '@/components/queue/BulkEditDialog';
 import { retryable } from '@/stores/bulk-edit';
 import { SessionFooter } from '@/components/queue/SessionFooter';
-import { RecentDownloads, StatTiles } from '@/components/queue/HomeSummary';
-import { EmptyState, ConfirmDialog, BulkButton } from '@/components/common';
+import { RecentDownloads } from '@/components/queue/RecentDownloads';
+import { EmptyState, ConfirmDialog } from '@/components/common';
+import { FilterTabs, PageHeader, PickMenu, SearchField } from '@/components/common/page';
+import { SelectionBar } from '@/components/common/list';
+import { Moving } from '@/components/common/motion';
+import { Button } from '@/components/ui/button';
 import { QuietHoursBanner, useMinuteClock } from '@/components/common/QuietHoursBanner';
 import { DiskForecastBanner } from '@/components/common/DiskForecastBanner';
 import { quietHoursStatus } from '@/stores/schedule';
 import { FILTERS, SORTS, filterCounts, visibleTransfers, nextSelection, isTransfer, categoriesInUse, labelsInUse } from '@/stores/transfers';
 import { useTransferShortcuts, type TransferShortcutHandlers } from '@/hooks/use-transfer-shortcuts';
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { formatSpeed } from '@/services';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { ArrowDownToLine, Pause, Play, Search, ArrowUpDown, RefreshCw, RotateCcw, Trash2, Tag, Tags, X, SlidersHorizontal } from 'lucide-react';
+import { ArrowDownToLine, Pause, Play, Search } from 'lucide-react';
 import type { DownloadItem, TransfersFilter, TransfersSort } from '@/types/models';
 import { useRetryElsewhere } from '@/hooks/use-retry-elsewhere';
 import { t } from '@/i18n';
@@ -148,7 +151,8 @@ export default function Queue() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [anchor, setAnchor] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  // Which torrent the question is about; it stays while that closes.
+  const [deleting, setDeleting] = useState({ open: false, id: '', title: '' });
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   latest.current.anchor = anchor;
@@ -165,14 +169,7 @@ export default function Queue() {
   const selectedItems = useMemo(() => visibleItems.filter(i => selected.has(i.id)), [visibleItems, selected]);
   const detailItem = selectedItems.length === 1 ? selectedItems[0] : null;
 
-  // Player availability for the Files tab actions.
-  const [playerAvailable, setPlayerAvailable] = useState(false);
-  React.useEffect(() => {
-    import('@tauri-apps/api/core')
-      .then(({ isTauri, invoke }) => (isTauri() ? invoke<boolean>('player_available') : false))
-      .then(setPlayerAvailable)
-      .catch(() => {});
-  }, []);
+  const playerAvailable = usePlayerAvailable();
 
   const showInFolder = useCallback((id: string) => {
     const item = latest.current.items.find(i => i.id === id);
@@ -180,6 +177,11 @@ export default function Queue() {
     service.showInFolder(item.filePath ?? item.settings.destination ?? '~/Downloads/Prism')
       .catch((e) => toast.error(e instanceof Error ? e.message : String(e)));
   }, [service]);
+
+  const askToDelete = useCallback((id: string) => {
+    const title = latest.current.items.find(i => i.id === id)?.metadata.title ?? '';
+    setDeleting({ open: true, id, title });
+  }, []);
 
   const forSelection = useCallback((fn: (id: string) => void) => selectedItems.forEach(i => fn(i.id)), [selectedItems]);
 
@@ -223,11 +225,24 @@ export default function Queue() {
   const hasPaused = items.some(i => i.status === 'paused' || i.status === 'queued');
   const hasTorrents = activeItems.some(i => i.kind === 'torrent');
   const totalSpeed = downloading.reduce((sum, i) => sum + (i.speed || 0), 0);
-  const subtitle = activeItems.length === 0 ? t('queue.subtitleEmpty') : t('queue.subtitle', { count: activeItems.length });
+  const note = [
+    counts.downloading > 0 && t('queue.note.downloading', { count: counts.downloading }),
+    totalSpeed > 0 && formatSpeed(totalSpeed),
+    counts.seeding > 0 && t('queue.note.seeding', { count: counts.seeding }),
+    counts.queued > 0 && t('queue.note.waiting', { count: counts.queued }),
+    counts.paused > 0 && t('queue.note.paused', { count: counts.paused }),
+  ].filter(Boolean).join(t('common.separator'));
 
-  const completedHistory = useMemo(() => historyItems.filter(i => i.status === 'completed'), [historyItems]);
-  const totalDownloadedBytes = useMemo(() => completedHistory.reduce((s, i) => s + (i.fileSize || 0), 0), [completedHistory]);
-  const recentDownloads = useMemo(() => completedHistory.slice(0, RECENT_COUNT), [completedHistory]);
+  // Not what's still in the list above: a finished one is in both for a
+  // moment, and a torrent for as long as it's shared.
+  const listed = activeItems.map(i => i.id).join();
+  const recentDownloads = useMemo(() => {
+    const above = new Set(listed.split(','));
+    return historyItems.filter(i => i.status === 'completed' && !above.has(i.id)).slice(0, RECENT_COUNT);
+  }, [historyItems, listed]);
+  // A few downloads need no sorting or searching: everything is in view.
+  const narrowed = filter !== 'all' || !!search || !!activeCategory || !!activeLabel;
+  const isLong = activeItems.length > SHORT_QUEUE || (activeItems.length > 0 && narrowed) || (filter === 'errored' && counts.errored > SHORT_QUEUE);
   // With nothing in the list the filter bar is hidden, so a leftover search
   // can't be seen or cleared and mustn't decide what shows.
   const showRecent = recentDownloads.length > 0 && filter !== 'errored'
@@ -241,6 +256,8 @@ export default function Queue() {
 
   const removeSelectedNow = () => {
     selectedItems.forEach(i => {
+      // Finished while the question was open: it's on its way to the Library.
+      if (i.status === 'completed') return;
       if (i.status === 'downloading' || i.status === 'seeding' || i.status === 'paused' || i.status === 'queued' || i.status === 'ready') cancelDownload(i.id);
       else removeFromQueue(i.id);
     });
@@ -250,135 +267,43 @@ export default function Queue() {
 
   return (
     <div className="page-container flex flex-col max-w-4xl mx-auto">
-      <div className="relative page-header text-center">
-        <h1 className="page-title">{t('shell.nav.downloads')}</h1>
-        <p className="page-subtitle tabular-nums">{subtitle}</p>
-        <div className="absolute right-0 top-0 flex gap-1.5">
-          {hasActive && (
-            <button onClick={pauseAll} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors active:scale-[0.97]">
-              <Pause className="w-3 h-3" /> {t('queue.pauseAll')}
-            </button>
-          )}
-          {hasPaused && (
-            <button onClick={startAll} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/15 text-xs font-medium text-primary hover:bg-primary/20 transition-colors active:scale-[0.97]">
-              <Play className="w-3 h-3" /> {t('queue.resumeAll')}
-            </button>
-          )}
-        </div>
-      </div>
+      <PageHeader title={t('shell.nav.downloads')} note={note}>
+        {hasActive && <Button onClick={pauseAll}><Pause /> {t('queue.pauseAll')}</Button>}
+        {hasPaused && <Button onClick={startAll}><Play /> {t('queue.resumeAll')}</Button>}
+      </PageHeader>
 
       <AddPanel />
 
       <QuietHoursBanner className="mb-3" />
       <DiskForecastBanner items={items} className="mb-3" />
 
-      <StatTiles
-        active={downloading.length}
-        speed={totalSpeed}
-        completed={completedHistory.length}
-        totalBytes={totalDownloadedBytes}
-      />
-
       {/* `contents` keeps the page's flex layout: the Tabs root only ties the
           filter tabs to the list panel for assistive tech. */}
       <Tabs value={filter} onValueChange={(v) => setFilter(v as TransfersFilter)} className="contents">
-      {/* Filter tabs + sort + search */}
-      {(activeItems.length > 0 || attentionCount > 0) && (
-        <div className="flex items-center gap-2 mb-3 flex-wrap">
-          <TabsList aria-label={t('queue.filterLabel')} className="h-auto gap-1 bg-transparent p-0">
-            {FILTERS.map(f => (
-              <TabsTrigger
-                key={f.id}
-                value={f.id}
-                className={cn(
-                  'px-2.5 py-1 rounded-lg text-xs font-medium transition-colors',
-                  'text-muted-foreground hover:bg-secondary hover:text-secondary-foreground',
-                  'data-[state=active]:bg-primary/12 data-[state=active]:text-primary data-[state=active]:shadow-none',
-                  counts[f.id] === 0 && filter !== f.id && 'opacity-50',
-                )}
-              >
-                {f.label}<span className="ml-1 tabular-nums opacity-60">{counts[f.id]}</span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs text-muted-foreground hover:bg-secondary hover:text-secondary-foreground transition-colors" aria-label={t('queue.sortLabel')}>
-                <ArrowUpDown className="w-3 h-3" /> {SORTS.find(s => s.id === sort)?.label}
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-40">
-              {SORTS.map(s => (
-                <DropdownMenuItem key={s.id} onSelect={() => setSort(s.id)} className={cn('text-xs', sort === s.id && 'text-primary')}>{s.label}</DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          {categories.length > 0 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs text-muted-foreground hover:bg-secondary hover:text-secondary-foreground transition-colors" aria-label={t('queue.byCategory')}>
-                  <Tag className="w-3 h-3" />
-                  {activeCategory ? categories.find(c => c.id === activeCategory)?.name : t('queue.allCategories')}
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-44">
-                <DropdownMenuItem onSelect={() => setCategory(null)} className={cn('text-xs', !activeCategory && 'text-primary')}>{t('queue.allCategories')}</DropdownMenuItem>
-                {categories.map(c => (
-                  <DropdownMenuItem key={c.id} onSelect={() => setCategory(c.id)} className={cn('text-xs', activeCategory === c.id && 'text-primary')}>{c.name}</DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+      {(isLong || attentionCount > 0 || filter !== 'all') && (
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <FilterTabs label={t('queue.filterLabel')} value={filter} tabs={FILTERS.map(f => ({ ...f, count: counts[f.id] }))} />
+          {isLong && (
+            <div className="ml-auto flex items-center gap-2">
+              {/* What needs attention is mostly over, and newest first. */}
+              {filter !== 'errored' && categories.length > 0 && (
+                <PickMenu label={t('queue.byCategory')} value={activeCategory} onPick={setCategory} options={[{ id: null, label: t('queue.allCategories') }, ...categories.map(c => ({ id: c.id, label: c.name }))]} />
+              )}
+              {filter !== 'errored' && labels.length > 0 && (
+                <PickMenu label={t('queue.byLabel')} value={activeLabel} onPick={setLabel} options={[{ id: null, label: t('queue.allLabels') }, ...labels.map(l => ({ id: l.id, label: l.name || t('queue.unnamed') }))]} />
+              )}
+              {filter !== 'errored' && <PickMenu label={t('queue.sortLabel')} prefix={t('queue.sortPrefix')} value={sort} onPick={setSort} options={SORTS} align="end" />}
+              <SearchField ref={searchRef} value={search} onChange={setSearch} placeholder={t('queue.searchPlaceholder')} label={t('queue.filterLabel')} className="w-52" />
+            </div>
           )}
-          {labels.length > 0 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs text-muted-foreground hover:bg-secondary hover:text-secondary-foreground transition-colors" aria-label={t('queue.byLabel')}>
-                  <Tags className="w-3 h-3" />
-                  {activeLabel ? labels.find(l => l.id === activeLabel)?.name : t('queue.allLabels')}
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-44">
-                <DropdownMenuItem onSelect={() => setLabel(null)} className={cn('text-xs', !activeLabel && 'text-primary')}>{t('queue.allLabels')}</DropdownMenuItem>
-                {labels.map(l => (
-                  <DropdownMenuItem key={l.id} onSelect={() => setLabel(l.id)} className={cn('text-xs', activeLabel === l.id && 'text-primary')}>{l.name || 'Unnamed'}</DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-input border border-border/40 ml-auto w-56">
-            <Search className="w-3.5 h-3.5 text-muted-foreground" />
-            <input
-              type="text"
-              value={search}
-              ref={searchRef}
-              onChange={e => setSearch(e.target.value)}
-              placeholder={t('queue.searchPlaceholder')}
-              aria-label={t('queue.filterLabel')}
-              className="flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground outline-hidden min-w-0"
-            />
-          </div>
         </div>
       )}
 
-      {/* Bulk action bar */}
-      {selectedItems.length > 1 && (
-        <div className="flex items-center gap-2 mb-2 px-3 py-1.5 rounded-lg bg-primary/8 border border-primary/20 text-xs animate-fade-in">
-          <span className="text-foreground tabular-nums">{t('queue.selected', { count: selectedItems.length })}</span>
-          <BulkButton icon={Pause} label={t('queue.pause')} onClick={() => forSelection(id => { const it = items.find(i => i.id === id); if (it && !(it.kind === 'convert' && it.status === 'downloading') && (it.status === 'downloading' || it.status === 'seeding' || it.status === 'queued')) pauseDownload(id); })} />
-          <BulkButton icon={Play} label={t('queue.resume')} onClick={() => forSelection(id => { const it = items.find(i => i.id === id); if (it?.status === 'paused' || it?.status === 'ready') resumeDownload(id); })} />
-          {retryable(selectedItems).length > 0 && (
-            <BulkButton icon={RotateCcw} label={t('queue.retry')} onClick={retrySelected} />
-          )}
-          <BulkButton icon={SlidersHorizontal} label={t('queue.edit')} onClick={() => setBulkEditOpen(true)} />
-          {selectedItems.some(i => i.kind === 'torrent') && (
-            <BulkButton icon={RefreshCw} label={t('queue.updateTracker')} onClick={shortcuts.updateTracker} />
-          )}
-          <BulkButton icon={Trash2} label={t('queue.remove')} onClick={() => setConfirmRemove(true)} />
-          <button onClick={() => setSelected(new Set())} aria-label={t('queue.clearSelection')} className="ml-auto p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"><X className="w-3.5 h-3.5" /></button>
-        </div>
-      )}
-
-      <div className={cn('flex flex-col', !showRecent && 'flex-1 min-h-[360px]')}>
+      <Moving
+        order={[...orderedIds, '', ...(showRecent ? recentDownloads.map(i => i.id) : [])].join()}
+        view={[filter, search, activeCategory, activeLabel].join()}
+        className={cn('flex flex-col', !showRecent && 'flex-1 min-h-[360px]')}
+      >
         {(filter === 'errored' && visibleItems.length === 0) || (showRecent && activeItems.length === 0) ? null : activeItems.length === 0 ? (
           <EmptyState
             icon={ArrowDownToLine}
@@ -392,7 +317,7 @@ export default function Queue() {
             description={search ? t('queue.nothingMatches', { search }) : t(`queue.nothingIn.${filter}`)}
           />
         ) : (
-          <TabsContent value={filter} className="flex-1 min-h-0 overflow-auto mt-0 focus-visible:ring-0 focus-visible:ring-offset-0">
+          <TabsContent value={filter}>
             <QueueTable
               items={visibleItems}
               density={preferences.listDensity}
@@ -410,7 +335,7 @@ export default function Queue() {
               onUpdateFiles={updateTorrentFiles}
               onReannounce={reannounceTorrent}
               onRecheck={recheckTorrent}
-              onRemoveWithData={setConfirmDelete}
+              onRemoveWithData={askToDelete}
               onMoveTop={canReorder ? moveToTop : undefined}
               onMoveBottom={canReorder ? moveToBottom : undefined}
               onShowInFolder={showInFolder}
@@ -421,7 +346,7 @@ export default function Queue() {
 
         {filter === 'errored' && (
           <Suspense fallback={null}>
-            <AttentionList />
+            <AttentionList search={isLong ? search : ''} />
           </Suspense>
         )}
 
@@ -444,27 +369,43 @@ export default function Queue() {
           />
         )}
 
-        {showRecent && <RecentDownloads items={recentDownloads} playerAvailable={playerAvailable} />}
+        {showRecent && <RecentDownloads items={recentDownloads} playerAvailable={playerAvailable} density={preferences.listDensity} />}
 
         <SessionFooter hasTorrents={hasTorrents} />
-      </div>
+      </Moving>
+
+      {selectedItems.length > 1 && (
+        <SelectionBar
+          count={selectedItems.length}
+          label={t('queue.selectionActions')}
+          onClear={() => setSelected(new Set())}
+          actions={[
+            { label: t('queue.pause'), run: () => forSelection(id => { const it = items.find(i => i.id === id); if (it && !(it.kind === 'convert' && it.status === 'downloading') && (it.status === 'downloading' || it.status === 'seeding' || it.status === 'queued')) pauseDownload(id); }) },
+            { label: t('queue.resume'), run: () => forSelection(id => { const it = items.find(i => i.id === id); if (it?.status === 'paused' || it?.status === 'ready') resumeDownload(id); }) },
+            retryable(selectedItems).length > 0 && { label: t('queue.retry'), run: retrySelected },
+            { label: t('queue.edit'), run: () => setBulkEditOpen(true) },
+            selectedItems.some(i => i.kind === 'torrent') && { label: t('queue.updateTracker'), run: shortcuts.updateTracker },
+            { label: t('queue.remove'), run: () => setConfirmRemove(true) },
+          ]}
+        />
+      )}
       </Tabs>
 
       <ConfirmDialog
-        open={confirmDelete !== null}
-        onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}
+        open={deleting.open}
+        onOpenChange={open => setDeleting(d => ({ ...d, open }))}
         title={t('queue.deleteTitle')}
-        description={t('queue.deleteDescription', { title: items.find(i => i.id === confirmDelete)?.metadata.title ?? t('queue.theTorrent') })}
+        description={t('queue.deleteDescription', { title: deleting.title })}
         confirmLabel={t('queue.deleteFiles')}
         destructive
-        onConfirm={() => { if (confirmDelete) removeWithData(confirmDelete); setConfirmDelete(null); setSelected(new Set()); }}
+        onConfirm={() => { removeWithData(deleting.id); setDeleting(d => ({ ...d, open: false })); setSelected(new Set()); }}
       />
       <ConfirmDialog
         open={confirmRemove}
         onOpenChange={setConfirmRemove}
         title={t('queue.removeTitle', { count: selectedItems.length })}
         description={t('queue.removeDescription')}
-        confirmLabel="Remove"
+        confirmLabel={t('queue.remove')}
         destructive
         onConfirm={removeSelectedNow}
       />
