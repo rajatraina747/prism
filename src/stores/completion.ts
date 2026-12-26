@@ -18,6 +18,10 @@ export function postCompletionFor(
   return item.settings.whenComplete ?? prefs.defaultWhenComplete ?? 'nothing';
 }
 
+/** Everything that can be done with one, in words. */
+export const COMPLETION_CHOICES: { id: PostCompletionAction; label: string }[] =
+  (['nothing', 'notify', 'open', 'reveal'] as const).map(id => ({ id, label: t(`details.finish.${id}`) }));
+
 /** Whether an action needs a file to act on — `open` and `reveal` are
  * meaningless without a path, and a torrent can finish without one. */
 export function needsFile(action: PostCompletionAction): boolean {

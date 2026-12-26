@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
-import { Check, FolderOpen, X } from 'lucide-react';
-import { Field, Fields, TextField } from '@/components/common/form';
-import { Reading } from '@/components/common/motion';
+import { Check, X } from 'lucide-react';
+import { BusyButton, Field, Fields, FolderField, TextField } from '@/components/common/form';
+import { bringIntoView } from '@/components/common/motion';
 import { PickMenu, Segments } from '@/components/common/page';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { errorText } from '@/services/errors';
-import { useService } from '@/services/ServiceProvider';
 import { useSettings } from '@/stores/AppProvider';
 import { useSubscriptions } from '@/stores/SubscriptionsProvider';
 import { feedEntryAllowed, judgeEntry, notYetDownloadable } from '@/stores/subscription-check';
@@ -84,7 +83,6 @@ function RulesPreview({ sub }: { sub: Subscription }) {
   const [problem, setProblem] = useState<string | null>(null);
 
   const load = async () => {
-    if (loading) return;
     setLoading(true);
     setProblem(null);
     try {
@@ -117,11 +115,9 @@ function RulesPreview({ sub }: { sub: Subscription }) {
 
   return (
     <div className="min-w-0 flex-1 space-y-2">
-      {/* Still a button while it works, so the keyboard doesn't lose its place. */}
-      <Button aria-disabled={loading} onClick={() => void load()} className="relative overflow-hidden">
+      <BusyButton busy={loading} onClick={() => void load()}>
         {t(loading ? 'subscriptions.preview.loading' : entries ? 'subscriptions.preview.again' : 'subscriptions.preview.button')}
-        {loading && <span className="absolute inset-x-0 bottom-0 h-0.5 overflow-hidden"><Reading /></span>}
-      </Button>
+      </BusyButton>
       {problem && <p role="alert" className="text-xs wrap-break-word text-destructive">{problem}</p>}
       {entries && (
         <p role="status" className="text-xs text-muted-foreground tabular-nums">
@@ -150,18 +146,12 @@ function RulesPreview({ sub }: { sub: Subscription }) {
 export function SubscriptionOptions({ sub, id }: { sub: Subscription; id: string }) {
   const { updateSubscription } = useSubscriptions();
   const { preferences: { categories, defaultSaveFolder } } = useSettings();
-  const service = useService();
   const change = (patch: Partial<Subscription>) => updateSubscription(sub.id, patch);
   const category = categories.find(c => c.id === sub.categoryId);
   const folder = sub.destination || category?.destination.trim() || defaultSaveFolder;
 
-  const chooseFolder = async () => {
-    const dir = await service.pickDirectory().catch(() => null);
-    if (dir) change({ destination: dir });
-  };
-
   return (
-    <div id={id} role="group" aria-label={t('subscriptions.options.label', { title: sub.title })} className="py-1">
+    <div id={id} ref={bringIntoView} role="group" aria-label={t('subscriptions.options.label', { title: sub.title })} className="scroll-mt-20 scroll-mb-6 py-1">
       <Fields>
         <Field label={t('subscriptions.options.download')}>
           <Segments
@@ -194,14 +184,7 @@ export function SubscriptionOptions({ sub, id }: { sub: Subscription; id: string
           </Field>
         )}
         <Field label={t('subscriptions.options.saveTo')}>
-          <Button
-            className="min-w-0 shrink"
-            aria-label={t('common.chosen', { label: t('subscriptions.options.saveTo'), value: folder })}
-            title={`${t('subscriptions.options.chooseFolder')}\n${folder}`}
-            onClick={() => void chooseFolder()}
-          >
-            <FolderOpen /> <span className="truncate">{folder}</span>
-          </Button>
+          <FolderField label={t('subscriptions.options.saveTo')} path={folder} onPick={destination => change({ destination })} />
           {sub.destination && <Button onClick={() => change({ destination: undefined })}>{t('subscriptions.options.useDefault')}</Button>}
         </Field>
         <WordsField

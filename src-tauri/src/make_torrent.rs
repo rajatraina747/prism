@@ -214,7 +214,7 @@ fn encode(source: &Source, piece: u64, pieces: &[u8], trackers: &[String], priva
 /// torrent nobody finds.
 fn parse_trackers(raw: &str) -> Result<Vec<String>, String> {
     let mut out: Vec<String> = Vec::new();
-    for t in raw.split(['\n', ',']).map(str::trim).filter(|t| !t.is_empty()) {
+    for t in crate::split_trackers(raw) {
         let Some(ok) = crate::parse_extra_trackers(t).into_iter().next() else {
             return Err(format!("\"{t}\" isn't a tracker address. They start with http://, https:// or udp://"));
         };

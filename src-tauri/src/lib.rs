@@ -1773,9 +1773,16 @@ pub fn seeding_policy(app: &AppHandle) -> torrent::SeedingPolicy {
 const MAX_EXTRA_TRACKERS: usize = 32;
 const MAX_TRACKER_URL_LEN: usize = 512;
 
+/// The addresses in a list of trackers. They're published one to a line, but a
+/// list that has been through a one-line box has only spaces left between them.
+/// `trackerList` in src/lib/trackers.ts reads it the same way.
+pub(crate) fn split_trackers(raw: &str) -> impl Iterator<Item = &str> {
+    raw.split(|c: char| c == ',' || c.is_whitespace()).filter(|t| !t.is_empty())
+}
+
 /// Extra tracker URLs from settings, announced on every torrent add (the
-/// classic uTorrent "additional trackers" box). Newline- or comma-separated;
-/// only well-formed http(s)/udp announce URLs pass the filter.
+/// classic uTorrent "additional trackers" box). Only well-formed http(s)/udp
+/// announce URLs pass the filter.
 pub fn extra_trackers(app: &AppHandle) -> Vec<String> {
     read_setting(app, "extraTrackers")
         .and_then(|v| v.as_str().map(str::to_string))
@@ -1785,9 +1792,8 @@ pub fn extra_trackers(app: &AppHandle) -> Vec<String> {
 
 /// Pure half of `extra_trackers` (testable without an app handle).
 pub(crate) fn parse_extra_trackers(raw: &str) -> Vec<String> {
-    raw.split(['\n', ','])
-        .map(str::trim)
-        .filter(|t| !t.is_empty() && t.len() <= MAX_TRACKER_URL_LEN)
+    split_trackers(raw)
+        .filter(|t| t.len() <= MAX_TRACKER_URL_LEN)
         .filter(|t| {
             url::Url::parse(t)
                 .map(|u| matches!(u.scheme(), "http" | "https" | "udp") && u.host_str().is_some())
@@ -1889,7 +1895,7 @@ pub(crate) fn path_is_allowed(resolved: &std::path::Path, extra_roots: &[PathBuf
 
     if !roots.iter().any(|base| strip_prefix_fs(resolved, base).is_some()) {
         return Err(
-            "Path is outside your home folder. Pick the folder in Settings → Download location to allow it."
+            "Path is outside your home folder. Pick the folder in Settings → Files → Download location to allow it."
                 .into(),
         );
     }
@@ -3788,6 +3794,11 @@ mod tests {
                 "udp://tracker.example.org:1337/announce".to_string(),
                 "https://t.example/announce".to_string(),
             ]
+        );
+        // Pasted into a one-line box, a list has lost its line breaks.
+        assert_eq!(
+            parse_extra_trackers("udp://a.example:1/announce udp://b.example:2/announce\tudp://c.example:3/announce").len(),
+            3
         );
         // Count cap
         let many: Vec<String> = (0..100).map(|i| format!("udp://t{i}.example:1/a")).collect();

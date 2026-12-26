@@ -37,7 +37,7 @@ export interface BrowserSignIn {
   open: () => void;
 }
 
-export const browserName = (browser: CookieBrowser) => t(`settings.page.${browser}`);
+export const browserName = (browser: CookieBrowser) => t(`common.browsers.${browser}`);
 
 /** Open a page in the browser Prism takes cookies from, or say it couldn't. */
 export function openInCookieBrowser(service: OpensBrowser, browser: CookieBrowser, url: string) {

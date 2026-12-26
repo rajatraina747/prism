@@ -1,11 +1,11 @@
 import { createContext } from 'react';
 
-/** What the Settings search box holds; rows that don't match hide. */
-export const SettingsQuery = createContext('');
+/** What the search box holds, and the tab being looked through. */
+export const Looking = createContext({ query: '', tab: '' });
 
-/** The heading of the group a row sits in, which search matches too:
- * "speed" should find the rows under "Speed limits". */
-export const SettingsGroupTitle = createContext('');
+/** The heading a setting is under. Search looks at it too: "speed" finds what's
+ * under "Speed limits". */
+export const Heading = createContext('');
 
 /** Whether every word of the query appears in one of the texts. */
 export function matchesQuery(query: string, ...texts: (string | undefined)[]): boolean {

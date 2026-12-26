@@ -14,6 +14,7 @@ import { ProgressBar, CommitInput } from '@/components/common';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { trackerList } from '@/lib/trackers';
 import { toast } from 'sonner';
 import { X, RefreshCw, FolderOpen, Play, MonitorPlay, Folder, ChevronRight } from 'lucide-react';
 import { DisabledReason } from '@/components/common/DisabledReason';
@@ -637,7 +638,7 @@ function TrackersTab({ item, onReannounce }: { item: DownloadItem; onReannounce?
   const details = useDetails(item);
   const navigate = useNavigate();
   const { preferences } = useSettings();
-  const extra = preferences.extraTrackers.split(/[\n,]/).map(s => s.trim()).filter(Boolean);
+  const extra = trackerList(preferences.extraTrackers);
   const live = item.status === 'downloading' || item.status === 'seeding';
   return (
     <ScrollArea className="h-full pr-2">
@@ -649,7 +650,7 @@ function TrackersTab({ item, onReannounce }: { item: DownloadItem; onReannounce?
             </button>
           </DisabledReason>
         )}
-        <button onClick={() => navigate('/settings')} className="text-xs text-muted-foreground hover:text-foreground transition-colors">{t('details.addTrackers')}</button>
+        <button onClick={() => navigate('/settings?section=torrents/peers')} className="text-xs text-muted-foreground hover:text-foreground transition-colors">{t('details.addTrackers')}</button>
       </div>
       {details ? (
         details.trackers.length === 0 ? (

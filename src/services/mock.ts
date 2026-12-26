@@ -576,9 +576,13 @@ export class MockPrismService implements IPrismService {
   }
 
   async previewFilenameTemplate(template: string, vars: TemplateVars): Promise<string> {
-    // The demo's stand-in for template.rs: token replacement only (no date
-    // formats, no validation).
-    const values: Record<string, string | undefined> = { ...vars, name: vars.filename?.replace(/\.[^.]+$/, '') };
+    // The demo's stand-in for template.rs: it refuses what that refuses, and
+    // replaces the placeholders (no date formats).
+    const values: Record<string, string | undefined> = { ...vars, filename: vars.filename, name: vars.filename?.replace(/\.[^.]+$/, '') };
+    for (const [, name] of template.matchAll(/\{([^}:]*)[^}]*\}/g)) {
+      if (!(name in values)) throw new Error(`Unknown placeholder {${name}}`);
+    }
+    if (/[{}]/.test(template.replace(/\{[^}]*\}/g, ''))) throw new Error('A { has no matching }');
     const rendered = (template.trim() || '{title}')
       .replace(/\{(\w+)(?::[^}]*)?\}/g, (_match, key: string) => (values[key] ?? '').replace(/[/\\]/g, '-'));
     return rendered.split('/').map(part => part.trim()).filter(Boolean).join('/') || 'download';

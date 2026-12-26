@@ -100,6 +100,13 @@ test.describe('Subscription options', () => {
     expect(await field.boundingBox()).toEqual(before);
   });
 
+  test('come into view when they open below the window', async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 600 });
+    await seed(page, { subscriptions: Array.from({ length: 6 }, (_, i) => ({ ...channel, id: `s${i}`, title: `Channel ${i}` })) });
+    await options(page).last().click();
+    await expect(page.getByRole('button', { name: 'Preview these rules' })).toBeInViewport({ ratio: 1 });
+  });
+
   test('a disabled button says why', async ({ page }) => {
     await seed(page, { subscriptions: [{ ...channel, enabled: false }] });
     await page.getByRole('button', { name: 'Check all now' }).hover({ force: true });
@@ -167,7 +174,8 @@ test('a sign-in wall opens the page in the browser cookies come from', async ({ 
   await page.getByRole('button', { name: 'Open YouTube in Chrome' }).click();
   await expect(page).toHaveTitle('opened https://www.youtube.com/');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/open-youtube.png` });
-  await page.getByRole('combobox', { name: 'Browser cookies' }).selectOption('none');
+  await page.getByRole('button', { name: 'Browser cookies: Chrome' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Off' }).click();
   await expect(page.getByRole('button', { name: /^Open YouTube/ })).toHaveCount(0);
 });
 
@@ -192,7 +200,7 @@ test('back from signing in, what failed can be retried at once', async ({ page }
   await retry.click();
   await expect(page.getByRole('button', { name: 'Open in Chrome' })).toHaveCount(0);
 
-  await page.goto('/settings?section=video');
+  await page.goto('/settings?section=downloads');
   await page.getByRole('button', { name: 'Check sign-in' }).click();
   await expect(page.getByRole('status').getByText(/Chrome is signed in to YouTube/)).toBeVisible();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/check.png` });

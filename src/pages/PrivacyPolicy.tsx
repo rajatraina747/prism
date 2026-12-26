@@ -68,7 +68,7 @@ export default function PrivacyPolicy() {
           <section>
             <h3 className="text-sm font-semibold text-foreground mb-2">Clipboard</h3>
             <p>
-              With "Clipboard link detection" on (Settings → General → Notifications), Prism reads the clipboard when its
+              With "Clipboard link detection" on (Settings → Downloads → Adding links), Prism reads the clipboard when its
               window regains focus to offer a one-click fetch of a video link it finds there. The clipboard
               contents are never stored or transmitted. Turn the setting off and Prism never reads the clipboard
               on its own; the tray's "Paste &amp; Download" reads it only when you click it.

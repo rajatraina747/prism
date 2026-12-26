@@ -15,6 +15,16 @@
   "change": "Change",
   "separator": " · ",
   "chosen": "{{label}}: {{value}}",
+  "whatIs": "About {{term}}",
+  "chooseFolder": "Choose a folder…",
+  "clearSearch": "Clear the search",
+  "browsers": {
+    "safari": "Safari",
+    "chrome": "Chrome",
+    "firefox": "Firefox",
+    "edge": "Edge",
+    "brave": "Brave"
+  },
   "notFound": {
     "code": "404",
     "title": "Oops! Page not found",
