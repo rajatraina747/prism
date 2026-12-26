@@ -32,9 +32,6 @@
   "options": {
     "button": "Options",
     "label": "Options for {{title}}",
-    "download": "Download",
-    "saveTo": "Save to",
-    "useDefault": "Use default",
     "sortAuto": "Sort automatically",
     "only": "Only titles with",
     "onlyHint": "Any of these words: review, episode",

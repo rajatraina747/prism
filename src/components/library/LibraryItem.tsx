@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Controls, Cover, Facts, IconButton, ListRow, MoreMenu, RightClickMenu, type MenuEntry } from '@/components/common/list';
 import { FailureNote } from '@/components/common/FailureNote';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TRASH_NAME } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 import { formatDateTime, formatDay } from '@/lib/datetime';
@@ -46,7 +46,8 @@ export const LibraryItem = React.memo(function LibraryItem({
   onTrash: (items: HistoryItem[]) => void;
 }) {
   const service = useService();
-  const [filesOpen, setFilesOpen] = useState(false);
+  // Undefined until it's first opened: most never are.
+  const [filesOpen, setFilesOpen] = useState<boolean>();
   const { status, settings, files = [] } = item;
   const { title, source: { url } } = item.metadata;
   const isFailed = status === 'failed';
@@ -190,8 +191,8 @@ export const LibraryItem = React.memo(function LibraryItem({
               : filesShown && <TorrentFiles item={item} missing={missing} playerAvailable={playerAvailable} onConvert={onConvert} />}
           </ListRow>
         )}
-        {filesOpen && (
-          <Dialog open onOpenChange={setFilesOpen}>
+        {filesOpen !== undefined && (
+          <Dialog open={filesOpen} onOpenChange={setFilesOpen}>
             {/* Clicks in a portal still bubble through React to the cell, which
                 would select it. It opens on the list, not on the first button. */}
             <DialogContent
@@ -200,12 +201,12 @@ export const LibraryItem = React.memo(function LibraryItem({
               onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}
             >
               <DialogHeader>
-                <DialogTitle className="truncate pr-6">{title}</DialogTitle>
+                <DialogTitle className="line-clamp-2" title={title}>{title}</DialogTitle>
                 <DialogDescription>{filesCount}</DialogDescription>
               </DialogHeader>
-              <div className="max-h-[60vh] min-w-0 overflow-y-auto">
+              <DialogBody>
                 <TorrentFiles item={item} missing={missing} playerAvailable={playerAvailable} onConvert={s => { setFilesOpen(false); onConvert(s); }} />
-              </div>
+              </DialogBody>
             </DialogContent>
           </Dialog>
         )}

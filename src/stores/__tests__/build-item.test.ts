@@ -80,8 +80,17 @@ describe('applyAddOptions', () => {
     expect(video.settings.sha256).toBeUndefined();
   });
 
-  it('counts what is set, for the collapsed button', () => {
-    expect(countAddOptions(undefined)).toBe(0);
-    expect(countAddOptions({ hold: true, speedLimitMBps: 0, clipStart: '1:00', clipEnd: '2:00' })).toBe(3);
+  // A preset can say "by hand" to something that has just been given a time.
+  it('holds what is held, whatever time it was given', () => {
+    const held = applyAddOptions(buildItem({ metadata, settings: base }), { hold: true, startAt: '2026-12-24T08:00:00Z' }, now);
+    expect(held.status).toBe('ready');
+    expect(held.settings.startAt).toBeUndefined();
+  });
+
+  it('counts what is set behind "More options"', () => {
+    expect(countAddOptions({})).toBe(0);
+    // When it starts is always in view.
+    expect(countAddOptions({ hold: true, startAt: '2026-12-24T08:00:00Z' })).toBe(0);
+    expect(countAddOptions({ speedLimitMBps: 0, clipStart: '1:00', clipEnd: '2:00', whenComplete: 'open' })).toBe(3);
   });
 });

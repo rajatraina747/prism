@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { pick } from './pick';
 
 const row = (id: string, title: string, file: string | null) => ({
   id,
@@ -27,14 +28,18 @@ test('one Library file is converted, smaller and trimmed', async ({ page }) => {
   await page.getByRole('option', { name: /Alpha/ }).getByRole('button', { name: 'Convert…' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('of 3:05')).toBeVisible();
-  await expect(dialog.getByRole('combobox', { name: 'Picture' })).toContainText('Same as the original (1080p)');
-  await dialog.getByRole('combobox', { name: 'Picture' }).selectOption('720');
-  await dialog.getByRole('combobox', { name: 'File size' }).selectOption('25');
+  await expect(dialog.getByRole('button', { name: 'Picture: Same as the original (1080p)' })).toBeVisible();
+  await pick(dialog, 'Picture', '720p');
+  await pick(dialog, 'File size', 'Under 25 MB');
+  const to = dialog.getByRole('textbox', { name: 'Keep to' });
   await dialog.getByRole('textbox', { name: 'Keep from' }).fill('1:00');
-  await dialog.getByRole('textbox', { name: 'Keep to' }).fill('0:30');
-  await expect(dialog.getByText('The end has to come after the start')).toBeVisible();
+  await to.fill('0:30');
   await expect(dialog.getByRole('button', { name: 'Convert' })).toBeDisabled();
-  await dialog.getByRole('textbox', { name: 'Keep to' }).fill('1:30');
+  // Half a time isn't a mistake yet, so it's said once you leave the box.
+  await expect(dialog.getByRole('status')).toHaveText(/^The original is kept/);
+  await to.blur();
+  await expect(dialog.getByRole('status')).toHaveText('The end has to come after the start');
+  await to.fill('1:30');
   await dialog.getByRole('button', { name: 'Convert' }).click();
   await expect(page.getByText('Converting Alpha')).toBeVisible();
   expect(await queued(page)).toMatchObject([
@@ -56,7 +61,7 @@ test('several at once, leaving out what is not audio or video', async ({ page })
   await expect(dialog.getByText('2 files, all to the same format')).toBeVisible();
   // A trim is for one file.
   await expect(dialog.getByRole('textbox', { name: 'Keep from' })).toHaveCount(0);
-  await dialog.getByRole('combobox', { name: 'Format' }).selectOption('mp3');
+  await pick(dialog, 'Format', 'MP3');
   await dialog.getByRole('button', { name: 'Convert' }).click();
   expect((await queued(page)).map((q: { convertPreset?: unknown }) => q.convertPreset)).toEqual(['mp3', 'mp3']);
 });

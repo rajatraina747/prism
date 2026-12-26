@@ -37,7 +37,7 @@ test('a folder is made into a torrent and shared', async ({ page }) => {
 
 test('a private torrent needs a tracker and has no magnet', async ({ page }) => {
   await dialog(page).getByRole('button', { name: 'Choose a file…' }).click();
-  await dialog(page).getByRole('checkbox', { name: /Private/ }).check();
+  await dialog(page).getByRole('switch', { name: 'Private' }).click();
   await expect(dialog(page).getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
   await dialog(page).getByRole('textbox', { name: /Trackers/ }).fill('https://t.example/announce');
   await dialog(page).getByRole('button', { name: 'Create', exact: true }).click();

@@ -73,3 +73,57 @@ test('pseudo-locale: no hard-coded English on the main screens', async ({ page }
   }
   expect(found).toEqual({});
 });
+
+// What the web demo answers with, as a site or a torrent would.
+const ANSWERS = /^(Advanced TypeScript|Building Resilient|The Art of|Deep Dive|Kubernetes|React Server|Designing for|Machine Learning|TechConf|DevMaster|CodeCraft|Engineering Daily|DesignLab|ByteSize|Mock Playlist|Ubuntu|SHA256SUMS|Field recordings)|^\d+p\d* · /;
+
+test('pseudo-locale: no hard-coded English in the windows that add something', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('prism_locale', 'pseudo');
+    localStorage.setItem('prism_splash_seen', '1');
+    localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false }));
+  });
+  // Found by what they are, as their words are what's being looked at.
+  const dialog = page.getByRole('dialog');
+  const more = dialog.locator('[aria-expanded="false"]:not([aria-haspopup])');
+  const links = dialog.locator('textarea').first();
+  const found: Record<string, string[]> = {};
+  const look = async (window: string) => {
+    const left = (await untranslated(page)).filter(s => ![...ALLOWED, ANSWERS].some(re => re.test(s)));
+    if (left.length) found[window] = left;
+  };
+  const get = async (link: string) => {
+    await page.goto('/');
+    const box = page.locator('main').getByRole('textbox').first();
+    await box.fill(link);
+    await box.press('Enter');
+    await expect(dialog.locator('input').first()).toBeVisible({ timeout: 5000 });
+  };
+  await get('https://youtube.com/watch?v=one');
+  await more.click();
+  await look('a video');
+  await dialog.getByRole('radio').nth(1).check();
+  await look('only its sound');
+  await get('https://youtube.com/playlist?list=PL1');
+  await more.click();
+  await look('a playlist');
+  await get(`magnet:?xt=urn:btih:${'a'.repeat(40)}&dn=Ubuntu`);
+  await look('a torrent');
+  await page.goto('/');
+  await expect(page.locator('main').getByRole('textbox').first()).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+l');
+  await links.fill('https://example.com/a.zip');
+  await more.click();
+  await look('a file');
+  await links.fill('https://youtube.com/watch?v=one\nhttps://youtube.com/watch?v=two');
+  await look('several links');
+  // Below the options: making a torrent, Cancel, Add.
+  await dialog.locator('button:not([aria-label])').nth(-3).click();
+  await expect(dialog.getByRole('switch')).toBeVisible();
+  await look('making a torrent');
+  await dialog.locator('button:not([aria-label])').nth(1).click();
+  await dialog.locator('button:not([aria-label])').last().click();
+  await expect(dialog.getByRole('switch')).toHaveCount(0);
+  await look('a torrent that is made');
+  expect(found).toEqual({});
+});

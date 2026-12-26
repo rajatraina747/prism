@@ -23,7 +23,6 @@
   "unread": "Prism couldn't read this file's details, but it can still try.",
   "start": "Convert",
   "tooLong": "That's too long to fit in that size. Choose a larger size, or trim it",
-  "limitProblem": "Type a size in MB",
   "trimProblem": {
     "start": "The start isn't a time. Try 1:23",
     "end": "The end isn't a time. Try 1:23",

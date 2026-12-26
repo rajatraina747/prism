@@ -17,7 +17,7 @@ export function useSmartWays(): { id: string; label: string }[] {
   return [
     { id: SMART_VIDEO, label: join(t('add.batch.video'), QUALITY_CHOICES.find(c => c.value === quality)?.label) },
     { id: SMART_AUDIO, label: join(t('add.batch.audioOnly'), audioQualityLabel(p.audioQuality)) },
-    ...usablePresets(p.presets).map(x => ({ id: x.id, label: x.name || t('presets.unnamed') })),
+    ...usablePresets(p.presets).map(x => ({ id: x.id, label: x.name || t('common.unnamed') })),
   ];
 }
 

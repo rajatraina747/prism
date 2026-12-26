@@ -66,12 +66,8 @@ test('close and back buttons are at least 24px', async ({ page }) => {
   }
   await page.goto('/');
   await page.getByRole('button', { name: /^Add/ }).click();
-  const close = page.getByRole('dialog').getByRole('button', { name: 'Close' });
-  // Polled: the dialog zooms in from 95%.
-  await expect.poll(async () => {
-    const box = await close.boundingBox();
-    return Math.min(box!.width, box!.height);
-  }).toBeGreaterThanOrEqual(24);
+  const close = (await page.getByRole('dialog').getByRole('button', { name: 'Close' }).boundingBox())!;
+  expect(Math.min(close.width, close.height)).toBeGreaterThanOrEqual(24);
 });
 
 test('the collapsed sidebar keeps the count clear of its icon', async ({ page }) => {

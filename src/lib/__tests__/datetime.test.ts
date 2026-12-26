@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBucket, formatDate, formatDay } from '@/lib/datetime';
+import { formatBucket, formatDate, formatDay, fromLocalDateTimeInput, nextHour, toLocalDateTimeInput } from '@/lib/datetime';
 
 describe('dates', () => {
   it('shows a day bucket as that day, in every time zone', () => {
@@ -18,5 +18,18 @@ describe('dates', () => {
   it('shows a damaged stamp as a dash', () => {
     expect(formatDate('nonsense')).toBe('—');
     expect(formatDay('nonsense')).toBe('—');
+  });
+
+  // A year half typed (2027, by way of 202) isn't one the box takes unpadded.
+  it('writes any year as the box wants it', () => {
+    for (const year of ['0202', '2027']) {
+      const typed = `${year}-01-02T07:30`;
+      expect(toLocalDateTimeInput(fromLocalDateTimeInput(typed)!)).toBe(typed);
+    }
+  });
+
+  it('offers the next hour on the clock', () => {
+    expect(toLocalDateTimeInput(nextHour(new Date(2026, 11, 27, 9, 41)))).toBe('2026-12-27T10:00');
+    expect(toLocalDateTimeInput(nextHour(new Date(2026, 11, 31, 23, 5)))).toBe('2027-01-01T00:00');
   });
 });

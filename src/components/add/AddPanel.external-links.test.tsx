@@ -69,7 +69,7 @@ describe('Links from outside the app', () => {
       expect(await screen.findByRole('dialog', { name: 'Add 2 links' })).toBeInTheDocument();
       expect(parseUrl).not.toHaveBeenCalled();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Audio only' }));
+      fireEvent.click(screen.getByRole('radio', { name: 'Audio only' }));
       fireEvent.click(screen.getByRole('button', { name: 'Add 2' }));
       await waitFor(() => expect(parseUrl).toHaveBeenCalledTimes(2));
     });

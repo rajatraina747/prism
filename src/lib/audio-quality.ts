@@ -13,6 +13,9 @@ export function audioQualityLabel(q: AudioQuality): string {
   return t(`audio.choices.${q.replace('-', '_')}`);
 }
 
+/** All of them, for a menu or a list. */
+export const AUDIO_CHOICES = AUDIO_QUALITIES.map(id => ({ id, label: audioQualityLabel(id) }));
+
 /** The bitrate a fixed-rate MP3 is encoded at; null for the others. */
 function fixedKbps(q: AudioQuality): number | null {
   const m = /^mp3-(\d+)$/.exec(q);

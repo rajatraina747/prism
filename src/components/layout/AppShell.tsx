@@ -326,7 +326,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-screen w-full overflow-hidden bg-background">
       <SidebarNav onAdd={() => setAddOpen(true)} />
       <AddSheet open={addOpen} onOpenChange={setAddOpen} onAdd={addLinks} onCreateTorrent={() => setCreatingTorrent(true)} />
-      {creatingTorrent && <CreateTorrentDialog onClose={() => setCreatingTorrent(false)} />}
+      <CreateTorrentDialog open={creatingTorrent} onClose={() => setCreatingTorrent(false)} />
       {dragging && (
         <div aria-hidden="true" className="fixed inset-0 z-60 m-2 pointer-events-none flex items-center justify-center rounded-lg border-2 border-primary bg-background/90 text-lg font-semibold text-foreground">
           {t('shell.dropToAdd')}

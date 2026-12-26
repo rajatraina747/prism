@@ -1,16 +1,20 @@
 {
   "batch": {
+    "way": "Download",
     "video": "Video",
     "audioOnly": "Audio only",
     "quality": "Quality"
   },
   "playlist": {
-    "selectAll": "Select all ({{selected}}/{{total}})",
+    "videos_one": "{{count}} video",
+    "videos_other": "{{count}} videos",
     "listLabel": "Videos in this playlist",
     "selectOne": "Select at least one video",
-    "queue_one": "Queue {{count}} Video",
-    "queue_other": "Queue {{count}} Videos"
+    "add_one": "Add {{count}} video",
+    "add_other": "Add {{count}} videos"
   },
+  "saveTo": "Save to",
+  "useDefault": "Use default",
   "url": {
     "label": "Video URL or magnet link",
     "placeholder": "Paste a video URL or magnet link...",
@@ -36,15 +40,28 @@
   "noLinksOnClipboard": "No links on the clipboard",
   "openTorrent": "Open .torrent…",
   "torrent": {
+    "which": "Choose which files to download.",
     "fetching": "Fetching file list from peers…",
+    "stillFetching": "The file list isn't here yet",
     "selected": "{{size}} selected",
     "listLabel": "Files in this torrent",
     "selectOne": "Select at least one file",
     "tooBig": "That's more than the {{size}} free on this disk",
+    "downloadAny": "Download",
     "download_one": "Download {{count}} file",
     "download_other": "Download {{count}} files"
   },
   "details": {
+    "audioTrack": "Audio track",
+    "original": "{{name}} (original)",
+    "filename": "File name",
+    "subtitles": "Subtitles",
+    "subtitlesIn": {
+      "none": "None",
+      "file": "Separate file",
+      "inside": "Inside the video"
+    },
+    "languages": "Subtitle languages",
     "english": "English",
     "spanish": "Spanish",
     "french": "French",
@@ -57,16 +74,9 @@
     "hindi": "Hindi",
     "italian": "Italian",
     "russian": "Russian",
-    "qualityFormat": "Quality & format",
-    "filename": "Filename",
-    "subtitles": "Download subtitles",
-    "embedSubs": "Inside the video",
-    "advanced": "Advanced settings",
-    "destination": "Destination",
-    "change": "Change…",
-    "startNow": "Start immediately",
     "chooseQuality": "Choose a quality first",
     "addToQueue": "Add to queue",
+    "playsAnywhere": "Plays on anything.",
     "codecMac": "{{codec}} video plays in VLC, IINA and browsers, but not in QuickTime or Photos. Pick an H.264 option for those.",
     "codecOther": "{{codec}} video plays in VLC and browsers, but not in every player or editor. Pick an H.264 option for the widest support."
   },

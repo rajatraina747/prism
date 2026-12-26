@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { pick } from './pick';
 
 const PODCASTS = { id: 'pod', name: 'Podcasts', audioOnly: true, quality: '1080p', audioQuality: 'm4a', options: { hold: true, speedLimitMBps: 2 } };
 const SMALL = { id: 'small', name: 'Small video', audioOnly: false, quality: '480p', options: {} };
@@ -25,25 +26,26 @@ async function openBatch(page: Page) {
 test('save a batch’s choices as a preset, and find it after a reload', async ({ page }) => {
   await start(page);
   let dialog = await openBatch(page);
-  await expect(dialog.getByLabel('Preset', { exact: true })).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Audio only' }).click();
-  await dialog.getByLabel('Audio quality').selectOption('mp3-192');
-  await dialog.getByRole('button', { name: 'Save as preset' }).click();
+  await expect(dialog.getByRole('button', { name: /^Preset:/ })).toHaveCount(0);
+  await dialog.getByRole('radio', { name: 'Audio only' }).check();
+  await pick(dialog, 'Audio quality', 'MP3 · 192 kbps');
+  await dialog.getByRole('button', { name: 'Save as preset…' }).click();
   await dialog.getByRole('textbox', { name: 'Preset name' }).fill('Lectures');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(dialog.getByLabel('Preset', { exact: true }).locator('option:checked')).toHaveText('Lectures');
+  // The box for its name goes, and the keyboard carries on from the menu.
+  await expect(dialog.getByRole('button', { name: 'Preset: Lectures' })).toBeFocused();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('prism_settings') ?? '{}').presets?.length)).toBe(1);
 
   await page.reload();
   dialog = await openBatch(page);
-  await dialog.getByLabel('Preset', { exact: true }).selectOption({ label: 'Lectures' });
-  await expect(dialog.getByLabel('Audio quality')).toHaveValue('mp3-192');
+  await pick(dialog, 'Preset', 'Lectures');
+  await expect(dialog.getByRole('button', { name: 'Audio quality: MP3 · 192 kbps' })).toBeVisible();
 });
 
 test('a preset’s choices reach every download in the batch', async ({ page }) => {
   await start(page, [PODCASTS]);
   const dialog = await openBatch(page);
-  await dialog.getByLabel('Preset', { exact: true }).selectOption('pod');
+  await pick(dialog, 'Preset', 'Podcasts');
   await dialog.getByRole('button', { name: 'Add 2' }).click();
   await expect(page.getByText(/2 added/)).toBeVisible({ timeout: 15000 });
   const items = await page.evaluate(() => JSON.parse(localStorage.getItem('prism_queue') ?? '[]'));
@@ -61,12 +63,13 @@ test('a single video takes a preset, and its hold doesn’t stay for the next on
   await box.fill('https://youtube.com/watch?v=one');
   await page.getByRole('button', { name: 'Fetch' }).click();
   const dialog = page.getByRole('dialog');
-  const menu = dialog.getByLabel('Preset', { exact: true });
-  await menu.selectOption('small');
-  await expect(menu).toHaveValue('small');
-  await menu.selectOption('pod');
-  await expect(menu).toHaveValue('pod');
-  await expect(dialog.getByRole('checkbox', { name: /Start/ })).not.toBeChecked();
+  await pick(dialog, 'Preset', 'Small video');
+  await expect(dialog.getByRole('button', { name: 'Preset: Small video' })).toBeVisible();
+  await expect(dialog.getByRole('radio', { name: /^480p/ })).toBeChecked();
+  await pick(dialog, 'Preset', 'Podcasts');
+  await expect(dialog.getByRole('button', { name: 'Preset: Podcasts' })).toBeVisible();
+  await expect(dialog.getByRole('radio', { name: 'By hand' })).toBeChecked();
+  // It's behind "More options", which opens rather than have it set unseen.
   await expect(dialog.getByRole('spinbutton', { name: 'Speed limit in MB/s' })).toHaveValue('2');
   if (process.env.SHOTS) await page.waitForTimeout(800);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/details.png` });
@@ -74,7 +77,7 @@ test('a single video takes a preset, and its hold doesn’t stay for the next on
 
   await box.fill('https://youtube.com/watch?v=two');
   await page.getByRole('button', { name: 'Fetch' }).click();
-  await expect(dialog.getByRole('checkbox', { name: /Start/ })).toBeChecked();
+  await expect(dialog.getByRole('radio', { name: 'Right away' })).toBeChecked();
 });
 
 test('Settings renames and removes presets', async ({ page }) => {
@@ -82,7 +85,7 @@ test('Settings renames and removes presets', async ({ page }) => {
   await page.goto('/settings');
   await page.getByRole('textbox', { name: 'Search settings' }).fill('presets');
   const name = page.getByRole('textbox', { name: 'Preset 1 name' });
-  await expect(page.getByText('M4A (AAC) · best · Hold · 2 MB/s')).toBeVisible();
+  await expect(page.getByText('M4A (AAC) · best · Start by hand · 2 MB/s')).toBeVisible();
   if (process.env.SHOTS) await page.waitForTimeout(800);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/settings.png` });
   // A name in use is refused, and the box goes back to what's stored.

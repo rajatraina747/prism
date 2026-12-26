@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Check, X } from 'lucide-react';
-import { BusyButton, Field, Fields, FolderField, TextField } from '@/components/common/form';
+import { SaveToField, WayField } from '@/components/add/fields';
+import { BusyButton, Field, Fields, TextField } from '@/components/common/form';
 import { bringIntoView } from '@/components/common/motion';
-import { PickMenu, Segments } from '@/components/common/page';
-import { Button } from '@/components/ui/button';
+import { PickMenu } from '@/components/common/page';
 import { cn } from '@/lib/utils';
 import { errorText } from '@/services/errors';
 import { useSettings } from '@/stores/AppProvider';
@@ -153,14 +153,7 @@ export function SubscriptionOptions({ sub, id }: { sub: Subscription; id: string
   return (
     <div id={id} ref={bringIntoView} role="group" aria-label={t('subscriptions.options.label', { title: sub.title })} className="scroll-mt-20 scroll-mb-6 py-1">
       <Fields>
-        <Field label={t('subscriptions.options.download')}>
-          <Segments
-            label={t('subscriptions.options.download')}
-            options={[{ id: 'video', label: t('add.batch.video') }, { id: 'audio', label: t('add.batch.audioOnly') }]}
-            value={sub.audioOnly ? 'audio' : 'video'}
-            onPick={way => change({ audioOnly: way === 'audio' })}
-          />
-        </Field>
+        <WayField audioOnly={!!sub.audioOnly} onChange={audioOnly => change({ audioOnly })} />
         {/* Only channels go through yt-dlp's quality choice; a feed's
             enclosures are single files. Audio has no video quality. */}
         {sub.type !== 'rss' && !sub.audioOnly && (
@@ -183,10 +176,7 @@ export function SubscriptionOptions({ sub, id }: { sub: Subscription; id: string
             />
           </Field>
         )}
-        <Field label={t('subscriptions.options.saveTo')}>
-          <FolderField label={t('subscriptions.options.saveTo')} path={folder} onPick={destination => change({ destination })} />
-          {sub.destination && <Button onClick={() => change({ destination: undefined })}>{t('subscriptions.options.useDefault')}</Button>}
-        </Field>
+        <SaveToField path={folder} own={!!sub.destination} onChange={destination => change({ destination })} />
         <WordsField
           label={t('subscriptions.options.only')}
           placeholder={t('subscriptions.options.onlyHint')}

@@ -2,7 +2,7 @@ import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Trans } from 'react-i18next';
 import { useSmartWays } from '@/components/add/SmartMode';
-import { AUDIO_QUALITIES, audioQualityLabel } from '@/lib/audio-quality';
+import { AUDIO_CHOICES } from '@/lib/audio-quality';
 import { IS_MAC } from '@/lib/platform';
 import { useService } from '@/services/ServiceProvider';
 import { useSettings } from '@/stores/AppProvider';
@@ -85,7 +85,7 @@ export function Downloads() {
           menu
           label={t('audio.label')}
           note={t('settings.downloads.audioQualityNote')}
-          options={AUDIO_QUALITIES.map(q => ({ id: q, label: audioQualityLabel(q) }))}
+          options={AUDIO_CHOICES}
           value={p.audioQuality}
           onPick={v => updatePreference('audioQuality', v)}
         />

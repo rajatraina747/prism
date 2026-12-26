@@ -26,13 +26,14 @@ function randomFrom<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
+/** Named as the app names them (formats.rs). */
 function generateFormats(): FormatOption[] {
   return [
-    { id: 'f-2160', label: '4K Ultra HD', resolution: '2160p', container: 'mp4', codec: 'H.265', fileSize: 2_400_000_000, quality: 'best' },
-    { id: 'f-1080', label: 'Full HD', resolution: '1080p', container: 'mp4', codec: 'H.264', fileSize: 850_000_000, quality: 'high' },
-    { id: 'f-720', label: 'HD', resolution: '720p', container: 'mp4', codec: 'H.264', fileSize: 420_000_000, quality: 'medium' },
-    { id: 'f-480', label: 'SD', resolution: '480p', container: 'mp4', codec: 'H.264', fileSize: 180_000_000, quality: 'low' },
-    { id: 'f-1080w', label: 'Full HD (WebM)', resolution: '1080p', container: 'webm', codec: 'VP9', fileSize: 780_000_000, quality: 'high' },
+    { id: 'f-2160', label: '2160p60 · VP9', resolution: '2160p', container: 'mp4', codec: 'VP9', fileSize: 2_400_000_000, quality: 'best', playsEverywhere: false },
+    { id: 'f-1440', label: '1440p60 · VP9', resolution: '1440p', container: 'mp4', codec: 'VP9', fileSize: 1_300_000_000, quality: 'high', playsEverywhere: false },
+    { id: 'f-1080', label: '1080p60 · H.264', resolution: '1080p', container: 'mp4', codec: 'H.264', fileSize: 850_000_000, quality: 'high', playsEverywhere: true },
+    { id: 'f-720', label: '720p60 · H.264', resolution: '720p', container: 'mp4', codec: 'H.264', fileSize: 420_000_000, quality: 'medium', playsEverywhere: true },
+    { id: 'f-480', label: '480p · H.264', resolution: '480p', container: 'mp4', codec: 'H.264', fileSize: 180_000_000, quality: 'low', playsEverywhere: true },
   ];
 }
 

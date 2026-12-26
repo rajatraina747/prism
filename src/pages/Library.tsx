@@ -441,9 +441,12 @@ export function LibraryView({ mode, search: pageSearch }: {
         )}
       </Tabs>
 
-      {converting && (
-        <ConvertDialog sources={converting} onClose={() => setConverting(null)} onConvert={choice => startConverting(converting, choice)} />
-      )}
+      <ConvertDialog
+        open={converting !== null}
+        sources={converting ?? []}
+        onClose={() => setConverting(null)}
+        onConvert={choice => { if (converting) startConverting(converting, choice); }}
+      />
 
       <ConfirmDialog
         open={confirmClear}

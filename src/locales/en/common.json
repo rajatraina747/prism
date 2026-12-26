@@ -18,6 +18,9 @@
   "whatIs": "About {{term}}",
   "chooseFolder": "Choose a folder…",
   "clearSearch": "Clear the search",
+  "selectAll": "Select all",
+  "someOf": "{{some}} of {{all}}",
+  "unnamed": "Unnamed",
   "browsers": {
     "safari": "Safari",
     "chrome": "Chrome",

@@ -80,7 +80,8 @@ export function applyAddOptions(item: DownloadItem, options: AddOptions | undefi
     settings.startImmediately = false;
     if (status === 'queued') status = 'ready';
   }
-  const startAt = futureTime(options.startAt, now);
+  // Held is held: it doesn't start by itself at a time either.
+  const startAt = options.hold ? undefined : futureTime(options.startAt, now);
   if (startAt) settings.startAt = startAt;
   if (options.whenComplete) settings.whenComplete = options.whenComplete;
   if (options.speedLimitMBps !== undefined) {
@@ -102,9 +103,9 @@ export function applyAddOptions(item: DownloadItem, options: AddOptions | undefi
   return { ...item, settings, status };
 }
 
-/** How many options differ from "as usual", for the collapsed button. */
-export function countAddOptions(o: AddOptions | undefined): number {
-  if (!o) return 0;
-  return [o.hold, o.startAt, o.whenComplete, o.speedLimitMBps !== undefined, o.clipStart || o.clipEnd, o.splitChapters, o.sha256]
+/** How many of the ones behind "More options" are set. When it starts is always
+ * in view. */
+export function countAddOptions(o: AddOptions): number {
+  return [o.whenComplete, o.speedLimitMBps !== undefined, o.clipStart || o.clipEnd, o.splitChapters, o.sha256]
     .filter(Boolean).length;
 }

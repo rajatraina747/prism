@@ -30,6 +30,37 @@ test.describe('Link box', () => {
     await expect(page.getByText(/Add to Queue/i)).toBeVisible({ timeout: 5000 });
   });
 
+  test('from the keyboard: Enter, the arrows, and Enter adds it in that quality', async ({ page }) => {
+    await page.goto('/');
+    const box = page.getByPlaceholder(/Paste a video URL/i);
+    await box.fill('https://youtube.com/watch?v=test');
+    await box.press('Enter');
+    const dialog = page.getByRole('dialog');
+    // It opens on the usual quality.
+    await expect(dialog.getByRole('radio', { name: /^1080p60/ })).toBeFocused({ timeout: 5000 });
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(dialog).toHaveCount(0);
+    const items = await page.evaluate(() => JSON.parse(localStorage.getItem('prism_queue') ?? '[]'));
+    expect(items.at(-1).settings.format.resolution).toBe('720p');
+  });
+
+  test('a torrent asks which of its files, once they are known', async ({ page }) => {
+    await page.goto('/');
+    const box = page.getByPlaceholder(/Paste a video URL/i);
+    await box.fill(`magnet:?xt=urn:btih:${'a'.repeat(40)}&dn=Ubuntu`);
+    await box.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Ubuntu' });
+    await expect(dialog.getByRole('button', { name: 'Download', exact: true })).toBeDisabled();
+    // All of them, with the keyboard on the button that goes on.
+    await expect(dialog.getByRole('button', { name: 'Download 4 files' })).toBeFocused({ timeout: 5000 });
+    await dialog.getByRole('checkbox', { name: /^README/ }).uncheck();
+    await dialog.getByRole('button', { name: 'Download 3 files' }).click();
+    await expect(dialog).toHaveCount(0);
+    const items = await page.evaluate(() => JSON.parse(localStorage.getItem('prism_queue') ?? '[]'));
+    expect(items.at(-1).settings.selectedFiles).toEqual([0, 1, 2]);
+  });
+
   test('Enter on a video that is in a playlist asks which of the two', async ({ page }) => {
     await page.goto('/');
     const box = page.getByPlaceholder(/Paste a video URL/i);
@@ -51,14 +82,14 @@ test.describe('Link box', () => {
     await page.getByPlaceholder(/Paste a video URL/i).fill('https://youtube.com/watch?v=audio');
     await page.getByRole('button', { name: 'Fetch' }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: 'Audio only' }).click({ timeout: 5000 });
+    await dialog.getByRole('radio', { name: 'Audio only' }).check({ timeout: 5000 });
 
-    const select = dialog.getByLabel('Audio quality');
-    await expect(select).toHaveValue('mp3-v0');
+    const quality = dialog.getByRole('radiogroup', { name: 'Audio quality' });
+    await expect(quality.getByRole('radio', { name: 'MP3 · best (VBR V0)' })).toBeChecked();
     await expect(dialog.getByText('Source: Opus 141 kbps')).toBeVisible();
-    await select.selectOption('mp3-320');
+    await quality.getByRole('radio', { name: 'MP3 · 320 kbps' }).check();
     await expect(dialog.getByText('Bigger file, same sound: the source is only 141 kbps.')).toBeVisible();
-    await select.selectOption('original');
+    await quality.getByRole('radio', { name: 'Original (no conversion)' }).check();
     await expect(dialog.getByText(/Keeps the site's own audio/)).toBeVisible();
 
     await dialog.getByRole('button', { name: /Add to queue/i }).click();

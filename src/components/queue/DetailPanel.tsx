@@ -394,7 +394,7 @@ function GeneralTab({ item, onReannounce, onSetCategory, onSetLabels, onSetCheck
                       : 'bg-input border-border/40 text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  {label.name || 'Unnamed'}
+                  {label.name || t('common.unnamed')}
                 </button>
               );
             })}

@@ -2,13 +2,21 @@
   "more": "More options",
   "moreSet_one": "More options · {{count}} set",
   "moreSet_other": "More options · {{count}} set",
-  "hold": "Hold",
-  "holdHint": "Add without starting; start it from Downloads",
+  "start": {
+    "label": "Start",
+    "now": "Right away",
+    "time": "At a time",
+    "hand": "By hand",
+    "handNote": "Waits in Downloads until you start it.",
+    "at": "Start at",
+    "past": "That time has passed, so it starts right away."
+  },
   "speed": "Speed limit",
   "speedLabel": "Speed limit in MB/s",
   "speedDefault": "As set",
   "speedUnit": "MB/s · 0 = unlimited",
   "from": "from",
   "to": "to",
-  "speedFromSetting": "{{mbps}} (setting)"
+  "speedFromSetting": "{{mbps}} (setting)",
+  "notWithClip": "A clip can't be split"
 }
