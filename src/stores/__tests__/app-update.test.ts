@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { installAppUpdate, getUpdateInstall, formatUpdateProgress } from '../app-update';
+import { renderHook } from '@testing-library/react';
+import { checkForAppUpdate, formatUpdateProgress, getUpdateInstall, installAppUpdate, useUpdateCheck } from '../app-update';
 
 // Regression (2.0.2 → 2.0.3 update, 2026-09-23): a second Install started a
 // second download beside the first, and Settings showed no progress at all.
@@ -31,6 +32,22 @@ describe('installAppUpdate', () => {
     const ok = vi.fn(() => Promise.resolve());
     await installAppUpdate(ok);
     expect(ok).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The launch check offered an update in a message that goes away; Settings,
+// opened a moment later, knew nothing of it.
+describe('checkForAppUpdate', () => {
+  it('keeps what it found for whoever looks later', async () => {
+    const found = { available: true, version: '9.9.9', notes: 'New things' };
+    await checkForAppUpdate({ checkForUpdates: async () => found });
+    expect(renderHook(useUpdateCheck).result.current).toEqual({ state: 'available', version: '9.9.9', notes: 'New things' });
+  });
+
+  it('says why there is no answer, however that comes', async () => {
+    expect(await checkForAppUpdate({ checkForUpdates: async () => ({ available: false, error: 'offline' }) })).toEqual({ state: 'failed', error: 'offline' });
+    expect(await checkForAppUpdate({ checkForUpdates: () => Promise.reject(new Error('refused')) })).toEqual({ state: 'failed', error: 'refused' });
+    expect(await checkForAppUpdate({ checkForUpdates: async () => ({ available: false }) })).toEqual({ state: 'latest' });
   });
 });
 

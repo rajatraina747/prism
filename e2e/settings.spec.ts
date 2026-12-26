@@ -1,85 +1,156 @@
 import { readFileSync } from 'node:fs';
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+
+const CATEGORY = { destination: '', filenameTemplate: '', domains: [], kinds: [] };
+
+/** Prism with these settings, on this tab. */
+async function start(page: Page, section = '', settings: Record<string, unknown> = {}) {
+  await page.addInitScript((s) => {
+    localStorage.setItem('prism_splash_seen', '1');
+    if (!localStorage.getItem('prism_settings')) {
+      localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false, ...s }));
+    }
+  }, settings);
+  await page.goto(section ? `/settings?section=${section}` : '/settings');
+}
+const saved = (page: Page, key: string) => page.evaluate(k => JSON.parse(localStorage.getItem('prism_settings') ?? '{}')[k], key);
+const search = (page: Page) => page.getByRole('textbox', { name: 'Search settings' });
 
 test.describe('Settings', () => {
-  test('displays settings sections as tabs', async ({ page }) => {
-    await page.goto('/settings');
-    const sections = page.getByRole('tablist', { name: 'Settings sections' });
-    for (const name of ['General', 'Downloads', 'Torrents', 'Network', 'Privacy & advanced']) {
-      await expect(sections.getByRole('tab', { name })).toBeVisible();
+  test('each tab opens on its own settings', async ({ page }) => {
+    await start(page);
+    const tabs = page.getByRole('tablist', { name: 'Settings sections' });
+    await expect(tabs.getByRole('tab', { selected: true })).toHaveText('General');
+    for (const [name, first] of [
+      ['Downloads', 'Sign-in'], ['Speed & schedule', 'Queue'], ['Files', 'Saving'], ['Torrents', 'Seeding'],
+      ['Network', 'Connection'], ['Privacy & advanced', 'Diagnostics'], ['General', 'Notifications'],
+    ]) {
+      await tabs.getByRole('tab', { name }).click();
+      await expect(page.getByRole('tabpanel', { name }).getByRole('heading').first()).toHaveText(first);
     }
   });
 
-  test('can switch to Appearance section and change theme', async ({ page }) => {
-    await page.goto('/settings');
-    // Appearance is under General, the tab Settings opens on.
-    // The select is labelled by its row, not just positioned next to it.
-    await page.getByRole('combobox', { name: 'Theme' }).selectOption('light');
+  test('changes the theme', async ({ page }) => {
+    await start(page);
+    await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Light' }).check();
     await expect(page.locator('html')).toHaveClass(/light/);
   });
 
-  test('Reset to defaults button is visible', async ({ page }) => {
-    await page.goto('/settings');
-    await expect(page.getByText('Reset to defaults')).toBeVisible();
+  test('resets everything, after asking', async ({ page }) => {
+    await start(page, 'privacy', { theme: 'light' });
+    await page.getByRole('button', { name: 'Reset to defaults…' }).click();
+    const question = page.getByRole('alertdialog', { name: 'Reset all settings?' });
+    await expect(question).toContainText('categories, labels, presets and watch folders are removed');
+    await question.getByRole('button', { name: 'Reset everything' }).click();
+    await expect(page.locator('html')).not.toHaveClass(/light/);
   });
 
-  test('can navigate between settings sections', async ({ page }) => {
-    await page.goto('/settings');
-
-    await page.getByRole('tab', { name: 'Downloads' }).click();
-    await expect(page.getByRole('spinbutton', { name: 'Max concurrent downloads' })).toBeVisible();
-
-    await page.getByRole('tab', { name: 'General' }).click();
-    await expect(page.getByRole('switch', { name: 'Sound effects' })).toBeVisible();
-  });
-
-  // The other tabs' sections stay in the page, hidden, and used to leave their
-  // spacing under the last row.
-  test('every tab has as much room under its last row as above its first', async ({ page }) => {
-    await page.goto('/settings');
-    for (const name of ['General', 'Downloads', 'Torrents', 'Network', 'Privacy & advanced']) {
-      await page.getByRole('tab', { name }).click();
-      const [above, below] = await page.locator('.panel').evaluate(panel => {
-        const box = panel.getBoundingClientRect();
-        const lines: DOMRect[] = [];
-        const range = document.createRange();
-        const texts = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
-        while (texts.nextNode()) { range.selectNodeContents(texts.currentNode); lines.push(...range.getClientRects()); }
-        return [Math.min(...lines.map(r => r.top)) - box.top, box.bottom - Math.max(...lines.map(r => r.bottom))];
-      });
-      expect(Math.abs(above - below), name).toBeLessThan(6);
-    }
-  });
-
-  test('advanced torrent settings are behind a disclosure', async ({ page }) => {
-    await page.goto('/settings?section=bittorrent');
+  // They open below the window: only the button's words seemed to change.
+  test('advanced torrent settings are behind a disclosure, and come into view', async ({ page }) => {
+    await start(page, 'torrents');
     await expect(page.getByRole('switch', { name: 'DHT' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Show advanced settings' }).click();
-    await expect(page.getByRole('switch', { name: 'DHT' })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'DHT' })).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Restart engine' })).toBeInViewport({ ratio: 1 });
   });
 
-  test('old section links still land on the right section', async ({ page }) => {
-    for (const old of ['downloads', 'video', 'speed']) {
-      await page.goto(`/settings?section=${old}`);
-      await expect(page.getByRole('combobox', { name: 'Browser cookies' })).toBeVisible();
-    }
-    await page.goto('/settings?section=updates');
-    await expect(page.getByRole('tab', { name: 'General', selected: true })).toBeVisible();
+  // "Change" on the quiet hours notice used to open a tab with quiet hours
+  // more than a screen further down.
+  test('what leads to one group lands on it', async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 600 });
+    await page.clock.setFixedTime(new Date('2026-12-27T10:00:00'));
+    await start(page, '', { scheduleEnabled: true, scheduleStartHour: 8, scheduleEndHour: 20 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Change', exact: true }).click();
+    await expect(page.getByRole('switch', { name: 'Quiet hours' })).toBeInViewport();
+    await expect(page.getByRole('tab', { selected: true })).toHaveText('Speed & schedule');
+    // Another tab starts at its top.
+    await page.getByRole('main').evaluate(main => main.scrollTo(0, main.scrollHeight));
+    await page.getByRole('tab', { name: 'Files' }).click();
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeInViewport();
+    await expect(page).toHaveURL(/section=files$/);
   });
 
-  test('search finds a setting in any tab, advanced ones included', async ({ page }) => {
-    await page.goto('/settings');
-    await page.getByRole('searchbox', { name: 'Search settings' }).fill('dht');
+  test('search finds a setting in any tab, by its name, what can be chosen and what it brings', async ({ page }) => {
+    await start(page);
+    await search(page).fill('dht');
     await expect(page.getByRole('switch', { name: 'DHT' })).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'Theme' })).toHaveCount(0);
-    await page.getByRole('searchbox', { name: 'Search settings' }).fill('theme');
-    await expect(page.getByRole('combobox', { name: 'Theme' })).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Theme' })).toHaveCount(0);
+    await search(page).fill('dark');
+    await expect(page.getByRole('radiogroup', { name: 'Theme' })).toBeVisible();
     await expect(page.getByRole('switch', { name: 'DHT' })).toHaveCount(0);
+    // Its speed only shows once quiet hours are on.
+    await search(page).fill('quiet speed');
+    await expect(page.getByRole('switch', { name: 'Quiet hours' })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Quiet hours' })).toHaveAccessibleDescription(/^Speed & schedule · /);
+    await search(page).fill('zebra');
+    await expect(page.getByRole('status').getByText('Nothing matches “zebra”')).toBeVisible();
+    await search(page).press('Escape');
+    await expect(page.getByRole('tab', { selected: true })).toHaveText('General');
+  });
+
+  test('a tab ends the search when it is picked, not when it is passed over', async ({ page }) => {
+    await start(page);
+    await search(page).fill('proxy');
+    const proxy = page.getByRole('textbox', { name: 'Proxy' });
+    await expect(proxy).toBeVisible();
+    await page.getByRole('tab', { name: 'General' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: 'Downloads' })).toBeFocused();
+    await expect(proxy).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(search(page)).toHaveValue('');
+    await expect(page.getByRole('heading', { name: 'Sign-in' })).toBeVisible();
+  });
+
+  test('a pasted list of trackers keeps them all', async ({ page }) => {
+    await start(page, 'torrents/peers');
+    const box = page.getByRole('textbox', { name: 'Extra trackers' });
+    await box.fill('udp://a.example:1/announce\n\nudp://b.example:2/announce udp://c.example:3/announce\n');
+    await box.blur();
+    await expect(box).toHaveValue('udp://a.example:1/announce\nudp://b.example:2/announce\nudp://c.example:3/announce');
+    await expect.poll(() => saved(page, 'extraTrackers')).toBe('udp://a.example:1/announce\nudp://b.example:2/announce\nudp://c.example:3/announce');
+  });
+
+  // It was saved as it was typed: a download starting on the way failed.
+  test('file names that cannot be made are not saved', async ({ page }) => {
+    await start(page, 'files', { filenameTemplate: '{title}' });
+    const names = page.getByRole('textbox', { name: 'File names', exact: true });
+    await names.fill('{uploader}/{title');
+    await expect(page.getByRole('alert')).toHaveText(/no matching }\. Not saved/);
+    await names.press('Enter');
+    await names.fill('{uploader}/{title}');
+    await expect(page.getByText('e.g. Rick Astley/Never Gonna Give You Up.mp4')).toBeVisible();
+    expect(await saved(page, 'filenameTemplate')).toBe('{title}');
+    await names.press('Enter');
+    await expect.poll(() => saved(page, 'filenameTemplate')).toBe('{uploader}/{title}');
+  });
+
+  test('a category taken out can be put back where it was', async ({ page }) => {
+    await start(page, 'files', { categories: [
+      { ...CATEGORY, id: 'a', name: 'Science' }, { ...CATEGORY, id: 'b', name: 'Music' },
+    ] });
+    await page.getByRole('button', { name: 'Remove category Science' }).click();
+    await expect(page.getByRole('textbox', { name: 'Category 1 name' })).toHaveValue('Music');
+    // Added since, and it stays.
+    await page.getByRole('button', { name: 'Add a category' }).click();
+    await expect(page.getByRole('textbox', { name: 'Category 2 name' })).toBeFocused();
+    await page.keyboard.type('Podcasts');
+    await page.keyboard.press('Enter');
+    await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(async () => (await saved(page, 'categories')).map((c: { name: string }) => c.name)).toEqual(['Science', 'Music', 'Podcasts']);
+  });
+
+  test('says so when quiet hours would never apply', async ({ page }) => {
+    await start(page, 'speed/quiet-hours', { scheduleEnabled: true, scheduleStartHour: 9, scheduleEndHour: 17 });
+    const until = page.getByRole('spinbutton', { name: 'Until' });
+    await until.fill('9');
+    await until.press('Enter');
+    await expect(page.getByText('They start and end at the same hour, so they never apply')).toBeVisible();
   });
 
   test('exports a backup and imports it back', async ({ page }) => {
-    await page.goto('/settings');
-    await page.getByRole('tab', { name: 'Downloads' }).click();
+    await start(page, 'files');
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),

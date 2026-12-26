@@ -38,7 +38,7 @@ export function QuietHoursBanner({ className }: { className?: string }) {
             : t('common.quietHours.limit', { mbps: status.limitMBps })}
         </span>
       </p>
-      <Button size="sm" onClick={() => requestNavigate('/settings?section=speed')}>{t('common.change')}</Button>
+      <Button size="sm" onClick={() => requestNavigate('/settings?section=speed/quiet-hours')}>{t('common.change')}</Button>
     </div>
   );
 }

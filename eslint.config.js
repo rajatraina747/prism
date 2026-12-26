@@ -34,7 +34,6 @@ const LOOK = [
 // Not redone yet. A file leaves this list when it is; the list goes with the
 // last of them, and so do `panel`, `glass-strong` and `surface-row`.
 const OLD_LOOK = [
-  "src/pages/Settings.tsx", "src/pages/settings/**",
   "src/pages/About.tsx", "src/pages/AboutWindow.tsx",
   "src/pages/OpenSourceLicenses.tsx", "src/pages/PrivacyPolicy.tsx", "src/pages/TermsOfService.tsx",
   "src/components/common/Panel.tsx",
@@ -75,7 +74,7 @@ export default defineConfig(
         allowConstantExport: true,
         allowExportNames: [
           "useQueue", "useQueueActions", "useHistory", "useSettings", "useCookieBrowser", "useStats", "useSubscriptions", "useService",
-          "useMinuteClock", "MOD_KEY", "buttonVariants", "toast",
+          "useMinuteClock", "useSmartWays", "fieldIds", "pointOut", "bringIntoView", "MOD_KEY", "buttonVariants", "toast",
         ],
       }],
       "no-restricted-syntax": ["error", ...TEXT],

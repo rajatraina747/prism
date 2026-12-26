@@ -34,7 +34,6 @@
     "label": "Options for {{title}}",
     "download": "Download",
     "saveTo": "Save to",
-    "chooseFolder": "Choose a folder for this subscription",
     "useDefault": "Use default",
     "sortAuto": "Sort automatically",
     "only": "Only titles with",

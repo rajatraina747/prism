@@ -28,7 +28,7 @@ export function CommitInput({
   value: string;
   onCommit: (value: string) => void;
   /** What's in the box has changed, and isn't handed on yet. */
-  onEdit?: () => void;
+  onEdit?: (text: string) => void;
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onBlur' | 'onKeyDown'>) {
   const [draft, setDraft] = React.useState(value);
   React.useEffect(() => { setDraft(value); }, [value]);
@@ -37,11 +37,11 @@ export function CommitInput({
       type="text"
       {...rest}
       value={draft}
-      onChange={e => { setDraft(e.target.value); onEdit?.(); }}
+      onChange={e => { setDraft(e.target.value); onEdit?.(e.target.value); }}
       onBlur={() => { if (draft !== value) onCommit(draft); }}
       onKeyDown={e => {
         if (e.key === 'Enter') e.currentTarget.blur();
-        if (e.key === 'Escape') { setDraft(value); onEdit?.(); e.stopPropagation(); }
+        if (e.key === 'Escape') { setDraft(value); onEdit?.(value); e.stopPropagation(); }
       }}
       className={className}
     />
@@ -89,7 +89,7 @@ export function BackToSettings() {
   return (
     <button
       type="button"
-      onClick={() => navigate('/settings?section=privacy')}
+      onClick={() => navigate('/settings?section=privacy/legal')}
       className="flex items-center gap-1.5 -mt-1 py-1 mb-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
     >
       <ArrowLeft className="w-3.5 h-3.5" />

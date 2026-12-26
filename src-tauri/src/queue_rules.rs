@@ -445,11 +445,11 @@ const REGION: Classified = Classified { category: "parse", suggestion: "Not avai
 const RATE: Classified = Classified { category: "network", suggestion: "Rate limited by the site — wait a few minutes, then retry" };
 const REFUSED: Classified = Classified {
     category: "unknown",
-    suggestion: "The site refused the download — retry; if it keeps happening, update the engine in Settings → Updates",
+    suggestion: "The site refused the download — retry; if it keeps happening, update the engine in Settings → General → Updates",
 };
 const NO_WRITE: Classified = Classified {
     category: "permission",
-    suggestion: "Prism can't write there — pick another download folder in Settings → Storage",
+    suggestion: "Prism can't write there — pick another download folder in Settings → Files",
 };
 const DISK: Classified = Classified { category: "storage", suggestion: "Free up disk space, then retry" };
 const QUALITY: Classified = Classified { category: "unknown", suggestion: "Try a different quality" };

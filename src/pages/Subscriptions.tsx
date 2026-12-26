@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react';
 import { RefreshCw, Rss } from 'lucide-react';
-import { toast } from 'sonner';
 import { UrlInput } from '@/components/add/UrlInput';
 import { EmptyState } from '@/components/common';
 import { DisabledReason } from '@/components/common/DisabledReason';
@@ -10,6 +9,7 @@ import { useMinuteClock } from '@/components/common/QuietHoursBanner';
 import { SubscriptionRow } from '@/components/subscriptions/SubscriptionRow';
 import { Button } from '@/components/ui/button';
 import { useLinkProblem } from '@/hooks/use-link-problem';
+import { offerUndo } from '@/lib/offer-undo';
 import { errorText, type ErrorText } from '@/services/errors';
 import { useSettings } from '@/stores/AppProvider';
 import { useSubscriptions } from '@/stores/SubscriptionsProvider';
@@ -62,10 +62,7 @@ export default function Subscriptions() {
   const unsubscribe = (sub: Subscription) => {
     const at = items.indexOf(sub);
     removeSubscription(sub.id);
-    toast(t('subscriptions.unsubscribed', { title: sub.title }), {
-      action: { label: t('common.undo'), onClick: () => restoreSubscription(sub, at) },
-      duration: 6000,
-    });
+    offerUndo(t('subscriptions.unsubscribed', { title: sub.title }), () => restoreSubscription(sub, at));
   };
 
   const enabled = items.filter(s => s.enabled);

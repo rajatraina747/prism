@@ -80,8 +80,7 @@ test('a single video takes a preset, and its hold doesn’t stay for the next on
 test('Settings renames and removes presets', async ({ page }) => {
   await start(page, [PODCASTS, SMALL]);
   await page.goto('/settings');
-  const search = page.getByRole('textbox', { name: /search/i }).or(page.getByRole('searchbox'));
-  await search.first().fill('presets');
+  await page.getByRole('textbox', { name: 'Search settings' }).fill('presets');
   const name = page.getByRole('textbox', { name: 'Preset 1 name' });
   await expect(page.getByText('M4A (AAC) · best · Hold · 2 MB/s')).toBeVisible();
   if (process.env.SHOTS) await page.waitForTimeout(800);

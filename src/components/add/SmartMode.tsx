@@ -10,7 +10,7 @@ import { QUALITY_CHOICES } from '@/types/models';
 import { t } from '@/i18n';
 
 /** Every way Smart mode can download, in words. */
-function useSmartWays(): { id: string; label: string }[] {
+export function useSmartWays(): { id: string; label: string }[] {
   const { preferences: p } = useSettings();
   const quality = p.defaultQuality ?? '1080p';
   const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(t('common.separator'));
@@ -19,22 +19,6 @@ function useSmartWays(): { id: string; label: string }[] {
     { id: SMART_AUDIO, label: join(t('add.batch.audioOnly'), audioQualityLabel(p.audioQuality)) },
     ...usablePresets(p.presets).map(x => ({ id: x.id, label: x.name || t('presets.unnamed') })),
   ];
-}
-
-/** Which way Smart mode downloads: the defaults, or a saved preset. */
-export function SmartModeSelect() {
-  const { preferences, updatePreference } = useSettings();
-  const ways = useSmartWays();
-  return (
-    <select
-      aria-label={t('add.smart.as')}
-      value={smartModeAs(preferences)}
-      onChange={e => updatePreference('smartModeAs', e.target.value)}
-      className="cursor-pointer rounded-md border bg-input px-2.5 py-1.5 text-xs text-foreground outline-hidden focus:border-ring"
-    >
-      {ways.map(w => <option key={w.id} value={w.id}>{w.label}</option>)}
-    </select>
-  );
 }
 
 /** Under the link box: the switch and, while it's on, how links download. */

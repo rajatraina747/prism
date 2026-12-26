@@ -131,7 +131,7 @@ pub fn render(template: &str, vars: &TemplateVars) -> Result<PathBuf, TemplateEr
     Ok(path)
 }
 
-/// Settings → Storage: check a template and show the path it produces for
+/// Settings → Files: check a template and show the path it produces for
 /// sample values. An empty template means the default.
 #[tauri::command]
 pub fn preview_filename_template(template: String, vars: TemplateVars) -> Result<String, String> {

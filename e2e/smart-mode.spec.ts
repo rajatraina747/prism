@@ -95,10 +95,12 @@ test('a video downloaded before still asks', async ({ page }) => {
 test('Settings has the switch and the choice', async ({ page }) => {
   await start(page, { presets: [PODCASTS] });
   await page.goto('/settings');
-  await page.getByRole('textbox', { name: /search/i }).or(page.getByRole('searchbox')).first().fill('smart');
-  await expect(page.getByLabel('Smart mode downloads')).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Search settings' }).fill('smart');
+  const choice = page.getByRole('button', { name: /^Smart mode downloads:/ });
+  await expect(choice).toHaveCount(0);
   await page.getByRole('switch', { name: 'Smart mode' }).click();
-  await page.getByLabel('Smart mode downloads').selectOption({ label: 'Podcasts' });
+  await choice.click();
+  await page.getByRole('menuitemcheckbox', { name: 'Podcasts' }).click();
   await expect.poll(() => page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('prism_settings') ?? '{}');
     return [s.smartMode, s.smartModeAs];

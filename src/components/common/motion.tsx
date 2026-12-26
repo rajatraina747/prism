@@ -7,6 +7,19 @@ import React from 'react';
 const mayMove = () =>
   typeof Element.prototype.animate === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** Lights up what you've been brought to, as it may not be at the top. */
+export function pointOut(el: HTMLElement) {
+  if (!mayMove()) return;
+  const lit = (colour: string) => ({ backgroundColor: colour, boxShadow: `0 0 0 10px ${colour}` });
+  el.animate([lit('hsl(var(--primary) / 0.16)'), lit('hsl(var(--primary) / 0)')], { duration: 1400, easing: 'ease-out' });
+}
+
+/** Brings what has just been opened into view, as it may be below the window.
+ * For its `ref`. */
+export function bringIntoView(el: HTMLElement | null) {
+  el?.scrollIntoView({ block: 'nearest', behavior: mayMove() ? 'smooth' : 'auto' });
+}
+
 const SETTLE: KeyframeAnimationOptions = { duration: 280, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
 const LEAVE: KeyframeAnimationOptions = { duration: 140, easing: 'ease-out', fill: 'forwards' };
 

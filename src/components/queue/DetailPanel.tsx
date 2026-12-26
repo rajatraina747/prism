@@ -650,7 +650,7 @@ function TrackersTab({ item, onReannounce }: { item: DownloadItem; onReannounce?
             </button>
           </DisabledReason>
         )}
-        <button onClick={() => navigate('/settings')} className="text-xs text-muted-foreground hover:text-foreground transition-colors">{t('details.addTrackers')}</button>
+        <button onClick={() => navigate('/settings?section=torrents/peers')} className="text-xs text-muted-foreground hover:text-foreground transition-colors">{t('details.addTrackers')}</button>
       </div>
       {details ? (
         details.trackers.length === 0 ? (

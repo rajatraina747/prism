@@ -1895,7 +1895,7 @@ pub(crate) fn path_is_allowed(resolved: &std::path::Path, extra_roots: &[PathBuf
 
     if !roots.iter().any(|base| strip_prefix_fs(resolved, base).is_some()) {
         return Err(
-            "Path is outside your home folder. Pick the folder in Settings → Download location to allow it."
+            "Path is outside your home folder. Pick the folder in Settings → Files → Download location to allow it."
                 .into(),
         );
     }

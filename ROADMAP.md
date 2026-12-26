@@ -40,10 +40,9 @@ Open work only. What's finished is in git, in each release's notes and under
 
 ### The redesign
 
-Downloads, the Library, Subscriptions and the sidebar follow the
+Downloads, the Library, Subscriptions, Settings and the sidebar follow the
 [design language](#design-language). Still to do, one at a time:
 
-- [ ] **Settings.** Groups without boxes, and the shared buttons.
 - [ ] **The Add sheet and the other dialogs.**
 - [ ] **A download's details.**
 - [ ] **About, the About window and the legal pages.**
@@ -59,6 +58,8 @@ Downloads, the Library, Subscriptions and the sidebar follow the
   piece priorities yet; the stream already prioritizes what it reads.
 - [ ] **Safari Web Extension.** Free to build, needs Xcode.
 - [ ] **Optional LAN web UI:** off by default, token-guarded.
+- [ ] **Set a global shortcut by pressing it,** instead of typing
+  "CmdOrCtrl+Shift+V".
 - [ ] **Progress in its own store.** Profile a busy queue first; it may not be
   worth it.
 
@@ -330,6 +331,12 @@ and under [Next up](#next-up).
 - **Nothing shifts.** Opening or selecting something, a longer number or a
   longer page leave the rest where it was: keep the room for it, or let it float.
   What opens under a row is as wide as the row, whatever its state says.
+- **What's typed counts once you leave the box,** or on Enter; Escape takes it
+  back. What can't be used says why and isn't saved. While every key counted,
+  going from 3 to 5 by way of 35 could start 16 downloads at once, and one that
+  started while its file name was half typed failed (2026-12-27).
+- **What leads somewhere lands on it.** A link to a setting opens
+  `/settings?section=<tab>/<group>`, not the tab it's somewhere in.
 - **The keyboard gets a ring and tooltips; a click gets neither**
   (`lib/focus-ring.ts`). A dialog hands the focus back to what opened it.
 - **Empty pages** offer the action as a button ("Add a link", "Play a file").
@@ -351,6 +358,8 @@ nothing moves for decoration, and Reduce motion turns it all off.
 | Progress is heard | The bar glides there (1 s, about as often as it's heard) |
 | Something works with no telling how long | A light passes along its line, or the foot of its box or row |
 | Something floats | It fades in where it is (up to 200 ms) |
+| Something opens below the window | The page moves until it's in view (`bringIntoView`) |
+| A link leads to a group of settings | The group is lit for a moment (1.4 s, `pointOut`) |
 
 **Sizes and colours** are tokens in `src/index.css`:
 
@@ -372,9 +381,10 @@ nothing moves for decoration, and Reduce motion turns it all off.
 | A list | `ListRow`, `Cover`, `Controls`, `IconButton`, `Bar`, `Facts`, `MoreMenu`, `RightClickMenu`, `SelectionBar` (`common/list.tsx`) |
 | Rows that move | `Moving`, with `data-moves` on each (`common/motion.tsx`) |
 | A box for a link | `UrlInput` (`add/UrlInput.tsx`), and `useLinkProblem` for what went wrong and what can fix it |
-| Options | `Fields` with a `Field` for each, `TextField` to type in (`common/form.tsx`) |
+| Options | `Fields` with a `Field` for each. In them `TextField`, `NumberField`, `LinesField`, `FolderField`, and `BusyButton` for what takes a while (`common/form.tsx`) |
+| A setting | A `Group` of `SwitchSetting`, `ChoiceSetting`, `NumberSetting`, `TextSetting`, or `Setting` for anything else (`pages/settings/parts.tsx`). Search finds it by its name, note and options; `words` adds what it brings |
 | A button, a switch | `Button`: one `primary` per view, `quiet` only on a strip, in a field or in a bar. `Switch` |
-| A question | `ConfirmDialog` |
+| A question, an undo | `ConfirmDialog`, `offerUndo` (`lib/offer-undo.ts`) |
 | Nothing to show | `EmptyState` |
 
 **Redoing a page.** One at a time, and Rajat approves each before the next:

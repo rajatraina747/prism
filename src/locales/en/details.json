@@ -34,7 +34,8 @@
     "default": "Use the default",
     "nothing": "Do nothing",
     "notify": "Notify me",
-    "open": "Open the file"
+    "open": "Open the file",
+    "reveal": "Show in folder"
   },
   "startAfter": "Start after",
   "speedLimit": "Speed limit",

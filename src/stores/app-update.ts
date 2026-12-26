@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import { errorText } from '@/services/errors';
+import type { IPrismService } from '@/services/types';
 import { formatBytes } from '@/services/utils';
 import { t } from '@/i18n';
 
@@ -17,12 +19,24 @@ export interface UpdateInstall {
 
 const IDLE: UpdateInstall = { installing: false, downloaded: 0, total: null };
 
+/** What the last look for a newer Prism found. */
+export type UpdateCheck =
+  | { state: 'idle' | 'checking' | 'latest' }
+  | { state: 'available'; version?: string; notes?: string }
+  | { state: 'failed'; error: string };
+
 let state: UpdateInstall = IDLE;
+let check: UpdateCheck = { state: 'idle' };
 let running: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
 function set(next: UpdateInstall) {
   state = next;
+  listeners.forEach(l => l());
+}
+
+function setCheck(next: UpdateCheck) {
+  check = next;
   listeners.forEach(l => l());
 }
 
@@ -37,6 +51,23 @@ export function subscribeUpdateInstall(listener: () => void): () => void {
 
 export function useUpdateInstall(): UpdateInstall {
   return useSyncExternalStore(subscribeUpdateInstall, getUpdateInstall, getUpdateInstall);
+}
+
+export function useUpdateCheck(): UpdateCheck {
+  return useSyncExternalStore(subscribeUpdateInstall, () => check, () => check);
+}
+
+/** Look for a newer Prism. What it finds stays found: an update offered at
+ * launch is in Settings too. */
+export async function checkForAppUpdate(service: Pick<IPrismService, 'checkForUpdates'>): Promise<UpdateCheck> {
+  setCheck({ state: 'checking' });
+  try {
+    const { available, version, notes, error } = await service.checkForUpdates();
+    setCheck(available ? { state: 'available', version, notes } : error ? { state: 'failed', error } : { state: 'latest' });
+  } catch (e) {
+    setCheck({ state: 'failed', error: errorText(e).message });
+  }
+  return check;
 }
 
 /** Install the pending update, or join the install already running. */

@@ -3,7 +3,7 @@ import type { DownloadItem, HistoryItem, AppPreferences, DownloadCategory, PostC
 import { DEFAULT_PREFERENCES } from '@/types/models';
 import { queueReducer, type QueueAction } from '@/stores/queue-reducer';
 import { remoteQueueReducer, patchesAfter, type QueuePatch } from '@/stores/remote-queue';
-import { installAppUpdate } from '@/stores/app-update';
+import { checkForAppUpdate, installAppUpdate } from '@/stores/app-update';
 import { mergeHistory, mergeSettings } from '@/stores/backup';
 import { applyCategory, categoryFor } from '@/stores/categories';
 import { migrateSettings } from '@/stores/settings-migrations';
@@ -109,7 +109,9 @@ interface HistoryActions {
 
 interface SettingsActions {
   preferences: AppPreferences;
-  updatePreference: <K extends keyof AppPreferences>(key: K, value: AppPreferences[K]) => void;
+  /** `value` can be worked out from what it is by then, for an Undo that's
+   * pressed later. */
+  updatePreference: <K extends keyof AppPreferences>(key: K, value: AppPreferences[K] | ((current: AppPreferences[K]) => AppPreferences[K])) => void;
   resetToDefaults: () => void;
   /** Take a backup's settings, keeping this machine's folders. */
   importSettings: (incoming: Partial<AppPreferences>) => void;
@@ -232,32 +234,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
     autoUpdateChecked.current = true;
     // Small delay so the app finishes rendering first
     const timeout = setTimeout(async () => {
-      try {
-        const result = await service.checkForUpdates();
-        if (result.available) {
-          diagnostics.log('info', `Update available: ${result.version}`);
-          toast(t('notices.updateAvailable'), {
-            description: t('notices.updateReady', { version: result.version }),
-            action: {
-              label: t('notices.install'),
-              onClick: async () => {
-                toast.info(t('notices.installing'));
-                try {
-                  // Joins an install already running from Settings rather
-                  // than starting a second download.
-                  await installAppUpdate(onProgress => service.installUpdate(onProgress));
-                  toast.success(t('settings.page.installed'));
-                } catch (e) {
-                  toast.error(t('settings.page.updateFailed', { error: e instanceof Error ? e.message : String(e) }));
-                }
-              },
-            },
-            duration: 15000,
-          });
-        }
-      } catch {
-        // Silently fail — don't bother the user on startup
-      }
+      // Nothing is said about a check that fails: nobody asked for it.
+      const found = await checkForAppUpdate(service);
+      if (found.state !== 'available') return;
+      diagnostics.log('info', `Update available: ${found.version}`);
+      toast(t('notices.updateAvailable'), {
+        description: t('notices.updateReady', { version: found.version }),
+        action: {
+          label: t('notices.install'),
+          onClick: async () => {
+            toast.info(t('notices.installing'));
+            try {
+              // Joins an install already running from Settings rather
+              // than starting a second download.
+              await installAppUpdate(onProgress => service.installUpdate(onProgress));
+              toast.success(t('settings.updates.installed'));
+            } catch (e) {
+              toast.error(t('settings.updates.failed', { error: e instanceof Error ? e.message : String(e) }));
+            }
+          },
+        },
+        duration: 15000,
+      });
     }, 3000);
     return () => clearTimeout(timeout);
   }, [settings.autoUpdate, service]);
@@ -571,8 +569,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSettings(prev => mergeSettings(prev, incoming));
   }, []);
 
-  const updatePreference = useCallback(<K extends keyof AppPreferences>(key: K, value: AppPreferences[K]) => {
-    setSettings(prev => ({ ...prev, [key]: value }));
+  const updatePreference = useCallback<SettingsActions['updatePreference']>((key, value) => {
+    setSettings(prev => ({ ...prev, [key]: typeof value === 'function' ? value(prev[key]) : value }));
   }, []);
 
   const resetToDefaults = useCallback(() => { setSettings(DEFAULT_PREFERENCES); }, []);

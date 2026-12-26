@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronDown, Search } from 'lucide-react';
+import { ChevronDown, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger,
@@ -40,16 +40,17 @@ export function FilterTabs<T extends string>({ label, tabs, value }: {
 }
 
 /** One of a few, all in view: a period, a layout. */
-export function Segments<T extends string | number>({ label, options, value, onPick }: {
+export function Segments<T extends string | number>({ label, options, value, onPick, ...aria }: {
   label: string;
   /** With an icon, the label is its tooltip and what assistive tech says. */
   options: { id: T; label: string; icon?: React.ElementType }[];
   value: T;
   onPick: (id: T) => void;
+  'aria-describedby'?: string;
 }) {
   const name = React.useId();
   return (
-    <div role="radiogroup" aria-label={label} className="flex h-7 shrink-0 rounded-md bg-secondary p-0.5">
+    <div role="radiogroup" aria-label={label} {...aria} className="flex h-7 shrink-0 rounded-md bg-secondary p-0.5">
       {options.map(({ id, label, icon: Icon }) => (
         <label
           key={id}
@@ -67,6 +68,7 @@ export function Segments<T extends string | number>({ label, options, value, onP
   );
 }
 
+/** Escape empties it, and so does its button. */
 export const SearchField = React.forwardRef<HTMLInputElement, {
   value: string;
   onChange: (value: string) => void;
@@ -74,24 +76,38 @@ export const SearchField = React.forwardRef<HTMLInputElement, {
   label: string;
   className?: string;
 }>(function SearchField({ value, onChange, placeholder, label, className }, ref) {
+  const box = React.useRef<HTMLInputElement>(null);
+  React.useImperativeHandle(ref, () => box.current!);
   return (
     <label className={cn('flex h-7 items-center gap-2 rounded-md border bg-input px-2.5 focus-within:border-ring', className)}>
       <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       <input
-        ref={ref}
+        ref={box}
         type="text"
         value={value}
         onChange={e => onChange(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Escape' && value) { onChange(''); e.stopPropagation(); } }}
         placeholder={placeholder}
         aria-label={label}
         className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-hidden"
       />
+      {value && (
+        <button
+          type="button"
+          aria-label={t('common.clearSearch')}
+          title={t('common.clearSearch')}
+          onClick={() => { onChange(''); box.current?.focus(); }}
+          className="-mr-1.5 inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <X className="size-3.5" aria-hidden="true" />
+        </button>
+      )}
     </label>
   );
 });
 
 /** Shows what's chosen; the choices are in the menu under it. */
-export function PickMenu<T extends string | null>({ label, prefix, value, options, onPick, align = 'start', size, className }: {
+export function PickMenu<T extends string | null>({ label, prefix, value, options, onPick, align = 'start', size, className, ...aria }: {
   label: string;
   /** Said before what's chosen, when that alone wouldn't say what it's for. */
   prefix?: string;
@@ -101,12 +117,13 @@ export function PickMenu<T extends string | null>({ label, prefix, value, option
   align?: 'start' | 'end';
   size?: 'sm';
   className?: string;
+  'aria-describedby'?: string;
 }) {
   const chosen = (options.find(o => o.id === value) ?? options[0])?.label;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size={size} className={cn('max-w-64 pr-2', className)} aria-label={t('common.chosen', { label, value: chosen })} title={label}>
+        <Button size={size} className={cn('max-w-64 pr-2', className)} aria-label={t('common.chosen', { label, value: chosen })} title={label} {...aria}>
           {prefix && <span className="text-muted-foreground">{prefix}</span>}
           <span className="truncate">{chosen}</span> <ChevronDown />
         </Button>

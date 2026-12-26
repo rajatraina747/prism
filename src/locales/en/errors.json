@@ -9,7 +9,7 @@
   "rateLimited": "Rate limited by the site — wait a few minutes, then retry",
   "forbidden": "The site refused the download — retry; if it keeps happening, update the engine in Settings → General → Updates",
   "diskFull": "Free up disk space, then retry",
-  "permission": "Prism can't write there — pick another download folder in Settings → Downloads → Storage",
+  "permission": "Prism can't write there — pick another download folder in Settings → Files",
   "format": "Try a different quality",
   "checksum": "The file didn't match its expected checksum — retry, or check the checksum you entered",
   "invalidInput": "Check the link and your proxy settings",

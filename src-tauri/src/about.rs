@@ -55,7 +55,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
 /// list, so this window can't send the main window anywhere else.
 fn route_for(destination: &str) -> Option<&'static str> {
     match destination {
-        "updates" => Some("/settings?section=updates"),
+        "updates" => Some("/settings?section=general/updates"),
         "licenses" => Some("/licenses"),
         _ => None,
     }
@@ -81,7 +81,7 @@ mod tests {
 
     #[test]
     fn only_listed_destinations_have_a_route() {
-        assert_eq!(route_for("updates"), Some("/settings?section=updates"));
+        assert_eq!(route_for("updates"), Some("/settings?section=general/updates"));
         assert_eq!(route_for("licenses"), Some("/licenses"));
         for other in ["", "/settings", "nav:/", "https://example.com"] {
             assert_eq!(route_for(other), None, "{other}");

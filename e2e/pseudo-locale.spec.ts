@@ -65,11 +65,11 @@ test('pseudo-locale: no hard-coded English on the main screens', async ({ page }
     const left = (await untranslated(page)).filter(s => !ALLOWED.some(re => re.test(s)));
     if (left.length) found[`/ details:${tab}`] = left;
   }
-  for (const tab of ['downloads', 'torrents', 'network', 'privacy']) {
-    await page.goto(`/settings?tab=${tab}`);
+  for (const tab of ['downloads', 'speed', 'files', 'torrents', 'network', 'privacy']) {
+    await page.goto(`/settings?section=${tab}`);
     await page.waitForTimeout(300);
     const left = (await untranslated(page)).filter(s => !ALLOWED.some(re => re.test(s)));
-    if (left.length) found[`/settings?tab=${tab}`] = left;
+    if (left.length) found[`/settings?section=${tab}`] = left;
   }
   expect(found).toEqual({});
 });
