@@ -17,189 +17,38 @@ such as `REVIEW 2026-09-26 M4` refer to findings in those reviews.
   torrents, and fixes for the frozen player and the Paste button crash.
   Earlier releases are summarised in [History](#history).
 - **Not tried by hand yet:** the Convert dialog, Locate, Check sign-in with a
-  signed-in browser, the torrent limit with real torrents, and converting on
-  Windows or Linux.
+  signed-in browser, the torrent limit with real torrents, converting on
+  Windows or Linux, and in a packaged app the frozen-player and Paste button
+  fixes.
 
 Last full review: **2026-12-23**, of code, screens, performance, dependencies
 and housekeeping. No High or Critical findings. Rust still owns every trust
 decision, each window has only its own commands, and mpv is locked down. The
 new code since 2026-11-05 (player queue, Recent files, Open With, About
 window, private-network guard, audio picker, i18n) follows the same rules.
-Measured in the web demo: 500 queued items and 2,000 Library entries scroll
-with no long tasks (details under Performance).
+Measured in the web demo (a dev build, 1200×800): 500 queued items paint in
+420 ms and 2,000 Library entries in 524 ms, and neither has a long task while
+scrolling.
 
 ---
 
 ## Next up
 
-### Before 2.7.1
+Open work only. What's finished is in git, in each release's notes and under
+[History](#history); what's worth knowing before changing it is under
+[Design notes](#design-notes).
 
-From the 2026-12-23 review. The audit gates went in with #49.
+### Features (roughly in order)
 
-- [x] **`cargo audit` fails.** Six advisories have fixes: serde_json ×3 (one
-  is a stack overflow on untrusted input), url, cookie and quinn-udp. Updated
-  in `Cargo.lock`. RUSTSEC-2026-0620 (curve25519-dalek, via pgp) is ignored in
-  `.cargo/audit.toml`, with the reason written there: the AVX-512 code builds
-  only on nightly, and the one key Prism verifies is RSA.
-- [x] **`npm audit --audit-level=high` fails** on react-router 7.18.4. Its two
-  advisories are server-side rendering and the turbo-stream data loader,
-  neither of which this client-only app uses, but the gate fails anyway. Now
-  7.18.8, and postcss-selector-parser is at 6.1.6.
-- [x] **Fix the Windows port-test flake.** Run 42991523710 (main, 2026-11-11)
-  failed `a_port_held_on_one_address_counts_as_taken` and
-  `a_stopped_session_frees_its_port_for_the_next` together. The PR run of the
-  same code passed. Both tests take an ephemeral port, let it go, and expect it
-  still to be theirs. Retry on a fresh port, or hold it until the engine binds.
-  Don't `#[ignore]` them: they guard the 2026-09-26 qBittorrent bug.
-  Cause: `port_in_use_elsewhere` checks UDP too, and the tests only made sure
-  the TCP port was free; other tests' DHT and uTP sockets held the UDP twin.
-  `free_port()` now finds a port free on both, and each test retries on a
-  fresh one if something grabs it in between.
-- [x] **Repin yt-dlp and Deno.** The bundled yt-dlp is 2026.08.19; upstream is
-  at 2026.12.12. Automatic engine updates are off by default, so a new install
-  starts with a four-month-old engine until the user presses Update. Deno is
-  at v2.9.6; upstream is at v2.9.10. Run `scripts/update-sidecars.sh`. If the
-  media pins move too, run `scripts/mirror-media.sh` (BtbN has already deleted
-  `autobuild-2026-11-01`, so builds rely on the mirror). Done: yt-dlp
-  2026.12.12 and Deno v2.9.10. The media pins stay put, so there's no new
-  mirror. The macOS build listed a real YouTube video's formats with Deno.
-- [x] **README for 2.7.1.** "Audio your way: MP3, M4A, or Opus" predates the
-  picker: say Original plus the MP3 rates. Done, plus a line for add-time
-  options.
-
-### Bugs and robustness (review 2026-12-23)
-
-- [x] **Sign-in problems only showed up as failed downloads.** Settings has
-  "Check sign-in", which asks YouTube through the chosen browser and says
-  which of these it is: signed in, signed out, blocked by the system, locked,
-  in use, no cookies, or no answer (`sign_in.rs`). A blocked store on a Mac
-  gets a button to Full Disk Access. Back from signing in, everything on that
-  site that failed for want of it can be retried at once.
-- [x] **A sign-in wall led nowhere if the cookie browser wasn't signed in**
-  (reported 2026-12-23). With Browser cookies on Chrome but YouTube only
-  signed in elsewhere, Prism just said to choose a browser. It now opens the
-  video in that browser (`browsers.rs`) from the failed row, the Add box and
-  the failure toast, and Settings has "Open YouTube in Chrome" beside the
-  choice.
-- [x] **A failed subscription check didn't say why** (reported 2026-12-23).
-  Rust's error object was neither a string nor an `Error`, so every reason
-  read "Check failed". The cause here was Safari's cookies without Full Disk
-  Access, which was also misread as a sign-in wall: it has its own code now
-  (`cookies_blocked`). Lists saved as "Playlist (286 videos)" take their real
-  name at the next check.
-- [x] **More torrents ran than the limit allowed** (reported 2026-12-23).
-  With 3 allowed, a 4th and 5th started after a few minutes. A torrent
-  stops holding a slot when it's slow (qBittorrent's "don't count slow
-  torrents"), but slow meant the speed at that instant: librqbit averages
-  over 5 seconds, healthy torrents go quiet that long all the time, and the
-  start check runs every second. The engine now counts `slowSecs`: five
-  minutes in a row under 1 KB/s, not counting file checks. A magnet that
-  never reports (no metadata yet) still frees its slot after five minutes.
-- [x] **The player froze on its first frame after busy torrents** (reported
-  2026-12-25, 2.10.0, but as old as the player). macOS allows an app 256 open
-  files, and three torrents used them all. Audio first set up in that state
-  stays broken until the app restarts, and the video waits for the audio clock.
-  Reproduced outside Prism. `file_limit.rs` raises the limit at launch.
-- [x] **The Paste button could crash the app** (2.10.0, macOS 27.4 beta,
-  2026-12-26). It was the one place that read the clipboard through the page
-  (`navigator.clipboard`), so WebKit put up its own "Paste" bubble and crashed
-  looking up that word. Prism had also run out of open files that session,
-  which may be why the lookup failed; not proven. The button now uses the
-  native reader, like the rest of Prism.
-- [x] **Files opened together from different folders lost track.** Resume
-  positions, sibling subtitles and Recent files stayed on the first.
-  `PlayerState` now remembers the opened-together list, and
-  `player_now_playing` follows mpv to anything on it.
-- [x] **A folder playlist plays files Prism didn't download.** Kept on purpose
-  (Rajat, 2026-12-24): it suits a season of episodes. See Security model.
-- [x] **A failed start left a spinner forever.** The window now says what
-  went wrong and has Try again.
-- [x] **The page's own saves weren't flushed on quit.** Every deliberate Quit
-  (and an update) now asks the page to save and waits up to 1.5 s for it
-  (`lifecycle::quit_now`, `lib/pending-saves.ts`). Logging out or shutting
-  down the computer still ends Prism without asking.
-- [x] **The web demo's `/player` threw.** It says the player is part of the
-  desktop app.
-- [x] **Behind a LAN proxy Prism's setting doesn't know about** (`HTTPS_PROXY`
-  naming `proxy.lan`), `PublicOnlyResolver` did refuse the proxy's own name,
-  so every public file link and feed failed. That one name is now let through,
-  asked of the code reqwest itself uses. The filter stays on for the rest
-  (`NO_PROXY` hosts connect directly), and a site still can't redirect there.
-
-### Interface (review 2026-12-23)
-
-From screenshots of every page at 1200×800 and 900×600 in both themes.
-
-- [x] **One date format.** "Dec 23, 2026" everywhere, from `lib/datetime.ts`.
-- [x] **Sentence case, as the vocabulary rule says**, for the status chip,
-  section labels and buttons. Page names (Privacy Policy) and the Mac menu
-  keep their capitals. The Settings subtitle is gone.
-- [x] **Transfer rows line up.** Percent, size, speed and ETA come first, in
-  fixed widths; what differs per row (quality, peers) comes after.
-- [x] **Library cards.** No empty strip (`GRID_CARD_HEIGHT` 214). A card leads
-  with a labelled Play or Open, then folder and Convert, with the rest named
-  under More. List rows keep every button.
-- [x] **Selecting in the Library shifted the grid.** The selection bar now
-  sticks to the bottom of the window. (`.page-container` no longer has its own
-  `overflow`, which had stopped anything inside from sticking.)
-- [x] **Small click targets** (under 24 px, WCAG 2.2 2.5.8): every dialog's
-  close button, and "Back to Settings".
-- [x] **Collapsed sidebar** (under 1000 px): the counts sit clear of the icons.
-
-### Performance (review 2026-12-23)
-
-Measured in the web demo (a dev build, so a packaged build is faster), at
-1200×800. With 500 queued items: first paint at 420 ms, three long tasks while
-loading (99 ms at worst), none while scrolling, about 735 DOM nodes. With a
-2,000-entry Library: 524 ms, 56 ms at worst, none while scrolling.
-Virtualization holds, and progress events are batched every 250 ms in Rust.
-"Progress in its own store" stays shelved.
-
-- [x] **The demo's mock service loaded with the desktop app.** It's its own
-  chunk now, fetched only by the web demo. (`services/index.ts` re-exported it
-  until the Vite 8 upgrade, whose warning caught that.)
-- [x] **A pointless dynamic import** of `@/lib/nav-bus`, which Vite warned
-  about on every build.
-
-### Dependencies (review 2026-12-23)
-
-Upgrade only to versions at least two weeks old, one major per commit.
-
-- [x] **Vite 5 → 8 and Vitest 3 → 5**, together because each needs the other,
-  with `@vitejs/plugin-react` in place of the SWC one. This drops the old
-  esbuild that let websites read the dev server. 36 screens compared before
-  and after: no visible change.
-- [x] **ESLint 9 → 10, jest-dom 6 → 8, sonner 1 → 2, lucide-react 0.462 → 1.x,
-  i18next 26 → 27, @sentry/react 10 → 11.** The React Compiler lint rules that
-  object to refs kept for long-lived callbacks are off. Crash reports now
-  come from an allowlist of integrations, and a test reads what the real SDK
-  would send. The licences page is tested against package.json.
-- [x] **Tailwind 3 → 4, tailwind-merge 2 → 3.** The theme lives in
-  `src/index.css`; there is no tailwind.config.ts. It needs Safari 16.4, so
-  the app now asks for macOS 13.3 (ffmpeg and mpv already needed 13.0).
-  Every screen, menu and dialog was compared in WebKit and Chromium. One
-  visible change: selected items have the faint tint `bg-primary/12` always
-  asked for, which Tailwind 3 had no `/12` for.
-- [x] **TypeScript 5.8 → 6.0.** It can't go to 7 yet: typescript-eslint
-  (8.77) only accepts TypeScript below 6.1.
-- [ ] **TypeScript 6 → 7**, once typescript-eslint supports it.
-- [x] **Tauri 2.12 → 2.13** (npm and crates together), its plugins, Radix,
-  @tanstack/react-virtual and the other minors. Compared in 28 screens: no
-  visible change.
-- [x] **pgp 0.20 → 0.22.** The signature test against yt-dlp's real
-  `SHA2-256SUMS.sig` passes.
-- [ ] **pgp 0.22 → 0.23**, out 2026-12-19, so from January. It should drop the
-  curve25519-dalek ignore in `.cargo/audit.toml`; check the rsa and
-  crypto-bigint ones too.
-
-### Hygiene
-
-- [ ] About window on Windows and Linux, which can't be run from this Mac
-  (added in 2.6.4).
-- [x] Files still named after the Dashboard, which merged into Downloads in
-  2.5.1: the link box and setup card are in `components/add/`, and their browser
-  tests in `e2e/link-box.spec.ts`.
-- [x] Clean up the remote branches. Everything merged into main is deleted.
+- [ ] **Say whether people outside can reach a share.** With no UPnP on the
+  router and no forwarded port they mostly can't, and nothing tells the user.
+- [ ] **Capture for unsupported pages:** a webview that sniffs media requests.
+- [ ] **Sequential "watch while downloading"** per torrent. librqbit has no
+  piece priorities yet; the stream already prioritizes what it reads.
+- [ ] **Safari Web Extension.** Free to build, needs Xcode.
+- [ ] **Optional LAN web UI:** off by default, token-guarded.
+- [ ] **Progress in its own store.** Profile a busy queue first; it may not be
+  worth it.
 
 ### Player
 
@@ -207,109 +56,30 @@ Upgrade only to versions at least two weeks old, one major per commit.
   `OpenWithProgids` with an NSIS hook instead of `fileAssociations`. Arguments
   are already handled.
 - [ ] **Linux player.** Measure the effort before promising it.
-- [ ] Subtitle search (OpenSubtitles, user's own API key). Low priority.
+- [ ] **Subtitle search** (OpenSubtitles, user's own API key). Low priority.
 
-### 2.7
+### Known gaps
 
-Agreed 2026-11-11, in this order. The rest ship as 2.7.x or one 2.7.1,
-decided after 2.7.0.
+- [ ] librqbit 9 tells the session's extra trackers about a private torrent
+  that has one tracker of its own. Prism refuses to share a private torrent it
+  made while extra trackers are set; one added from elsewhere isn't covered.
+- [ ] Subscriptions use the default audio quality; there is no choice per
+  subscription.
+- [ ] Locate can't find a multi-file torrent's folder.
+- [ ] The free-space warning doesn't cover the disk "Move completed" sends
+  files to.
+- [ ] The About window hasn't been tried on Windows or Linux, which can't be
+  run from this Mac (added in 2.6.4).
 
-- [x] **2.7.0 i18n scaffold.** Released 2026-11-11. How it works is under
-  [Developing → Text and translation](#text-and-translation).
-- [x] **Audio quality picker** (#48, 2.7.1).
-  - Original (no re-encode), MP3 V0/320/256/192/128, M4A, Opus. Per download
-    in the details dialog and the batch/playlist options; Settings holds the
-    default (`audioQuality`, settings version 2; `audioFormat` migrates and is
-    left in the file for older builds). Fixed per item when queued.
-  - Rust whitelists the names (`src-tauri/src/audio.rs`) and builds the
-    yt-dlp arguments there. Original is `-x` alone, which only remuxes.
-  - The dialog shows the source yt-dlp would take: "Source: Opus 106 kbps".
-    A fixed MP3 rate well above it says "Bigger file, same sound".
-  - Not done: per-subscription audio quality (subscriptions use the setting),
-    and the source line describes the original track, not a chosen dub.
-- [x] **Add-time options:** hold, start after, when it finishes, speed
-  limit, clip and split by chapter, checksum. A "More options" panel in the
-  Add sheet, the batch and playlist choices, and the details dialog's
-  Advanced settings. `applyAddOptions` (`stores/build-item.ts`) puts each
-  only where it means something. Per-item speed limits are read when the
-  item starts, and quiet hours keep the slower of the two.
-- [x] **Bulk retry and edit; per-item speed limit** (#54). Selecting several downloads adds Retry (failed
-  ones only) and Edit…: category, labels (add or remove), when it finishes,
-  start after, speed limit, each "Leave as is" until set. `bulkEditPlan`
-  (`stores/bulk-edit.ts`) runs each change through the reducer's own guards,
-  so the dialog says "Applies to 2 of 5" when some can't take it, and
-  `changeItems` folds an item's changes into one update. The detail panel
-  edits one download's speed limit (not while it runs: read at start).
-- [x] **Custom presets** (#55). A Preset menu and "Save as
-  preset" in the batch and playlist choices and the details dialog; Settings
-  → Downloads renames and removes them. A preset holds video or audio, the
-  quality, hold, when it finishes and the speed limit, never a clip,
-  checksum or start time. `stores/presets.ts` has the rules and drops
-  malformed ones, since backups carry them. Not offered when only torrents
-  or file links are added.
+### Dependencies
 
-### Features (later, roughly in order)
+Upgrade only to versions at least two weeks old, one major per commit.
 
-- [x] **Convert, in the app.** The engine had been there since 2.3.6 with no
-  button. Library rows, a selection, a torrent's files and "Convert files…"
-  (any file picked in Rust's dialog) open `ConvertDialog`. Choices: six
-  formats, a smaller picture, a file-size limit, a trim. It runs as a queue
-  item (`stores/convert.ts`, `convert.rs`), and the original is kept.
-  - A size limit sets the bitrates and, when they get thin, the picture size;
-    an attempt that still comes out over is redone lower, up to three times.
-  - When it can't go to plan: a folder that can't be written to → the
-    download folder; subtitles MP4 can't hold → converted without them; an
-    unreadable file → every format is offered; no ffmpeg → the dialog says so.
-  - Dropped files can't be converted: the webview hides their paths. The
-    message says where to go instead.
-- [x] **Free-space forecast.** Downloads warns when what is queued and running
-  won't fit on a disk, before it fills (`stores/disk-forecast.ts`,
-  `disk_space`). It counts what's left of each download plus one copy of the
-  largest video, which joining picture and sound needs for a moment. Paused
-  and held downloads don't count; ones with no size yet are said to be missing.
-  Not covered: the disk "Move completed" sends files to.
-- [x] **Missing files and unwritable folders.** A missing Library row offers
-  Locate… (`locate_download`: a Rust picker, same kind of file only, recorded
-  in the ledger; a drive outside home becomes an allowed folder) and Download
-  again. A download that failed because its folder can't be written to or the
-  disk is full offers "Choose another folder…", then to use it for all. Not
-  done: locating a multi-file torrent's folder.
-- [ ] Sequential "watch while downloading" per torrent. librqbit has no piece
-  priorities yet; the stream already prioritizes what it reads.
-- [x] Copy magnet / source link from the Library row menu, for failed and
-  missing entries too.
-- [x] Subscriptions: a per-feed regex filter and a dry run ("Preview these rules").
-  The pattern narrows the keywords, runs in Rust (so it cannot hang), and a
-  broken one fails the check before anything is marked seen.
-- [x] A video the queue refuses (a download folder Prism isn't allowed to write
-  to) stays unseen, so its subscription tries it again.
-- [x] Speed history chart (24h/7d) in the Library's Activity strip. Rust notes
-  the queue's speed in 15-minute buckets (speed.rs) and keeps 7 days.
-- [ ] Capture for unsupported pages (a webview that sniffs media requests).
-- [ ] Safari Web Extension (free to build, needs Xcode).
-- [ ] Optional LAN web UI: off by default, token-guarded.
-- [x] Torrent creation (Add downloads → Create a torrent…): a file or folder,
-  with trackers and private if wanted, then save the .torrent, copy its magnet
-  or share it (`make_torrent.rs`). Shared files are the user's, so the engine
-  gets a storage that can only read (`own_files.rs`): nothing Prism does can
-  change, move or delete them, and they aren't listed in the Library. Each
-  launch reads them again in full before sharing, since the engine's saved
-  state would bring them back with a storage that writes.
-- [x] A magnet shared on the same network (or the same computer) is found by
-  asking for it (`lookup` in torrent.rs); librqbit's lookup only listens.
-- [ ] Say whether people outside can reach a share. With no UPnP on the router
-  and no forwarded port they mostly can't, and nothing tells the user.
-- [ ] librqbit 9 also tells the session's extra trackers about a private
-  torrent that has one tracker of its own. Prism refuses to share a private
-  torrent it made while extra trackers are set; one added from elsewhere isn't
-  covered.
-- [x] Smart mode: links start without the details dialog, as video or audio at
-  the default quality, or by a preset (`stores/smart-mode.ts`). It settles how,
-  never what: playlists still ask which videos (one after another when several
-  links hold some), a torrent on its own which files, and a link from outside
-  Prism still needs an OK. A video downloaded before asks too.
-- [ ] Progress in its own store. Profile a busy queue first; it may not be
-  worth it.
+- [ ] **TypeScript 6 → 7**, once typescript-eslint supports it (8.77 only
+  accepts TypeScript below 6.1).
+- [ ] **pgp 0.22 → 0.23**, out 2026-12-19, so from January. It should drop the
+  curve25519-dalek ignore in `.cargo/audit.toml`; check the rsa and
+  crypto-bigint ones too.
 
 ### Waiting on someone else
 
@@ -444,10 +214,81 @@ How to report a vulnerability is in the README. The rules the code follows:
 
 ---
 
+## Design notes
+
+Why things are the way they are, where the code alone doesn't say.
+
+**Queue and torrents**
+
+- A torrent stops holding a slot only after `slowSecs`: five minutes in a row
+  under 1 KB/s, not counting file checks. Healthy torrents go quiet for seconds
+  all the time, and judging by the speed of the moment let more run than the
+  limit allows. A magnet with no file list yet frees its slot after five
+  minutes too.
+- macOS allows an app 256 open files, and three busy torrents can use them all.
+  Audio first set up in that state stays broken until the app restarts, which
+  froze the player on its first frame. `file_limit.rs` raises the limit at
+  launch.
+- Files shared with Create a torrent are the user's own. The engine gets a
+  storage that can only read (`own_files.rs`), they aren't listed in the
+  Library, and each launch reads them again in full: the engine's saved state
+  would bring them back with a storage that writes.
+- `lookup` in `torrent.rs` asks the local network for a magnet, because
+  librqbit's own lookup only listens, and sharers announce every five minutes.
+- Prism keeps its own DHT file and takes any free port. librqbit's defaults are
+  shared by every program built on it, so a second one couldn't start.
+- Tests that need a free port check TCP and UDP (`free_port()`), and retry.
+
+**Adding and converting**
+
+- Smart mode settles how, never what: playlists still ask which videos, a
+  torrent on its own which files, and a link from outside Prism still needs an
+  OK. A video downloaded before asks too (`stores/smart-mode.ts`).
+- `applyAddOptions` (`stores/build-item.ts`) puts each add-time option only
+  where it means something. A per-item speed limit is read when the item
+  starts, and quiet hours keep the slower of the two.
+- `bulkEditPlan` (`stores/bulk-edit.ts`) runs each change through the reducer's
+  own guards, so the dialog can say "Applies to 2 of 5".
+- A preset never holds a clip, checksum or start time. `stores/presets.ts`
+  drops malformed ones, since backups carry them.
+- Audio quality is fixed per item when queued. Rust whitelists the names and
+  builds the yt-dlp arguments (`audio.rs`). Original is `-x` alone, which only
+  remuxes. The "Source" line describes the original track, not a chosen dub.
+- Convert keeps the original. A size limit sets the bitrates and, when they get
+  thin, the picture size; an attempt over the limit is redone lower, up to
+  three times. Dropped files can't be converted, as the webview hides their
+  paths.
+- The clipboard is read through the service, never `navigator.clipboard`: that
+  makes WebKit show its own "Paste" bubble, which crashed 2.10.0 on macOS 27.4.
+
+**Everything else**
+
+- A blocked cookie store (`cookies_blocked`, Safari without Full Disk Access)
+  is not a sign-in wall, and has its own code and button.
+- A subscription's pattern runs in Rust, so it can't hang. A broken one fails
+  the check before anything is marked seen, and a video the queue refuses stays
+  unseen.
+- Every deliberate Quit, and an update, asks the page to save and waits up to
+  1.5 s (`lifecycle::quit_now`, `lib/pending-saves.ts`). Logging out or
+  shutting down the computer ends Prism without asking.
+- `PublicOnlyResolver` lets through the one name the system's proxy variables
+  give, asked of the code reqwest itself uses. The filter stays on for the
+  rest, and a site can't redirect there.
+- The React Compiler lint rules are off: the code keeps refs on purpose, so
+  long-lived callbacks don't re-render the queue on every progress tick.
+- Crash reports come from an allowlist of Sentry integrations, and a test reads
+  what the real SDK would send.
+- The theme lives in `src/index.css`; there is no `tailwind.config.ts`.
+  Tailwind 4 needs Safari 16.4, hence macOS 13.3.
+- Keep the web demo's mock service out of `services/index.ts`: re-exporting it
+  there loads it in the desktop app.
+
+---
+
 ## Developing
 
 - **Checks:**
-  - `npx vitest run`
+  - `npx vitest run` (needs Node 22 or later, as CI has)
   - `npx tsc --noEmit -p tsconfig.app.json`
   - `npx eslint .`
   - in `src-tauri`: `cargo clippy --all-targets -- -D warnings` and `cargo test --lib`
@@ -525,8 +366,8 @@ What shipped is in git and in each release's notes.
 
 **Releases since 2.4:**
 
-- **2.11.0**: Smart mode, Create a torrent, magnets found on the local network,
-  the open-file limit (frozen player), the Paste button crash.
+- **2.11.0** (2026-12-26): Smart mode, Create a torrent, magnets found on the
+  local network, the open-file limit (frozen player), the Paste button crash.
 - **2.10.0** (2026-12-25): the download speed chart, copy link on every
   Library entry, Tauri 2.13, TypeScript 6, pgp 0.22.
 - **2.9.0** (2026-12-25): subscription title patterns and preview, refused
@@ -559,11 +400,9 @@ What shipped is in git and in each release's notes.
 - **2.4.0** (2026-11-05): play any file, the yt-dlp self-update fix,
   `defaultQuality`, the media mirror, Apple re-encode on macOS only.
 
-**Plans folded into the above.** The 2.4 hygiene list, player round 2 and the
-interface overhaul (its audit, target structure and stages) were checklists
-here until 2026-12-23. Every item shipped except those still under Next up.
-Their text is in this file's git history. The overhaul's standing rules are
-under [Interface rules](#interface-rules).
+**Finished checklists** are in this file's git history: the 2.4 hygiene list,
+player round 2 and the interface overhaul until 2026-12-23, and the 2.7 plan
+and the 2026-12-23 review until 2026-12-26 (`git show v2.11.0:ROADMAP.md`).
 
 **Older documents**, folded in on 2026-11-05, can be read at commit `d48d7b7`,
 e.g. `git show d48d7b7:docs/REVIEW-2026-09-28.md`:
