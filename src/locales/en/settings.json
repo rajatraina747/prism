@@ -228,7 +228,7 @@
     "target": "Target ratio",
     "targetNote": "Stop seeding once uploaded ÷ downloaded reaches this",
     "timeLimit": "Seed time limit",
-    "timeLimitNote": "Stop seeding after this long, whatever the ratio (0 = no limit)",
+    "timeLimitNote": "Stop after this much seeding, whatever the ratio. Time spent paused, or with Prism closed, doesn't count. 0 = no limit",
     "peers": "Finding peers",
     "trackers": "Extra trackers",
     "trackersNote": "Added to every torrent, one to a line, up to 32. They help when a magnet's own trackers are dead",
