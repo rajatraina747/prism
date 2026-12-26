@@ -25,8 +25,7 @@ interface SubscriptionActions {
   /** Add the feeds from a backup this machine doesn't already follow. */
   importSubscriptions: (subs: Subscription[]) => void;
   toggleSubscription: (id: string) => void;
-  setAudioOnly: (id: string, audioOnly: boolean) => void;
-  /** Change a subscription's own options: keyword rules, category, quality, folder. */
+  /** Change a subscription's own options: audio only, rules, category, quality, folder. */
   updateSubscription: (id: string, patch: Partial<Subscription>) => void;
   /** Check one subscription, several, or all enabled ones immediately. One
    * that is being checked already isn't checked again. */
@@ -302,10 +301,6 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
     setSubs(prev => prev.map(s => (s.id === id ? { ...s, enabled: !s.enabled } : s)));
   }, []);
 
-  const setAudioOnly = useCallback((id: string, audioOnly: boolean) => {
-    setSubs(prev => prev.map(s => (s.id === id ? { ...s, audioOnly } : s)));
-  }, []);
-
   const updateSubscription = useCallback((id: string, patch: Partial<Subscription>) => {
     // Deliberately a patch rather than another setter per field: the rules are
     // several small options and the list would only grow.
@@ -316,8 +311,8 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
 
   // Memoised: a new object every render re-rendered every consumer (P-9).
   const value = useMemo(
-    () => ({ items: subs, addSubscription, removeSubscription, restoreSubscription, importSubscriptions, toggleSubscription, setAudioOnly, updateSubscription, checkNow, checks, previewFeed, matchingTitles }),
-    [subs, addSubscription, removeSubscription, restoreSubscription, importSubscriptions, toggleSubscription, setAudioOnly, updateSubscription, checkNow, checks, previewFeed, matchingTitles],
+    () => ({ items: subs, addSubscription, removeSubscription, restoreSubscription, importSubscriptions, toggleSubscription, updateSubscription, checkNow, checks, previewFeed, matchingTitles }),
+    [subs, addSubscription, removeSubscription, restoreSubscription, importSubscriptions, toggleSubscription, updateSubscription, checkNow, checks, previewFeed, matchingTitles],
   );
   return (
     <SubscriptionsContext.Provider value={value}>

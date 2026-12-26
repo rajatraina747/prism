@@ -177,6 +177,12 @@ export function siteKey(urlOrHost: string): string | null {
   return host;
 }
 
+/** A web address the way it's said: without https://, www. or a last slash. */
+export function shortUrl(url: string): string {
+  const short = url.trim().replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
+  try { return decodeURI(short); } catch { return short; }
+}
+
 /** Canonical key for de-duplicating a source: a magnet's info-hash (so the same
  * torrent matches regardless of trackers/display-name), a YouTube video id (so
  * youtu.be/ID, watch?v=ID, and shorts/ID all match), else the trimmed URL. */

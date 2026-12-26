@@ -11,74 +11,130 @@ const channel = {
   seenUrls: [],
 };
 
-async function seed(page: Page, categories: unknown[] = []) {
-  await page.addInitScript(({ channel, categories }) => {
+async function seed(page: Page, { categories = [], subscriptions = [channel] }: { categories?: unknown[]; subscriptions?: unknown[] } = {}) {
+  await page.addInitScript(({ subscriptions, categories }) => {
     localStorage.setItem('prism_splash_seen', '1');
-    localStorage.setItem('prism_subscriptions', JSON.stringify([channel]));
+    if (!localStorage.getItem('prism_subscriptions')) localStorage.setItem('prism_subscriptions', JSON.stringify(subscriptions));
     localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false, categories }));
-  }, { channel, categories });
+  }, { subscriptions, categories });
   await page.goto('/subscriptions');
 }
 
+const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('prism_subscriptions') ?? '[]'));
+const options = (page: Page) => page.getByRole('button', { name: 'Options', exact: true });
+const rows = (page: Page) => page.getByRole('list', { name: 'Subscriptions' }).getByRole('listitem');
+
+test.describe('Subscribing', () => {
+  test('a new one goes on top, and the box is ready for the next', async ({ page }) => {
+    await seed(page);
+    const box = page.getByLabel('Channel, playlist or feed to subscribe to');
+    await box.fill('youtube.com/@gardening');
+    await box.press('Enter');
+    await expect(page.getByText('Reading its videos…')).toBeVisible();
+    await expect(rows(page)).toHaveCount(2);
+    await expect(rows(page).first()).toContainText('youtube.com/@gardening · Video · Checked just now');
+    await expect(box).toHaveValue('');
+    await expect(page.getByText('2 active')).toBeVisible();
+
+    await box.fill('youtube.com/@gardening');
+    await box.press('Enter');
+    await expect(page.getByRole('alert')).toHaveText("You're already subscribed to gardening");
+    await box.fill('my favourite channel');
+    await box.press('Enter');
+    await expect(page.getByRole('alert')).toContainText("That isn't a web address");
+    await expect(rows(page)).toHaveCount(2);
+  });
+
+  test('an unsubscribe can be undone, and it goes back where it was', async ({ page }) => {
+    await seed(page, { subscriptions: ['First', 'Second', 'Third'].map((title, i) => ({ ...channel, id: `c${i}`, title })) });
+    await page.getByRole('button', { name: 'More actions for Second' }).click();
+    await page.getByRole('menuitem', { name: 'Unsubscribe' }).click();
+    await expect(rows(page)).toHaveCount(2);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(rows(page)).toHaveText([/Third/, /Second/, /First/]);
+  });
+
+  test('how often to check is set right there', async ({ page }) => {
+    await seed(page);
+    await page.getByRole('button', { name: 'How often Prism checks: every 30 minutes' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'every hour' }).click();
+    await expect(page.getByRole('button', { name: 'How often Prism checks: every hour' })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('prism_settings')!).subscriptionCheckIntervalMinutes)).toBe(60);
+  });
+});
+
 test.describe('Subscription options', () => {
   test('quality and category are saved and shown on the row', async ({ page }) => {
-    await seed(page, [{ id: 'talks', name: 'Lectures', destination: '/media/lectures', filenameTemplate: '', domains: [], kinds: [] }]);
-    await page.getByRole('button', { name: 'Download options' }).click();
+    await seed(page, { categories: [{ id: 'talks', name: 'Lectures', destination: '/media/lectures', filenameTemplate: '', domains: [], kinds: [] }] });
+    await options(page).click();
+    await page.getByRole('button', { name: /^Quality/ }).click();
+    await page.getByRole('menuitemcheckbox', { name: '720p' }).click();
+    await page.getByRole('button', { name: /^Category/ }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Lectures' }).click();
 
-    await page.getByLabel('Quality').selectOption('720p');
-    await page.getByLabel('Category').selectOption('talks');
-
-    await expect(page.locator('span', { hasText: /^720p$/ })).toBeVisible();
-    await expect(page.locator('span', { hasText: /^Lectures$/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /media\/lectures/ })).toBeVisible();
-
-    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('prism_subscriptions') ?? '[]')[0]))
-      .toMatchObject({ quality: '720p', categoryId: 'talks' });
+    await expect(rows(page)).toContainText('youtube.com/@talks · Video · 720p · Lectures · Not checked yet');
+    await expect(page.getByRole('button', { name: 'Save to: /media/lectures' })).toBeVisible();
+    await expect.poll(async () => (await saved(page))[0]).toMatchObject({ quality: '720p', categoryId: 'talks' });
   });
 
   test('audio-only has no quality to choose', async ({ page }) => {
     await seed(page);
-    await page.getByRole('button', { name: 'Switch to audio-only downloads' }).click();
-    await page.getByRole('button', { name: 'Download options' }).click();
-    await expect(page.getByLabel('Quality')).toHaveCount(0);
+    await rows(page).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Switch to audio-only downloads' }).click();
+    await options(page).click();
+    await expect(page.getByRole('radio', { name: 'Audio only' })).toBeChecked();
+    await expect(page.getByRole('button', { name: /^Quality/ })).toHaveCount(0);
+  });
+
+  // "Checking…" beside the controls made what's open under the row narrower,
+  // and everything in it jumped.
+  test('stay where they are while it is checked', async ({ page }) => {
+    await seed(page);
+    await options(page).click();
+    const field = page.getByLabel('Only titles with');
+    const before = await field.boundingBox();
+    await page.getByRole('button', { name: 'Check now' }).click();
+    await expect(page.getByText('Checking…')).toBeVisible();
+    expect(await field.boundingBox()).toEqual(before);
+    await expect(rows(page)).toContainText('Checked just now');
+    expect(await field.boundingBox()).toEqual(before);
   });
 
   test('a disabled button says why', async ({ page }) => {
-    await seed(page);
-    await page.getByRole('button', { name: 'Subscribe', exact: true }).hover({ force: true });
-    await expect(page.getByRole('tooltip')).toHaveText('Paste a feed link first');
+    await seed(page, { subscriptions: [{ ...channel, enabled: false }] });
+    await page.getByRole('button', { name: 'Check all now' }).hover({ force: true });
+    await expect(page.getByRole('tooltip')).toHaveText("They're all paused");
   });
 });
 
 test('rules can be tried on the feed before anything is downloaded', async ({ page }) => {
-  await page.addInitScript((sub) => {
-    localStorage.setItem('prism_splash_seen', '1');
-    if (!localStorage.getItem('prism_subscriptions')) localStorage.setItem('prism_subscriptions', JSON.stringify([sub]));
-    localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false }));
-  }, { ...channel, type: 'rss', url: 'https://pod.example.com/feed.xml' }); // the demo's feed: Episode 1 to 5
-  await page.goto('/subscriptions');
-  await page.getByRole('button', { name: 'Download options' }).click();
+  // The demo's feed: Episode 1 to 5.
+  await seed(page, { subscriptions: [{ ...channel, type: 'rss', url: 'https://pod.example.com/feed.xml' }] });
+  await options(page).click();
   await page.getByRole('button', { name: 'Preview these rules' }).click();
   await expect(page.getByText(/^5 of the newest 5 videos pass/)).toBeVisible();
 
-  const pattern = page.getByLabel(/matching a pattern/);
+  const pattern = page.getByLabel('Title pattern');
   await pattern.fill('^episode [12]$');
   await pattern.press('Enter');
   await expect(page.getByText(/^2 of the newest 5 videos pass/)).toBeVisible();
-  await page.getByLabel('Never download titles containing').fill('episode 2');
-  await page.getByLabel('Never download titles containing').press('Enter');
+  await page.getByLabel('Never titles with').fill('episode 2');
+  await page.getByLabel('Never titles with').press('Enter');
   await expect(page.getByText(/^1 of the newest 5 videos pass/)).toBeVisible();
-  const rows = page.getByRole('list', { name: /Newest videos/ }).getByRole('listitem');
-  await expect(rows).toHaveText([/Would download/, /Has a word to avoid/, /Doesn't match/, /Doesn't match/, /Doesn't match/]);
+  const newest = page.getByRole('list', { name: /Newest videos/ }).getByRole('listitem');
+  await expect(newest).toHaveText([/Would download/, /Has a word to avoid/, /Doesn't match/, /Doesn't match/, /Doesn't match/]);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/rules.png` });
 
   // A broken one says so, and the last good one stays.
   await pattern.fill('(oops');
   await pattern.press('Enter');
   await expect(page.getByRole('alert')).toContainText('The previous pattern still applies');
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('prism_subscriptions')!)[0]);
-  expect(saved.titlePattern).toBe('^episode [12]$');
-  expect(saved.seenUrls).toEqual([]);
+  const [sub] = await saved(page);
+  expect(sub.titlePattern).toBe('^episode [12]$');
+  expect(sub.seenUrls).toEqual([]);
+  await pattern.press('Escape');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(pattern).toHaveValue('^episode [12]$');
   await page.goto('/');
   await expect(page.getByText('Nothing downloading')).toBeVisible();
 });
