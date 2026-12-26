@@ -21,7 +21,10 @@
 ---
 
 <p align="center">
-  <img src="docs/screenshots/app-dark.png" alt="Prism Downloads page with active and recent downloads" width="800" />
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/app-light.png" />
+    <img src="docs/screenshots/app-dark.png" alt="Prism Downloads page with active and recent downloads" width="800" />
+  </picture>
 </p>
 <p align="center">
   <img src="docs/screenshots/library-dark.png" alt="Prism Library poster grid" width="800" />
@@ -29,35 +32,45 @@
 
 ## Features
 
-- **Built-in player (macOS & Windows)** — Play any download inside Prism, or any audio or video file on your computer (⌘O, or drop it on the player), powered by embedded mpv: every codec and container, true HDR on HDR displays, multichannel audio, subtitle/audio track switching, resume where you left off. Previous/Next through a folder or playlist, frame step, screenshots and A-B loop. Plays files inside torrents while they're still downloading. On a Mac, open video and audio from Finder with Open With → Prism.
-- **Multi-format quality selection** — Choose between 4K, 1080p, 720p, or 480p — and the resolution you pick is what you get, with a warning if a site delivers less.
-- **BitTorrent downloads** — Paste a magnet link or `.torrent` file and download it in the same queue as your videos. Pick which files to grab, watch peers and share ratio live, and control seeding (stop at 100%, seed to ratio 1.0, or seed until you stop). UPnP port forwarding for peers behind a router; Quiet Hours throttles torrents too.
-- **Create a torrent** — Share a file or folder of your own: Add → Create a torrent… makes the `.torrent` and its magnet link, and shares it if you like. Prism only ever reads the files you share.
+### Download
+
 - **One place to add anything** — The Add button (⌘N / ⌘L from any page) takes video links, magnets, `.torrent` files and lists of links; or drop any of them anywhere in the window. Links opened from your browser ask before Prism fetches anything.
-- **Direct downloads** — Plain file links (disk images, archives, documents) download over several connections, resume after a pause or a crash, and can be checked against a SHA-256.
-- **Convert** — Turn a finished download, several at once, or any video or audio file you pick into MP4 (H.264 or HEVC), MP3, M4A or Opus. Shrink it to a picture size or a file size, or trim it. It uses your Mac's or PC's hardware encoder where there is one, and keeps the original.
-- **Plays on your iPhone** — On a Mac, the few downloads QuickTime, iMessage and iOS can't open (VP9/AV1, Opus) are re-encoded to H.264/AAC automatically (Settings → Downloads).
-- **Downloads page** — Add links, see your totals and recent downloads, and follow what's running, all on one page. True pause/resume (picks up partial files where they left off), cancel, retry, drag-to-reorder, full keyboard control. Configurable concurrent downloads and speed limits.
-- **Quiet hours** — Hold or throttle downloads during part of the day, with a banner saying until when; full speed the rest of the time.
-- **Self-updating engine** — Update the bundled yt-dlp from Settings when sites change, no app update needed.
-- **Batch downloads** — Paste multiple URLs at once or import entire playlists with per-video selection.
-- **Resilient by default** — Automatic retries with backoff on network failures, disk-space checks before starting, and failures that say what happened and offer the fix (sign-in walls → browser cookies, removed videos, geo locks, rate limits).
-- **Browser cookie support** — Use cookies from Safari, Chrome, Firefox, Edge, or Brave for sign-in-required and age-restricted videos. Prism checks whether the sign-in works, and opens the video in that browser when you need to sign in.
-- **Rich media files** — Thumbnails, metadata, and chapter markers embedded in downloads.
-- **SponsorBlock** — Optionally mark sponsor segments as chapters or cut them out entirely, using crowd-sourced data.
-- **Library** — A searchable poster grid of everything you've downloaded, with Play first and an Activity strip for your totals and download speed over time; stays fast with thousands of entries.
-- **Subscriptions** — Watch channels, playlists, and RSS/Atom feeds (podcasts, torrent feeds); new items are queued automatically on a configurable interval, with keyword rules.
-- **Clipboard auto-detect** — Copy a video URL, focus Prism, and get a one-click fetch prompt.
-- **Menu bar quick-add** — Tray icon with Paste & Download; drag a URL onto the window to fetch it.
-- **Audio your way** — Save audio only: the site's original audio untouched, MP3 at 128–320 kbps, M4A, or Opus. Prism shows what the source actually is, so you don't pay for a bigger file that sounds no better.
+- **The quality you pick** — Up to 4K, with a warning if a site delivers less.
+- **Audio your way** — The site's original audio untouched, MP3 at 128–320 kbps, M4A, or Opus. Prism shows what the source actually is, so you don't pay for a bigger file that sounds no better.
+- **Playlists and batches** — Paste several links at once, or pick the videos you want from a playlist.
 - **Smart mode** — Paste a link and it starts, in your usual quality or a preset. Playlists still ask which videos.
 - **Presets** — Save a set of download choices under a name, and pick it the next time you add something.
+- **Add-time options** — Hold a download, start it at a set time, give it its own speed limit or a when-finished action, clip a video or split it by chapter.
+- **Direct downloads** — Plain file links (disk images, archives, documents) download over several connections, resume after a pause or a crash, and can be checked against a SHA-256.
+- **Sign-in and age-restricted videos** — Use cookies from Safari, Chrome, Firefox, Edge, or Brave. Prism checks whether the sign-in works, and opens the video in that browser when you need to sign in.
+- **Subscriptions** — Watch channels, playlists, and RSS/Atom feeds (podcasts, torrent feeds). New items are queued automatically, filtered by keywords or a title pattern you can preview first.
+- **From your browser** — Extensions for Firefox and Chrome/Edge, or a bookmarklet. Copy a video link and Prism offers to fetch it; the menu bar icon has Paste & Download.
+
+### Torrents
+
+- **Magnets and `.torrent` files** — In the same queue as your videos. Pick which files to grab, watch peers and share ratio live, and stop seeding when it's done, at a ratio you set, or never.
+- **Create a torrent** — Share a file or folder of your own: Add → Create a torrent… makes the `.torrent` and its magnet link, and shares it if you like. Prism only ever reads the files you share. For people outside your home to connect, your router needs UPnP or a forwarded port.
+
+### Stay in control
+
+- **Downloads page** — Add links and follow what's running on one page. Pause, resume where it left off, retry, reorder by dragging, all from the keyboard if you like. Set how many run at once and how fast.
 - **Edit in bulk** — Select several downloads to retry the failed ones, or change their category, labels, start time or speed limit together.
-- **Add-time options** — Hold a download, start it at a set time, give it its own speed limit or a when-finished action, clip a video to part of it or split it by chapter, and check a file link against its SHA-256.
-- **Browser integration** — Extensions for Firefox and Chrome/Edge, and a bookmarklet for any browser, send a page or link to Prism via the `prism://` scheme.
-- **Dark and light themes** — Follows your system preference or set manually.
-- **Cross-platform** — Native desktop apps for macOS (Apple Silicon), Windows, and Linux, with signed auto-updates.
-- **Privacy-first** — All data stays on your machine. No accounts, no telemetry, no tracking. Crash reporting exists but is strictly opt-in (off by default) and contains no personal data or download history.
+- **Quiet hours** — Hold or throttle downloads, torrents included, during part of the day.
+- **Failures that say what to do** — Automatic retries on network trouble, a warning before the disk fills, and a fix offered for sign-in walls, full disks and unwritable folders.
+- **Self-updating engine** — Update the bundled yt-dlp from Settings when sites change, no app update needed.
+
+### Watch, keep and convert
+
+- **Built-in player (macOS & Windows)** — Play any download, or any audio or video file on your computer (⌘O, or drop it on the player), powered by embedded mpv: HDR on HDR displays, multichannel audio, subtitle and audio tracks, resume where you left off, Previous/Next through a folder or playlist, frame step, screenshots and A-B loop. Plays files inside torrents while they're still downloading. On a Mac, open video and audio from Finder with Open With → Prism.
+- **Library** — A searchable poster grid of everything you've downloaded, with your totals and download speed over time. Stays fast with thousands of entries, and helps you find files that have moved.
+- **Convert** — Turn finished downloads, or any video or audio file you pick, into MP4 (H.264 or HEVC), MP3, M4A or Opus. Shrink to a picture size or a file size, or trim. Uses your hardware encoder where there is one, and keeps the original.
+- **Plays on your iPhone** — On a Mac, the few downloads QuickTime, iMessage and iOS can't open (VP9/AV1, Opus) are re-encoded to H.264/AAC automatically (Settings → Downloads).
+- **Rich media files** — Thumbnails, metadata, and chapter markers embedded, and SponsorBlock to mark or cut sponsor segments.
+
+### Private by design
+
+- **Privacy-first** — All data stays on your machine. No accounts, no telemetry, no tracking. Crash reporting is off unless you turn it on, and contains no personal data or download history.
+- **Native apps** for macOS (Apple Silicon), Windows and Linux, with signed updates, in dark and light.
 
 See [ROADMAP.md](ROADMAP.md) for what's next, how releases work and the security model.
 
@@ -139,16 +152,20 @@ file picker. You can also just paste a magnet into the URL box any time.
 
 | Layer | Technology |
 |-------|-----------|
-| Frontend | React 19, TypeScript, Tailwind CSS, shadcn/ui |
+| Frontend | React 19, TypeScript 6, Tailwind CSS 4, shadcn/ui |
 | Desktop | Tauri v2 (Rust backend) |
 | Download Engines | yt-dlp + Deno (bundled) · librqbit (embedded BitTorrent) |
-| Build | Vite 5 |
+| Build | Vite 8 |
 
 ## Development
 
+You need Node 22 or later and Rust. Fetch the [bundled binaries](#bundled-binaries-yt-dlp-deno-libmpv)
+once before starting the desktop app. Setting up a Windows machine, the checks to run and the code's
+rules are in [ROADMAP.md → Developing](ROADMAP.md#developing).
+
 ```bash
 # Install dependencies
-npm install
+npm ci
 
 # Start web dev server (mock downloads)
 npm run dev
@@ -181,13 +198,7 @@ scripts/fetch-sidecars.sh macos --player   # also assembles the embedded player'
 CI uses the same script, so a release can never pick up an unverified "latest" build. To move to newer
 upstream releases, run `scripts/update-sidecars.sh`, review the lockfile diff, and commit.
 
-### Release checklist
-
-- `npm audit --omit=dev --audit-level=high` and `cargo audit` (in `src-tauri/`) are CI gates.
-- `RELEASE_NOTES.md` is the release body — update it *before* tagging.
-- The npm `@tauri-apps/api` and Rust `tauri` crate must be on the same minor.
-- After the release is published, bump the Homebrew cask in `rajatraina747/homebrew-prism`.
-- The full release steps and the updater signing key (backup, rotation) are in [ROADMAP.md → Releasing](ROADMAP.md#releasing).
+Releasing, and the updater signing key, are covered in [ROADMAP.md → Releasing](ROADMAP.md#releasing).
 
 ## Security
 
@@ -201,20 +212,24 @@ Settings → General → Updates. Problems in yt-dlp, librqbit, mpv or Tauri the
 ## Project Structure
 
 ```
-src/
-├── components/     # React components (layout, add, queue, library, media-details)
-├── hooks/          # Custom React hooks
-├── pages/          # Route page components (Queue is the Downloads home, Library, Player, Subscriptions, Settings, …)
-├── services/       # Service abstraction layer (mock + Tauri implementations)
-├── stores/         # State: queue reducer + providers (Queue, History, Settings, Subscriptions)
-├── types/          # TypeScript type definitions
-└── test/           # Test setup and utilities
+src/                # The interface (React)
+├── components/     # add, queue, library, media-details, convert, layout, common, ui
+├── pages/          # Queue (the Downloads page), Library, Player, Subscriptions, Settings, …
+├── stores/         # State and its rules: queue, history, settings, subscriptions, presets, …
+├── services/       # Talks to the desktop app, or to a mock in the web demo
+├── locales/en/     # Every piece of text
+└── hooks/ lib/ types/ test/
 
-src-tauri/
-├── src/            # Rust backend (commands, download manager, engine updater)
-├── binaries/       # Bundled Deno sidecar
-├── ytdlp/          # Bundled yt-dlp
-└── icons/          # App icons (macOS, Windows, iOS, Android)
+src-tauri/          # The desktop app (Rust)
+├── src/            # Queue, engines (yt-dlp, torrents, direct downloads), player, updater
+├── capabilities/   # Which commands each window may call
+├── vendor/         # Patched copy of the mpv plugin
+├── binaries/ ytdlp/ lib/   # Bundled Deno, yt-dlp and libmpv (fetched, not in git)
+└── icons/
+
+extension/          # Browser extension for Firefox, Chrome and Edge
+e2e/                # Browser tests against the web demo
+scripts/            # Bundled-binary pins, media toolchain, extension build, screenshots
 ```
 
 ## License

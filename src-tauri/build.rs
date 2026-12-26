@@ -4,7 +4,7 @@ fn main() {
     // libmpv from its own directory. Stage both into target/<profile>/lib so
     // `tauri dev` just works. Best-effort — a missing libmpv only disables
     // the in-app player, never the build. Bundled-app packaging is a separate
-    // step (ROADMAP → In-app player → Distribution).
+    // step (scripts/fetch-sidecars.sh --player and tauri.macos.conf.json).
     #[cfg(target_os = "macos")]
     stage_player_libs();
     export_bundled_ytdlp_version();
