@@ -56,6 +56,14 @@ pub fn own_files(item: &Item) -> bool {
     item.get(OWN_FILES).and_then(Value::as_bool).unwrap_or(false)
 }
 
+/// What a torrent uploaded in its earlier runs, for the engine to count on
+/// from. Starting at 0 instead reset the ratio on every launch, so "Seed to
+/// target ratio" uploaded more than the user allowed (2026-12-26). 0 for one
+/// that never ran.
+pub fn uploaded_before(item: &Item) -> u64 {
+    num(item, "uploadedBytes") as u64
+}
+
 pub fn source_url(item: &Item) -> &str {
     item.get("metadata")
         .and_then(|m| m.get("source"))
@@ -752,6 +760,32 @@ mod tests {
             i.insert(k, v);
         }
         i
+    }
+
+    // Regression (2026-12-26): a torrent's upload total started again at 0 on
+    // every launch.
+    #[test]
+    fn a_torrents_upload_total_carries_on_after_a_restart() {
+        let mut running = item("t", "seeding", json!({"kind": "torrent"}));
+        let (progress, seeding) = progress_fields(&json!({"uploaded_bytes": 2_100_000_000_u64, "ratio": 1.5, "seeding": true}));
+        assert!(apply_progress(&mut running, &progress, seeding));
+
+        let saved = slim_for_saving(&running).as_object().unwrap().clone();
+        let mut restored = [saved];
+        after_restart(&mut restored);
+        assert_eq!(status(&restored[0]), "queued");
+        assert_eq!(uploaded_before(&restored[0]), 2_100_000_000);
+
+        // The same torrent, retried, keeps its total too.
+        assert!(retry(&mut restored[0]));
+        assert_eq!(uploaded_before(&restored[0]), 2_100_000_000);
+    }
+
+    #[test]
+    fn a_torrent_added_afresh_starts_its_upload_total_at_zero() {
+        assert_eq!(uploaded_before(&item("t", "queued", json!({"kind": "torrent"}))), 0);
+        assert_eq!(uploaded_before(&item("t", "queued", json!({"uploadedBytes": null}))), 0);
+        assert_eq!(uploaded_before(&item("t", "queued", json!({"uploadedBytes": -5}))), 0);
     }
 
     // ── transitions (queue-reducer.test.ts) ──

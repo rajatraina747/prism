@@ -277,8 +277,9 @@ struct ActiveTorrent {
     /// Shares the user's own files (own_files.rs): never moved, flagged or
     /// deleted.
     users_files: bool,
-    /// Uploaded bytes from earlier live phases of this item (folded in on
-    /// every pause/reannounce/recheck, since librqbit's counter restarts).
+    /// Uploaded bytes from earlier runs and live phases of this item: starts
+    /// at the queue's saved total, and grows on every pause/reannounce/recheck,
+    /// since librqbit's counter restarts.
     uploaded_offset: u64,
     /// Previous per-peer counters, for speed differencing in `peers()`.
     peer_prev: HashMap<String, (u64, u64, Instant)>,
@@ -864,6 +865,8 @@ impl TorrentManager {
     /// Proxy, blocklist, UPnP, DHT etc. come from `cfg` (session-wide);
     /// `download_limit` (bytes/sec) caps this torrent alone. `users_files` is
     /// set when it shares the user's own file or folder (own_files.rs).
+    /// `uploaded_before` is what the item uploaded in earlier runs, so its
+    /// total and ratio carry on across restarts.
     #[allow(clippy::too_many_arguments)]
     pub fn start_torrent(
         &self,
@@ -876,6 +879,7 @@ impl TorrentManager {
         cfg: SessionConfig,
         download_limit: Option<u64>,
         users_files: Option<PathBuf>,
+        uploaded_before: u64,
     ) {
         // Taken now, before the task's first await: fetching a magnet's
         // metadata can take 45 s, and a stop in that time must be seen (B-5).
@@ -970,7 +974,7 @@ impl TorrentManager {
                     output_dir: output_dir.clone(),
                     own_dir: own_dir.clone(),
                     users_files,
-                    uploaded_offset: 0,
+                    uploaded_offset: uploaded_before,
                     peer_prev: HashMap::new(),
                     reannounce_requested: false,
                     recheck_requested: false,
@@ -992,10 +996,10 @@ impl TorrentManager {
             loop {
                 // Removal from the map is the cancel signal — exit without emitting
                 // completion; the reducer's cancel guard already won that race.
-                let (reannounce, recheck, uploaded_offset) = {
+                let (reannounce, recheck) = {
                     let mut map = active.lock().await;
                     let Some(entry) = map.get_mut(&id) else { return };
-                    let flags = (entry.reannounce_requested, entry.recheck_requested, entry.uploaded_offset);
+                    let flags = (entry.reannounce_requested, entry.recheck_requested);
                     entry.reannounce_requested = false;
                     entry.recheck_requested = false;
                     flags
@@ -1038,6 +1042,9 @@ impl TorrentManager {
                     }
                 }
 
+                // Read after the requests above, which bank the live counter: the
+                // total reported here is saved, and the next run starts from it.
+                let Some(uploaded_offset) = active.lock().await.get(&id).map(|e| e.uploaded_offset) else { return };
                 let stats = handle.stats();
 
                 // Once the size is known, refuse up front if what's left won't
