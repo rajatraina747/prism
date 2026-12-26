@@ -191,6 +191,8 @@ export interface PlaylistInfo {
   entries: PlaylistEntry[];
   /** YouTube's own RSS feed for this channel/playlist (fast to poll). */
   feedUrl?: string;
+  /** The channel's or podcast's own picture. */
+  picture?: string;
 }
 
 /** What a link turned out to be (Rust `lookup::inspect_url`): one video with
@@ -607,6 +609,9 @@ export interface Subscription {
   id: string;
   url: string;
   title: string;
+  /** Its own picture. Empty when it has none; absent until a full check has
+   * looked for one (subscriptions from before 2.12). */
+  picture?: string;
   /** How the feed is read. Absent means 'channel' — yt-dlp's flat playlist
    * dump, which is what every subscription before 2.0 was — so existing
    * subscriptions keep working untouched. 'rss' parses an RSS/Atom feed and

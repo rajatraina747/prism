@@ -103,7 +103,60 @@ pub(crate) fn inspected_from_json(doc: serde_json::Value, url: &str, keep_contai
         .filter_map(playlist_entry)
         .collect();
     let title = title.filter(|t| !t.trim().is_empty()).unwrap_or_else(|| format!("Playlist ({} videos)", entries.len()));
-    Ok(Inspected::Playlist { playlist: PlaylistInfo { title, entries, feed_url: None } })
+    Ok(Inspected::Playlist { playlist: PlaylistInfo { title, entries, feed_url: None, picture: None } })
+}
+
+/// The same document as a subscription reads it: everything in the list. For a
+/// channel that is all its tabs, since any of them can have something new.
+pub(crate) fn whole_list(doc: &serde_json::Value) -> PlaylistInfo {
+    let mut entries = Vec::new();
+    let mut feed_url = None;
+    collect_entries(doc, &mut entries, &mut feed_url);
+    if doc.get("entries").is_none() {
+        // Not a list: one video, which is all there is to follow.
+        entries.extend(serde_json::from_value::<YtDlpPlaylistEntry>(doc.clone()).ok().and_then(playlist_entry));
+    }
+    let text = |key: &str| doc.get(key).and_then(|v| v.as_str()).map(str::trim).filter(|t| !t.is_empty());
+    let title = match (text("title"), text("channel")) {
+        // The Videos tab by itself is still that channel.
+        (Some(title), Some(channel)) if title.strip_suffix(" - Videos") == Some(channel) => channel.to_string(),
+        (Some(title), _) => title.to_string(),
+        (None, _) => format!("Playlist ({} videos)", entries.len()),
+    };
+    PlaylistInfo { title, entries, feed_url, picture: list_picture(doc) }
+}
+
+/// Entries keep their own site's URLs (`entry_url`). A list of YouTube videos
+/// has an RSS feed, named by the id of the list they are in.
+fn collect_entries(list: &serde_json::Value, entries: &mut Vec<PlaylistEntry>, feed_url: &mut Option<String>) {
+    for value in list.get("entries").and_then(|e| e.as_array()).into_iter().flatten() {
+        if value.get("entries").is_some() {
+            collect_entries(value, entries, feed_url);
+            continue;
+        }
+        if feed_url.is_none() && value.get("ie_key").and_then(|k| k.as_str()) == Some("Youtube") {
+            *feed_url = list.get("id").and_then(|id| id.as_str()).and_then(crate::youtube_feed_url);
+        }
+        entries.extend(serde_json::from_value::<YtDlpPlaylistEntry>(value.clone()).ok().and_then(playlist_entry));
+    }
+}
+
+/// The picture that stands for a list: a channel's own, or a cover. Not the
+/// banner across a channel's page, which is a strip of nothing once it's cut
+/// to a square. yt-dlp lists the largest last.
+fn list_picture(doc: &serde_json::Value) -> Option<String> {
+    let pictures = doc.get("thumbnails")?.as_array()?;
+    let shape = |p: &serde_json::Value| Some(p.get("width")?.as_f64()? / p.get("height")?.as_f64()?);
+    let is_banner = |p: &serde_json::Value| p.get("id").and_then(|id| id.as_str()).is_some_and(|id| id.contains("banner"));
+    let url = pictures
+        .iter()
+        .rev()
+        .find(|p| shape(p) == Some(1.0))
+        .or_else(|| pictures.iter().rev().find(|p| shape(p).map_or(!is_banner(p), |s| s <= 2.0)))?
+        .get("url")?
+        .as_str()?;
+    // YouTube makes any size asked for, and the largest is 900 px across.
+    crate::rss::web_url(url).map(|u| u.replace("=s900-", "=s240-"))
 }
 
 /// How long a lookup's JSON stands in for a fresh extraction. The media URLs
@@ -297,5 +350,79 @@ mod tests {
             }
             other => panic!("expected a playlist, got {other:?}"),
         }
+    }
+
+    // As yt-dlp 2026.08.19 answers for a channel's front page.
+    fn channel() -> serde_json::Value {
+        json!({"_type": "playlist", "extractor_key": "YoutubeTab", "id": "@talks", "title": "Talks", "channel": "Talks",
+            "thumbnails": [
+                {"id": "0", "url": "https://yt3.example/wide=w2560-no-rj", "width": 2560, "height": 424},
+                {"id": "banner_uncropped", "url": "https://yt3.example/wide=s0"},
+                {"id": "7", "url": "https://yt3.example/face=s900-c-k-no-rj", "width": 900, "height": 900},
+                {"id": "avatar_uncropped", "url": "https://yt3.example/face=s0"}
+            ],
+            "entries": [
+                {"_type": "playlist", "id": "UCBR8-60-B28hp2BmDPdntcQ", "title": "Talks - Videos", "entries": [
+                    {"_type": "url", "ie_key": "Youtube", "url": "https://www.youtube.com/watch?v=a1", "title": "One", "live_status": "is_upcoming"}
+                ]},
+                {"_type": "playlist", "id": "UCBR8-60-B28hp2BmDPdntcQ", "title": "Talks - Shorts", "entries": [
+                    {"_type": "url", "ie_key": "Youtube", "url": "https://www.youtube.com/shorts/b2", "title": "Two"}
+                ]}
+            ]})
+    }
+
+    #[test]
+    fn a_subscription_takes_all_of_a_channels_tabs() {
+        let list = whole_list(&channel());
+        assert_eq!(list.title, "Talks");
+        assert_eq!(list.entries.iter().map(|e| e.title.as_str()).collect::<Vec<_>>(), ["One", "Two"]);
+        assert_eq!(list.entries[0].live_status.as_deref(), Some("is_upcoming"));
+        assert_eq!(list.feed_url.as_deref(), Some("https://www.youtube.com/feeds/videos.xml?channel_id=UCBR8-60-B28hp2BmDPdntcQ"));
+        assert_eq!(
+            crate::youtube_feed_url("PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf").as_deref(),
+            Some("https://www.youtube.com/feeds/videos.xml?playlist_id=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf")
+        );
+        assert_eq!(crate::youtube_feed_url("x&y=1"), None);
+    }
+
+    #[test]
+    fn a_channel_is_shown_by_its_own_picture_not_its_banner() {
+        let mut doc = channel();
+        assert_eq!(whole_list(&doc).picture.as_deref(), Some("https://yt3.example/face=s240-c-k-no-rj"));
+        // A playlist only has its first video's.
+        doc["thumbnails"] = json!([{"url": "https://i.example/s.jpg", "width": 168, "height": 94}, {"url": "https://i.example/m.jpg", "width": 336, "height": 188}]);
+        assert_eq!(whole_list(&doc).picture.as_deref(), Some("https://i.example/m.jpg"));
+        for none in [json!([]), json!(null), json!([channel()["thumbnails"][0], channel()["thumbnails"][1]]), json!([{"url": "file:///etc/hosts"}])] {
+            doc["thumbnails"] = none;
+            assert_eq!(whole_list(&doc).picture, None, "{}", doc["thumbnails"]);
+        }
+    }
+
+    #[test]
+    fn the_videos_tab_is_still_named_after_its_channel() {
+        let tab = |title: &str| whole_list(&json!({"title": title, "channel": "Talks", "entries": []})).title;
+        assert_eq!(tab("Talks - Videos"), "Talks");
+        assert_eq!(tab("Talks - Shorts"), "Talks - Shorts");
+        assert_eq!(tab("Road trip"), "Road trip");
+        assert_eq!(tab(" "), "Playlist (0 videos)");
+    }
+
+    #[test]
+    fn a_mixed_list_keeps_its_entries_own_sites() {
+        let list = whole_list(&json!({"title": "Talks 2026", "entries": [
+            {"_type": "url", "ie_key": "Vimeo", "url": "https://vimeo.com/22", "title": "Two"},
+            {"_type": "url", "ie_key": "Dailymotion", "url": "x9", "title": "No URL"},
+            null
+        ]}));
+        assert_eq!(list.feed_url, None, "no YouTube video in it");
+        assert_eq!(list.entries.iter().map(|e| e.url.as_str()).collect::<Vec<_>>(), ["https://vimeo.com/22"]);
+    }
+
+    #[test]
+    fn one_video_is_a_list_of_one() {
+        let list = whole_list(&json!({"id": "1", "title": "Clip", "webpage_url": "https://vimeo.com/1", "formats": []}));
+        assert_eq!((list.title.as_str(), list.entries.len()), ("Clip", 1));
+        assert_eq!(list.entries[0].url, "https://vimeo.com/1");
+        assert!(whole_list(&json!(null)).entries.is_empty());
     }
 }

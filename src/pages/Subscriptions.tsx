@@ -289,19 +289,21 @@ function formatRelative(iso?: string): string {
 }
 
 export default function Subscriptions() {
-  const { items, addSubscription, removeSubscription, restoreSubscription, toggleSubscription, setAudioOnly, updateSubscription, checkNow, checking } = useSubscriptions();
+  const { items, addSubscription, removeSubscription, restoreSubscription, toggleSubscription, setAudioOnly, updateSubscription, checkNow, checks } = useSubscriptions();
+  const checking = checks.size > 0;
   const { preferences } = useSettings();
   // Which row has its options open, if any — one at a time keeps the list tidy.
   const [editingOptions, setEditingOptions] = useState<string | null>(null);
 
   // Per-item destructive action → undo toast rather than a confirm dialog.
   const unsubscribeWithUndo = useCallback((sub: (typeof items)[number]) => {
+    const at = items.indexOf(sub);
     removeSubscription(sub.id);
     toast(t('subscriptions.unsubscribed', { title: sub.title }), {
-      action: { label: t('subscriptions.page.undo'), onClick: () => restoreSubscription(sub) },
+      action: { label: t('subscriptions.page.undo'), onClick: () => restoreSubscription(sub, at) },
       duration: 6000,
     });
-  }, [removeSubscription, restoreSubscription]);
+  }, [items, removeSubscription, restoreSubscription]);
   const [url, setUrl] = useState('');
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);

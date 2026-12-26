@@ -144,6 +144,9 @@ pub struct PlaylistInfo {
     /// is new before running yt-dlp.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub feed_url: Option<String>,
+    /// The channel's or podcast's own picture.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub picture: Option<String>,
 }
 
 /// The RSS feed YouTube publishes for a channel (`UC…`) or playlist id.
@@ -472,12 +475,9 @@ pub(crate) fn metadata_from_info(info: YtDlpInfo, url: &str, keep_container: boo
 
 #[tauri::command]
 async fn parse_playlist(app: AppHandle, url: String, limit: Option<u32>) -> Result<PlaylistInfo, errors::PrismError> {
-    let mut playlist_args: Vec<String> = vec![
-        "--flat-playlist".into(),
-        "--dump-json".into(),
-        "--no-download".into(),
-        "--no-warnings".into(),
-    ];
+    // One document for the whole list, rather than a line per video: only it
+    // has the channel's picture and its plain name.
+    let mut playlist_args: Vec<String> = vec!["-J".into(), "--flat-playlist".into(), "--no-warnings".into()];
     // Subscription polls only need the newest entries, not a channel's whole
     // catalog — feeds are newest-first, so a window off the top is enough.
     if let Some(n) = limit.filter(|n| *n > 0) {
@@ -504,45 +504,13 @@ async fn parse_playlist(app: AppHandle, url: String, limit: Option<u32>) -> Resu
         return Err(errors::classify_output(&stderr));
     }
 
-    let stdout = String::from_utf8_lossy(&stdout);
-    let lines: Vec<&str> = stdout.lines().filter(|l| !l.trim().is_empty()).collect();
-
-    if lines.is_empty() {
+    let doc: serde_json::Value =
+        serde_json::from_slice(&stdout).map_err(|e| format!("Failed to parse yt-dlp output: {e}"))?;
+    let list = lookup::whole_list(&doc);
+    if list.entries.is_empty() {
         return Err("No playlist entries found".into());
     }
-
-    Ok(playlist_from_lines(&lines))
-}
-
-/// A flat `--dump-json` list (one entry per line) as the subscription code
-/// reads it. Entries keep their own site's URLs (`lookup::entry_url`), and the
-/// title is the list's own, which yt-dlp repeats on every line.
-fn playlist_from_lines(lines: &[&str]) -> PlaylistInfo {
-    let mut title: Option<String> = None;
-    let mut feed_url: Option<String> = None;
-    let mut entries = Vec::new();
-    for line in lines {
-        let Ok(value) = serde_json::from_str::<serde_json::Value>(line) else { continue };
-        if feed_url.is_none() && value.get("ie_key").and_then(|k| k.as_str()) == Some("Youtube") {
-            feed_url = value.get("playlist_id").and_then(|p| p.as_str()).and_then(youtube_feed_url);
-        }
-        if title.is_none() {
-            title = ["playlist_title", "playlist"]
-                .iter()
-                .find_map(|k| value.get(*k).and_then(|t| t.as_str()))
-                .map(str::trim)
-                .filter(|t| !t.is_empty())
-                .map(str::to_string);
-        }
-        if let Some(entry) = serde_json::from_value::<YtDlpPlaylistEntry>(value).ok().and_then(lookup::playlist_entry) {
-            entries.push(entry);
-        }
-    }
-    let title = title.unwrap_or_else(|| match entries.as_slice() {
-        [only] => only.title.clone(),
-        _ => format!("Playlist ({} videos)", entries.len()),
-    });
-    PlaylistInfo { title, entries, feed_url }
+    Ok(list)
 }
 
 #[tauri::command]
@@ -3014,34 +2982,6 @@ mod tests {
         assert_eq!(picker_title(Some("anything else")), picker_title(None));
     }
 
-    // As yt-dlp 2026.08.19 prints a channel's Videos tab.
-    #[test]
-    fn a_youtube_list_knows_its_rss_feed() {
-        let lines = [r#"{"ie_key":"Youtube","url":"https://www.youtube.com/watch?v=a1","title":"A","playlist_id":"UCBR8-60-B28hp2BmDPdntcQ","live_status":"is_upcoming"}"#];
-        let list = super::playlist_from_lines(&lines);
-        assert_eq!(list.feed_url.as_deref(), Some("https://www.youtube.com/feeds/videos.xml?channel_id=UCBR8-60-B28hp2BmDPdntcQ"));
-        assert_eq!(list.entries[0].live_status.as_deref(), Some("is_upcoming"));
-        assert_eq!(
-            super::youtube_feed_url("PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf").as_deref(),
-            Some("https://www.youtube.com/feeds/videos.xml?playlist_id=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf")
-        );
-        assert_eq!(super::youtube_feed_url("x&y=1"), None);
-    }
-
-    #[test]
-    fn flat_list_lines_keep_their_title_and_their_sites() {
-        let lines = [
-            r#"{"_type":"url","ie_key":"Youtube","url":"https://www.youtube.com/watch?v=a1","title":"One","playlist_title":"Talks 2026"}"#,
-            r#"{"_type":"url","ie_key":"Vimeo","url":"https://vimeo.com/22","title":"Two","playlist_title":"Talks 2026"}"#,
-            r#"{"_type":"url","ie_key":"Dailymotion","url":"x9","title":"No URL"}"#,
-            "not json",
-        ];
-        let list = super::playlist_from_lines(&lines);
-        assert_eq!(list.title, "Talks 2026");
-        assert_eq!(list.feed_url, None, "no playlist_id on these lines");
-        let urls: Vec<&str> = list.entries.iter().map(|e| e.url.as_str()).collect();
-        assert_eq!(urls, ["https://www.youtube.com/watch?v=a1", "https://vimeo.com/22"]);
-    }
     #[test]
     fn partial_bytes_counts_this_downloads_parts_only() {
         let dir = std::env::temp_dir().join(format!("prism-partial-{}", std::process::id()));

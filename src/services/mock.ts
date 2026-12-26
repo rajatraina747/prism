@@ -96,7 +96,10 @@ export class MockPrismService implements IPrismService {
       duration: 120 + Math.floor(Math.random() * 3600),
       thumbnail: `https://picsum.photos/seed/${generateId()}/320/180`,
     }));
-    return { title: `Mock Playlist (${count} videos)`, entries };
+    const channel = url.match(/\/@([\w.-]+)/)?.[1];
+    return channel
+      ? { title: channel, entries, picture: `https://picsum.photos/seed/${channel}/240/240` }
+      : { title: `Mock Playlist (${count} videos)`, entries };
   }
 
   async parseTorrent(_magnet: string, _dest: string): Promise<TorrentFileEntry[]> {
