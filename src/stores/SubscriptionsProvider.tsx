@@ -223,8 +223,11 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
   // seconds after each edit (REVIEW 2026-09-28 P-10).
   const runCheckRef = useRef(runCheck);
   runCheckRef.current = runCheck;
+  // Whether there are any, not how many: with the count here, each one added,
+  // removed or put back had all of them checked again fifteen seconds later.
+  const followsAny = subs.length > 0;
   useEffect(() => {
-    if (subs.length === 0) return;
+    if (!followsAny) return;
     const intervalMs = Math.max(5, preferences.subscriptionCheckIntervalMinutes) * 60_000;
     const startup = setTimeout(() => runCheckRef.current(), 15_000);
     const interval = setInterval(() => runCheckRef.current(), intervalMs);
@@ -232,7 +235,7 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
       clearTimeout(startup);
       clearInterval(interval);
     };
-  }, [subs.length, preferences.subscriptionCheckIntervalMinutes]);
+  }, [followsAny, preferences.subscriptionCheckIntervalMinutes]);
 
   const addSubscription = useCallback(async (url: string): Promise<Subscription> => {
     const refuseTwin = (isTwin: (s: Subscription) => boolean) => {
@@ -262,13 +265,15 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
     // The same channel under another address (a share link, its Videos tab)
     // has the same RSS feed and the same name.
     refuseTwin(s => !!feed.feedUrl && s.feedUrl === feed.feedUrl && betterTitle(s.title, feed.title) === feed.title);
+    const now = new Date().toISOString();
     const sub: Subscription = {
       id: generateId(),
       url,
       type,
       title: feed.title,
       picture: feed.picture ?? '',
-      addedAt: new Date().toISOString(),
+      addedAt: now,
+      lastCheckedAt: now,
       enabled: true,
       audioOnly: false,
       seenUrls: feed.entries.map(e => e.url),

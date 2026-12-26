@@ -25,7 +25,7 @@ vi.mock('@/stores/AppProvider', () => ({ useQueueActions: () => actions, useSett
 
 const wrapper = ({ children }: { children: ReactNode }) => <SubscriptionsProvider>{children}</SubscriptionsProvider>;
 
-beforeEach(() => { vi.clearAllMocks(); saved = [sub]; });
+beforeEach(() => { vi.useRealTimers(); vi.clearAllMocks(); saved = [sub]; });
 
 describe('a subscription check', () => {
 
@@ -182,6 +182,24 @@ describe('subscribing', () => {
     service.parsePlaylist.mockResolvedValue({ title: 'Talks - Shorts', entries: [], feedUrl: sub.feedUrl, picture: 'https://pictures.example/talks.jpg' });
     await act(async () => { await result.current.addSubscription('https://www.youtube.com/@whatabout/shorts'); });
     expect(result.current.items[1]).toMatchObject({ title: 'Talks - Shorts', picture: 'https://pictures.example/talks.jpg' });
+  });
+
+  it('counts as a check of that one, and leaves the others to theirs', async () => {
+    vi.useFakeTimers();
+    saved = [{ ...sub, feedUrl: undefined }];
+    service.parsePlaylist.mockResolvedValue({ title: 'T', entries: [] });
+    const { result } = renderHook(() => useSubscriptions(), { wrapper });
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(service.parsePlaylist).toHaveBeenCalledTimes(1);
+
+    await act(async () => { await result.current.addSubscription('https://video.example/talks'); });
+    expect(service.parsePlaylist).toHaveBeenCalledTimes(2);
+    expect(result.current.items[1].lastCheckedAt).toBe(new Date().toISOString());
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(service.parsePlaylist).toHaveBeenCalledTimes(2);
+
+    await act(() => vi.advanceTimersByTimeAsync(DEFAULT_PREFERENCES.subscriptionCheckIntervalMinutes * 60_000));
+    expect(service.parsePlaylist).toHaveBeenCalledTimes(4);
   });
 
   it('an undone unsubscribe goes back where it was', () => {
