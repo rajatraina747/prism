@@ -7,6 +7,9 @@ import { useService } from '@/services/ServiceProvider';
 import { t } from '@/i18n';
 
 interface UrlInputProps {
+  /** What it's for, in words. Downloads' own when left out; a link dropped
+   * anywhere in the window is a download, so only that one lights up for it. */
+  words?: { label: string; placeholder: string; submit: string; busy: string };
   onSubmit: (url: string) => void;
   onBatchSubmit?: (urls: string[]) => void;
   isLoading?: boolean;
@@ -31,7 +34,7 @@ function extractUrls(text: string): string[] {
     .filter(line => line.length > 4 && /^(https?:\/\/|magnet:\?)/i.test(line));
 }
 
-export function UrlInput({ onSubmit, onBatchSubmit, isLoading, progress, error, errorHint, errorActions, onErrorClear, clearSignal }: UrlInputProps) {
+export function UrlInput({ words, onSubmit, onBatchSubmit, isLoading, progress, error, errorHint, errorActions, onErrorClear, clearSignal }: UrlInputProps) {
   const service = useService();
   const [url, setUrl] = useState('');
   const [isDragOver, setIsDragOver] = useState(false);
@@ -105,7 +108,7 @@ export function UrlInput({ onSubmit, onBatchSubmit, isLoading, progress, error, 
           'relative flex h-11 items-center gap-1.5 overflow-hidden rounded-lg border bg-input pl-4 pr-2 transition-colors focus-within:border-ring',
           isDragOver ? 'border-ring' : error && 'border-destructive',
         )}
-        onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
+        onDragOver={(e) => { e.preventDefault(); setIsDragOver(!words); }}
         onDragLeave={() => setIsDragOver(false)}
         onDrop={handleDrop}
       >
@@ -116,17 +119,17 @@ export function UrlInput({ onSubmit, onBatchSubmit, isLoading, progress, error, 
           onChange={(e) => { setUrl(e.target.value); if (error) onErrorClear?.(); }}
           onKeyDown={handleKeyDown}
           onPaste={handleInputPaste}
-          aria-label={t('add.url.label')}
-          placeholder={isDragOver ? t('add.dropHint') : t('add.url.placeholder')}
+          aria-label={words?.label ?? t('add.url.label')}
+          placeholder={isDragOver ? t('add.dropHint') : words?.placeholder ?? t('add.url.placeholder')}
           className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-hidden"
           disabled={isLoading}
         />
         {isLoading ? (
-          <span role="status" className="px-2 text-sm text-muted-foreground">{t('add.url.parsing')}</span>
+          <span role="status" className="px-2 text-sm text-muted-foreground">{words?.busy ?? t('add.url.parsing')}</span>
         ) : url.trim() ? (
           <>
             <Button variant="quiet" size="icon" aria-label={t('add.url.clear')} title={t('add.url.clear')} onClick={() => { setUrl(''); onErrorClear?.(); inputRef.current?.focus(); }}><X /></Button>
-            <Button variant="primary" onClick={handleSubmit}>{t('add.url.fetch')}</Button>
+            <Button variant="primary" onClick={handleSubmit}>{words?.submit ?? t('add.url.fetch')}</Button>
           </>
         ) : (
           <Button onClick={handlePaste}><ClipboardPaste /> {t('add.paste')}</Button>

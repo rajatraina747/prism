@@ -207,12 +207,14 @@ export function entryToDownloadItem(
 }
 
 /** The name to show for a feed. Lists without a title were called
- * "Playlist (286 videos)", and a subscription kept that for good; the first
- * check that learns the real name replaces it. Any other name stays. */
+ * "Playlist (286 videos)", and channels after their first tab ("Talks -
+ * Videos"), and a subscription kept that for good; the first check that learns
+ * the real name replaces it. Any other name stays. */
 export function betterTitle(current: string, found: string | undefined): string {
   const placeholder = /^Playlist \(\d+ videos\)$/;
   const name = found?.trim();
-  return name && placeholder.test(current) && !placeholder.test(name) ? name : current;
+  if (!name || placeholder.test(name)) return current;
+  return placeholder.test(current) || current === `${name} - Videos` ? name : current;
 }
 
 /** Which fetcher to try first for a feed URL.

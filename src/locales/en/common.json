@@ -14,6 +14,7 @@
   "retry": "Retry",
   "change": "Change",
   "separator": " · ",
+  "chosen": "{{label}}: {{value}}",
   "notFound": {
     "code": "404",
     "title": "Oops! Page not found",

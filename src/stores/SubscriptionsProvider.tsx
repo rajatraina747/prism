@@ -11,22 +11,27 @@ import { errorText } from '@/services/errors';
 import { toast } from 'sonner';
 import { t } from '@/i18n';
 
+/** Where a check that was asked for has got to. */
+type CheckState = 'waiting' | 'checking';
+
 interface SubscriptionActions {
   items: Subscription[];
   /** Parse the feed, seed seenUrls (only videos published after subscribing
    * are downloaded), and save. Throws if the URL can't be parsed as a feed. */
   addSubscription: (url: string) => Promise<Subscription>;
   removeSubscription: (id: string) => void;
-  restoreSubscription: (sub: Subscription) => void;
+  /** Put one back unchanged, where it was in the list. */
+  restoreSubscription: (sub: Subscription, at: number) => void;
   /** Add the feeds from a backup this machine doesn't already follow. */
   importSubscriptions: (subs: Subscription[]) => void;
   toggleSubscription: (id: string) => void;
-  setAudioOnly: (id: string, audioOnly: boolean) => void;
-  /** Change a subscription's own options: keyword rules, category, quality, folder. */
+  /** Change a subscription's own options: audio only, rules, category, quality, folder. */
   updateSubscription: (id: string, patch: Partial<Subscription>) => void;
-  /** Check one subscription, several, or all enabled ones immediately. */
+  /** Check one subscription, several, or all enabled ones immediately. One
+   * that is being checked already isn't checked again. */
   checkNow: (ids?: string | readonly string[]) => Promise<void>;
-  checking: boolean;
+  /** The ones being checked now, by id. */
+  checks: ReadonlyMap<string, CheckState>;
   /** The feed's newest videos, for trying rules on. Queues nothing and marks
    * nothing seen. */
   previewFeed: (sub: Subscription) => Promise<PlaylistEntry[]>;
@@ -56,10 +61,16 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
   const { preferences } = useSettings();
 
   const [subs, setSubs] = useState<Subscription[]>(() => service.persistence.loadSubscriptions());
-  const [checking, setChecking] = useState(false);
-  // Serializes checks: the interval tick, manual checkNow, and startup check
-  // must not overlap or a slow feed would double-enqueue its new entries.
-  const checkingRef = useRef(false);
+  // No subscription is checked twice at once: the interval, the check at
+  // startup and one by hand would each queue the same new entries.
+  const checksRef = useRef(new Map<string, CheckState>());
+  const [checks, setChecks] = useState<ReadonlyMap<string, CheckState>>(checksRef.current);
+  const markCheck = useCallback((id: string, state?: CheckState) => {
+    if (state) checksRef.current.set(id, state);
+    else checksRef.current.delete(id);
+    setChecks(new Map(checksRef.current));
+  }, []);
+  const [limitChecks] = useState(() => createLimiter(PARALLEL_CHECKS));
   // Live snapshots so the long-lived interval never works from stale closures.
   const subsRef = useRef(subs);
   subsRef.current = subs;
@@ -89,112 +100,120 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
     [fetchFeed],
   );
 
-  const runCheck = useCallback(async (only?: string | readonly string[]) => {
-    if (checkingRef.current) return;
-    checkingRef.current = true;
-    setChecking(true);
+  /** `inFull`: without the shortcut, as a check of one by hand always is. */
+  const checkOne = useCallback(async (id: string, inFull: boolean) => {
+    const latest = () => subsRef.current.find(s => s.id === id);
+    let sub = latest();
+    if (!sub) return;
+    const checkedAt = new Date().toISOString();
     try {
-      const targets = subsRef.current.filter(s => (only ? (typeof only === 'string' ? s.id === only : only.includes(s.id)) : s.enabled));
-      const limit = createLimiter(PARALLEL_CHECKS);
-      const checkOne = async (sub: Subscription) => {
-        const checkedAt = new Date().toISOString();
+      // YouTube's own RSS feed first: it answers in a fraction of a
+      // second, and when it shows nothing new the yt-dlp run is skipped.
+      let feedIds: string[] | undefined;
+      let feedTitle: string | undefined;
+      if (sub.feedUrl && (sub.type ?? 'channel') === 'channel') {
         try {
-          // YouTube's own RSS feed first: it answers in a fraction of a
-          // second, and when it shows nothing new the yt-dlp run is skipped.
-          // A check by hand always runs in full.
-          let feedIds: string[] | undefined;
-          let feedTitle: string | undefined;
-          if (sub.feedUrl && (sub.type ?? 'channel') === 'channel') {
-            try {
-              const rss = await service.fetchRss(sub.feedUrl, POLL_WINDOW);
-              feedTitle = rss.title;
-              // Now, not with the full check: that one may fail.
-              if (betterTitle(sub.title, feedTitle) !== sub.title) {
-                setSubs(prev => prev.map(s => (s.id === sub.id ? { ...s, title: betterTitle(s.title, feedTitle) } : s)));
-              }
-              if (!only && feedShowsNothingNew(sub, rss.entries, new Date())) {
-                setSubs(prev => prev.map(s => (s.id === sub.id ? { ...s, lastCheckedAt: checkedAt, lastError: undefined, lastErrorCode: undefined } : s)));
-                return;
-              }
-              feedIds = rss.entries.map(e => youtubeVideoId(e.url)).filter((id): id is string => id !== null);
-            } catch {
-              // The feed is only a shortcut; the full check still runs.
-            }
+          const rss = await service.fetchRss(sub.feedUrl, POLL_WINDOW);
+          feedTitle = rss.title;
+          // Now, not with the full check: that one may fail.
+          if (betterTitle(sub.title, feedTitle) !== sub.title) {
+            setSubs(prev => prev.map(s => (s.id === id ? { ...s, title: betterTitle(s.title, feedTitle) } : s)));
           }
-          const feed = await fetchFeed(sub.type ?? 'channel', sub.url);
-          // A broken pattern (from an edited backup, say) fails the check here,
-          // before anything is marked seen.
-          const diff = diffFeed(sub, feed.entries, await matchingTitles(sub.titlePattern, feed.entries));
-          const { pendingUrls } = diff;
-          // Refused entries still count as seen, so they aren't reconsidered
-          // on every poll.
-          const refused = diff.newEntries.filter(e => !feedEntryAllowed(e.url));
-          if (refused.length > 0) {
-            diagnostics.log('warn', `Subscription "${sub.title}": skipped ${refused.length} link(s) to a local or private address`);
+          // The RSS feed has no picture, so one that was never looked for
+          // takes a full check.
+          if (!inFull && sub.picture !== undefined && feedShowsNothingNew(sub, rss.entries, new Date())) {
+            setSubs(prev => prev.map(s => (s.id === id ? { ...s, lastCheckedAt: checkedAt, lastError: undefined, lastErrorCode: undefined } : s)));
+            return;
           }
-          const newEntries = diff.newEntries.filter(e => feedEntryAllowed(e.url));
-          // What the queue turned down (a folder Prism may not write to) stays
-          // unseen, so the next check tries it again.
-          const turnedDown = new Set<string>();
-          let addError: ReturnType<typeof errorText> | undefined;
-          for (const entry of newEntries) {
-            try {
-              await tryAddToQueue(entryToDownloadItem(entry, sub, prefsRef.current));
-            } catch (e) {
-              turnedDown.add(entry.url);
-              addError ??= errorText(e);
-            }
-          }
-          const seenUrls = diff.seenUrls.filter(u => !turnedDown.has(u));
-          const queued = newEntries.length - turnedDown.size;
-          if (addError) {
-            diagnostics.log('warn', `Subscription "${sub.title}": ${turnedDown.size} new video(s) couldn't be queued`, { error: addError.message });
-          }
-          if (queued > 0) {
-            diagnostics.log('info', `Subscription "${sub.title}": queued ${queued} new video(s)`);
-            if (prefsRef.current.notificationsEnabled) {
-              toast(t('subscriptions.queued', { title: sub.title, count: queued }));
-            }
-          }
-          if (pendingUrls.length > 0) {
-            diagnostics.log('info', `Subscription "${sub.title}": ${pendingUrls.length} premiere(s) or live stream(s) waiting to air`);
-          }
-          setSubs(prev => prev.map(s =>
-            s.id === sub.id
-              ? {
-                  ...s,
-                  seenUrls,
-                  pendingUrls,
-                  lastCheckedAt: checkedAt,
-                  // Absent, the next check is a full one: the quick look at the
-                  // RSS feed would call these videos known and skip them.
-                  lastFullCheckAt: addError ? undefined : checkedAt,
-                  lastError: addError?.message,
-                  // The queue refuses an item over its folder; its reasons
-                  // are plain text without a code.
-                  lastErrorCode: addError && (addError.engineCode ?? 'permission'),
-                  title: betterTitle(s.title, feedTitle ?? feed.title),
-                  feedUrl: s.feedUrl ?? feed.feedUrl,
-                  feedIds: feedIds ?? s.feedIds,
-                }
-              : s
-          ));
-        } catch (e) {
-          // Rust rejects with its own error object, neither a string nor an
-          // Error: every reason was shown as "Check failed".
-          const { message, engineCode } = errorText(e, t('subscriptions.checkFailed'));
-          diagnostics.log('warn', `Subscription check failed: ${sub.title}`, { error: message });
-          setSubs(prev => prev.map(s =>
-            s.id === sub.id ? { ...s, lastCheckedAt: checkedAt, lastError: message, lastErrorCode: engineCode } : s
-          ));
+          feedIds = rss.entries.map(e => youtubeVideoId(e.url)).filter((id): id is string => id !== null);
+        } catch {
+          // The feed is only a shortcut; the full check still runs.
         }
-      };
-      await Promise.all(targets.map(sub => limit(() => checkOne(sub))));
-    } finally {
-      checkingRef.current = false;
-      setChecking(false);
+      }
+      const feed = await fetchFeed(sub.type ?? 'channel', sub.url);
+      // Its options may have changed while the site answered, or it may be gone.
+      sub = latest();
+      if (!sub) return;
+      // A broken pattern (from an edited backup, say) fails the check here,
+      // before anything is marked seen.
+      const diff = diffFeed(sub, feed.entries, await matchingTitles(sub.titlePattern, feed.entries));
+      const { pendingUrls } = diff;
+      // Refused entries still count as seen, so they aren't reconsidered
+      // on every poll.
+      const refused = diff.newEntries.filter(e => !feedEntryAllowed(e.url));
+      if (refused.length > 0) {
+        diagnostics.log('warn', `Subscription "${sub.title}": skipped ${refused.length} link(s) to a local or private address`);
+      }
+      const newEntries = diff.newEntries.filter(e => feedEntryAllowed(e.url));
+      // What the queue turned down (a folder Prism may not write to) stays
+      // unseen, so the next check tries it again.
+      const turnedDown = new Set<string>();
+      let addError: ReturnType<typeof errorText> | undefined;
+      for (const entry of newEntries) {
+        try {
+          await tryAddToQueue(entryToDownloadItem(entry, sub, prefsRef.current));
+        } catch (e) {
+          turnedDown.add(entry.url);
+          addError ??= errorText(e);
+        }
+      }
+      const seenUrls = diff.seenUrls.filter(u => !turnedDown.has(u));
+      const queued = newEntries.length - turnedDown.size;
+      if (addError) {
+        diagnostics.log('warn', `Subscription "${sub.title}": ${turnedDown.size} new video(s) couldn't be queued`, { error: addError.message });
+      }
+      if (queued > 0) {
+        diagnostics.log('info', `Subscription "${sub.title}": queued ${queued} new video(s)`);
+        if (prefsRef.current.notificationsEnabled) {
+          toast(t('subscriptions.queued', { title: sub.title, count: queued }));
+        }
+      }
+      if (pendingUrls.length > 0) {
+        diagnostics.log('info', `Subscription "${sub.title}": ${pendingUrls.length} premiere(s) or live stream(s) waiting to air`);
+      }
+      setSubs(prev => prev.map(s =>
+        s.id === id
+          ? {
+              ...s,
+              seenUrls,
+              pendingUrls,
+              lastCheckedAt: checkedAt,
+              // Absent, the next check is a full one: the quick look at the
+              // RSS feed would call these videos known and skip them.
+              lastFullCheckAt: addError ? undefined : checkedAt,
+              lastError: addError?.message,
+              // The queue refuses an item over its folder; its reasons
+              // are plain text without a code.
+              lastErrorCode: addError && (addError.engineCode ?? 'permission'),
+              title: betterTitle(s.title, feedTitle ?? feed.title),
+              picture: feed.picture ?? s.picture ?? '',
+              feedUrl: s.feedUrl ?? feed.feedUrl,
+              feedIds: feedIds ?? s.feedIds,
+            }
+          : s
+      ));
+    } catch (e) {
+      // Rust rejects with its own error object, neither a string nor an
+      // Error: every reason was shown as "Check failed".
+      const { message, engineCode } = errorText(e, t('subscriptions.checkFailed'));
+      diagnostics.log('warn', `Subscription check failed: ${sub?.title}`, { error: message });
+      setSubs(prev => prev.map(s =>
+        s.id === id ? { ...s, lastCheckedAt: checkedAt, lastError: message, lastErrorCode: engineCode } : s
+      ));
     }
   }, [fetchFeed, matchingTitles, tryAddToQueue, service]);
+
+  const runCheck = useCallback(async (only?: string | readonly string[]) => {
+    const asked = typeof only === 'string' ? [only] : only;
+    const targets = subsRef.current.filter(s => (asked ? asked.includes(s.id) : s.enabled) && !checksRef.current.has(s.id));
+    await Promise.all(targets.map(({ id }) => {
+      markCheck(id, 'waiting');
+      return limitChecks(() => {
+        markCheck(id, 'checking');
+        return checkOne(id, !!asked);
+      }).finally(() => markCheck(id));
+    }));
+  }, [checkOne, markCheck, limitChecks]);
 
   // Scheduler: one check shortly after launch, then on the configured interval.
   // It calls the latest runCheck through a ref: runCheck changes whenever the
@@ -203,8 +222,11 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
   // seconds after each edit (REVIEW 2026-09-28 P-10).
   const runCheckRef = useRef(runCheck);
   runCheckRef.current = runCheck;
+  // Whether there are any, not how many: with the count here, each one added,
+  // removed or put back had all of them checked again fifteen seconds later.
+  const followsAny = subs.length > 0;
   useEffect(() => {
-    if (subs.length === 0) return;
+    if (!followsAny) return;
     const intervalMs = Math.max(5, preferences.subscriptionCheckIntervalMinutes) * 60_000;
     const startup = setTimeout(() => runCheckRef.current(), 15_000);
     const interval = setInterval(() => runCheckRef.current(), intervalMs);
@@ -212,12 +234,14 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
       clearTimeout(startup);
       clearInterval(interval);
     };
-  }, [subs.length, preferences.subscriptionCheckIntervalMinutes]);
+  }, [followsAny, preferences.subscriptionCheckIntervalMinutes]);
 
   const addSubscription = useCallback(async (url: string): Promise<Subscription> => {
-    if (subsRef.current.some(s => s.url === url)) {
-      throw new Error('Already subscribed to this URL');
-    }
+    const refuseTwin = (isTwin: (s: Subscription) => boolean) => {
+      const twin = subsRef.current.find(isTwin);
+      if (twin) throw new Error(t('subscriptions.already', { title: twin.title }));
+    };
+    refuseTwin(s => s.url === url);
     // Guess which kind of feed this is, then try the other one if the guess
     // was wrong — so the user pastes a URL and doesn't have to know, or care,
     // whether Prism reads it with yt-dlp or as RSS.
@@ -237,12 +261,18 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
         throw primary;
       }
     }
+    // The same channel under another address (a share link, its Videos tab)
+    // has the same RSS feed and the same name.
+    refuseTwin(s => !!feed.feedUrl && s.feedUrl === feed.feedUrl && betterTitle(s.title, feed.title) === feed.title);
+    const now = new Date().toISOString();
     const sub: Subscription = {
       id: generateId(),
       url,
       type,
       title: feed.title,
-      addedAt: new Date().toISOString(),
+      picture: feed.picture ?? '',
+      addedAt: now,
+      lastCheckedAt: now,
       enabled: true,
       audioOnly: false,
       seenUrls: feed.entries.map(e => e.url),
@@ -257,10 +287,10 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
     setSubs(prev => prev.filter(s => s.id !== id));
   }, []);
 
-  // Put back a just-removed subscription unchanged (seenUrls intact), so an
-  // undo doesn't re-download the channel's back catalog.
-  const restoreSubscription = useCallback((sub: Subscription) => {
-    setSubs(prev => (prev.some(s => s.id === sub.id) ? prev : [...prev, sub]));
+  // Unchanged (seenUrls intact), so an undo doesn't re-download the channel's
+  // back catalog.
+  const restoreSubscription = useCallback((sub: Subscription, at: number) => {
+    setSubs(prev => (prev.some(s => s.id === sub.id) ? prev : [...prev.slice(0, at), sub, ...prev.slice(at)]));
   }, []);
 
   const importSubscriptions = useCallback((incoming: Subscription[]) => {
@@ -269,10 +299,6 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
 
   const toggleSubscription = useCallback((id: string) => {
     setSubs(prev => prev.map(s => (s.id === id ? { ...s, enabled: !s.enabled } : s)));
-  }, []);
-
-  const setAudioOnly = useCallback((id: string, audioOnly: boolean) => {
-    setSubs(prev => prev.map(s => (s.id === id ? { ...s, audioOnly } : s)));
   }, []);
 
   const updateSubscription = useCallback((id: string, patch: Partial<Subscription>) => {
@@ -285,8 +311,8 @@ export function SubscriptionsProvider({ children }: { children: ReactNode }) {
 
   // Memoised: a new object every render re-rendered every consumer (P-9).
   const value = useMemo(
-    () => ({ items: subs, addSubscription, removeSubscription, restoreSubscription, importSubscriptions, toggleSubscription, setAudioOnly, updateSubscription, checkNow, checking, previewFeed, matchingTitles }),
-    [subs, addSubscription, removeSubscription, restoreSubscription, importSubscriptions, toggleSubscription, setAudioOnly, updateSubscription, checkNow, checking, previewFeed, matchingTitles],
+    () => ({ items: subs, addSubscription, removeSubscription, restoreSubscription, importSubscriptions, toggleSubscription, updateSubscription, checkNow, checks, previewFeed, matchingTitles }),
+    [subs, addSubscription, removeSubscription, restoreSubscription, importSubscriptions, toggleSubscription, updateSubscription, checkNow, checks, previewFeed, matchingTitles],
   );
   return (
     <SubscriptionsContext.Provider value={value}>

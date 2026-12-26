@@ -55,6 +55,20 @@ describe('UrlInput', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Reading the link…');
   });
 
+  it('takes its words from the page it is on, and only lights up for a drop as Downloads’ own', () => {
+    const words = { label: 'Channel to subscribe to', placeholder: 'Paste a channel...', submit: 'Subscribe', busy: 'Reading its videos…' };
+    const drop = (box: HTMLElement) => { fireEvent.dragOver(box); return box.getAttribute('placeholder'); };
+    const { rerender } = render(<UrlInput words={words} onSubmit={vi.fn()} />);
+    const box = screen.getByRole('textbox', { name: 'Channel to subscribe to' });
+    expect(drop(box)).toBe('Paste a channel...');
+    fireEvent.change(box, { target: { value: 'example.com/@a' } });
+    expect(screen.getByRole('button', { name: 'Subscribe' })).toBeTruthy();
+    rerender(<UrlInput words={words} onSubmit={vi.fn()} isLoading />);
+    expect(screen.getByRole('status')).toHaveTextContent('Reading its videos…');
+    rerender(<UrlInput onSubmit={vi.fn()} />);
+    expect(drop(screen.getByRole('textbox'))).toMatch(/^Drop/);
+  });
+
   it('shows error message', () => {
     render(<UrlInput onSubmit={vi.fn()} error="Something went wrong" />);
     expect(screen.getByText('Something went wrong')).toBeTruthy();
