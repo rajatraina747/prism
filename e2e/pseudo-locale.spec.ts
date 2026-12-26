@@ -9,7 +9,7 @@ const ALLOWED = [
   /^(Ctrl|Alt|Shift)\+/, // the shortcut modifier off macOS (MOD_KEY)
   /^(\d+p|4K|HDR|SDR|MP3|M4A|OPUS|MKV|MP4|H\.264|HEVC|AV1|VP9)$/i,
   /youtube|https?:|~\/|\/Users\//i,
-  /Lucifer|BluRay|x265|magnet:|torrent$|\[[0-9a-f:.]+\]|^[\w.-]+\/[\d.]+/i, // seeded user data, peer addresses, client ids
+  /Night Shift|BluRay|x265|magnet:|torrent$|\[[0-9a-f:.]+\]|^[\w.-]+\/[\d.]+/i, // seeded user data, peer addresses, client ids
   /\.(iso|txt|mkv|mp4)$|^udp:|^(tcp|utp)$|\d{4}, \d{1,2}:\d{2}|^\d{1,2} \w{3} \d{4}|^\w{3} \d{1,2}, \d{4}/i, // file names, transports, OS-formatted dates
   /^(qBittorrent|Transmission|libtorrent|Deluge|rqbit|µTorrent) [\d.]+$/, // peer clients
   /^(yt-dlp|ffmpeg|Prism|RainaCorp|rainacorp\.co\.uk|DHT|uTP|UPnP|LSD|PEX|SponsorBlock|IPv4|IPv6|socks5h?|qBittorrent|Transmission|Safari|Chrome|Firefox|Edge|Brave)$/,
@@ -33,7 +33,7 @@ async function untranslated(page: Page): Promise<string[]> {
   });
 }
 
-const TORRENT = { id: 't1', kind: 'torrent', metadata: { title: 'Lucifer (2016) S01-S06 (1080p BluRay x265)', duration: 0, thumbnail: '', source: { url: 'magnet:?xt=urn:btih:' + 'a'.repeat(40), domain: 'torrent', addedAt: '2026-11-01T10:00:00Z' }, formats: [] },
+const TORRENT = { id: 't1', kind: 'torrent', metadata: { title: 'Night Shift (2016) S01-S06 (1080p BluRay x265)', duration: 0, thumbnail: '', source: { url: 'magnet:?xt=urn:btih:' + 'a'.repeat(40), domain: 'torrent', addedAt: '2026-11-01T10:00:00Z' }, formats: [] },
   settings: { format: null, destination: '~/Downloads/Prism', filename: 'x', startImmediately: true }, status: 'downloading', progress: 80.3, speed: 1782579, uploadSpeed: 193000, eta: 3180, downloadedBytes: 20800000000, totalBytes: 26000000000, retryAttempt: 0, peers: 13, peersSeen: 768, ratio: 0.004, uploadedBytes: 1000 };
 
 const ROUTES = ['/', '/subscriptions', '/library', '/settings', '/about'];
@@ -56,7 +56,7 @@ test('pseudo-locale: no hard-coded English on the main screens', async ({ page }
     localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false }));
   }, [TORRENT]);
   await page.goto('/');
-  await page.locator('[aria-label*="Lucifer"]').first().dblclick();
+  await page.locator('[aria-label*="Night Shift"]').first().dblclick();
   const detailTabs = page.getByRole('tablist').last().getByRole('tab');
   await expect(detailTabs).toHaveCount(5);
   for (const [i, tab] of ['general', 'files', 'peers', 'trackers', 'speed'].entries()) {

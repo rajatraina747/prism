@@ -202,10 +202,10 @@ mod tests {
 
     #[test]
     fn episodes_are_recognised_and_ordinary_names_are_not() {
-        for yes in ["Tulsa.King.S04E03.1080p.mkv", "show s1e2.mp4", "Episode 3.mkv", "Show - Ep 4 .mkv"] {
+        for yes in ["Night.Shift.S04E03.1080p.mkv", "show s1e2.mp4", "Episode 3.mkv", "Show - Ep 4 .mkv"] {
             assert!(looks_like_episode(yes), "{yes}");
         }
-        for no in ["Video by foyege24.mp4", "Inside Rocket Lab's Neutron Factory.mp4", "season.mp4", "Mise en scene.mkv"] {
+        for no in ["Video by lovelace24.mp4", "Inside a Glass Lab's New Factory.mp4", "season.mp4", "Mise en scene.mkv"] {
             assert!(!looks_like_episode(no), "{no}");
         }
     }
