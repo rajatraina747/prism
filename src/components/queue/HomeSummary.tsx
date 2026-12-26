@@ -58,49 +58,54 @@ export function RecentDownloads({ items, playerAvailable }: { items: HistoryItem
   return (
     <Panel title={t('queue.home.recentDownloads')} className="mt-4 animate-fade-in">
       <div className="space-y-1">
-        {items.map(item => (
-          <div key={item.id} className="flex items-center gap-3 py-1.5 group">
-            <Thumb
-              src={item.metadata.thumbnail}
-              className="w-16 h-9"
-              fallbackIcon={<CheckCircle2 className="w-3.5 h-3.5 text-muted-foreground" />}
-            />
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium text-foreground truncate">{item.metadata.title}</p>
-              <p className="text-xs text-muted-foreground tabular-nums">
-                {formatBytes(item.fileSize)} · {formatDate(item.completedAt)}
-              </p>
-            </div>
-            {item.filePath && (
-              <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
-                {playerAvailable ? (
-                  <button type="button" onClick={() => playInPrism(item.filePath!, item.metadata.title)} title={t('queue.home.playInPrism')} aria-label={t('details.playInPrismLabel', { name: item.metadata.title })} className={iconButton}>
-                    <MonitorPlay className="w-3.5 h-3.5" />
-                  </button>
-                ) : (
+        {items.map(item => {
+          const place = item.filePath ?? item.outputFolder;
+          // A torrent of several files is a folder, which nothing can play.
+          const file = (item.files?.length ?? 0) > 1 ? undefined : item.filePath;
+          return (
+            <div key={item.id} className="flex items-center gap-3 py-1.5 group">
+              <Thumb
+                src={item.metadata.thumbnail}
+                className="w-16 h-9"
+                fallbackIcon={<CheckCircle2 className="w-3.5 h-3.5 text-muted-foreground" />}
+              />
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-medium text-foreground truncate">{item.metadata.title}</p>
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  {formatBytes(item.fileSize)} · {formatDate(item.completedAt)}
+                </p>
+              </div>
+              {place && (
+                <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                  {file && (playerAvailable ? (
+                    <button type="button" onClick={() => playInPrism(file, item.metadata.title)} title={t('queue.home.playInPrism')} aria-label={t('details.playInPrismLabel', { name: item.metadata.title })} className={iconButton}>
+                      <MonitorPlay className="w-3.5 h-3.5" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => service.openFile(file).catch((e) => toast.error(e instanceof Error ? e.message : String(e)))}
+                      title={t('queue.home.play')}
+                      aria-label={t('queue.home.playLabel', { name: item.metadata.title })}
+                      className={iconButton}
+                    >
+                      <Play className="w-3.5 h-3.5" />
+                    </button>
+                  ))}
                   <button
                     type="button"
-                    onClick={() => service.openFile(item.filePath!).catch((e) => toast.error(e instanceof Error ? e.message : String(e)))}
-                    title={t('queue.home.play')}
-                    aria-label={t('queue.home.playLabel', { name: item.metadata.title })}
+                    onClick={() => service.showInFolder(place).catch(() => toast.error(t('library.page.fileNotFound')))}
+                    title={t('queue.home.showInFolder')}
+                    aria-label={t('details.showLabel', { name: item.metadata.title })}
                     className={iconButton}
                   >
-                    <Play className="w-3.5 h-3.5" />
+                    <FolderOpen className="w-3.5 h-3.5" />
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => service.showInFolder(item.filePath!).catch(() => toast.error(t('library.page.fileNotFound')))}
-                  title={t('queue.home.showInFolder')}
-                  aria-label={t('details.showLabel', { name: item.metadata.title })}
-                  className={iconButton}
-                >
-                  <FolderOpen className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-          </div>
-        ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     </Panel>
   );

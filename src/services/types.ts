@@ -1,4 +1,4 @@
-import type { CookieBrowser, MediaMetadata, DownloadItem, HistoryItem, AppPreferences, DiagnosticsEntry, PlaylistInfo, InspectResult, Subscription, TorrentFileInfo, TorrentFileEntry, TorrentPeer, TorrentDetails, SessionStats, WhenDoneAction, GlobalShortcuts, ShortcutAction, ConvertPreset } from '@/types/models';
+import type { CookieBrowser, MediaMetadata, DownloadItem, HistoryItem, LocatedFiles, AppPreferences, DiagnosticsEntry, PlaylistInfo, InspectResult, Subscription, TorrentFileInfo, TorrentFileEntry, TorrentPeer, TorrentDetails, SessionStats, WhenDoneAction, GlobalShortcuts, ShortcutAction, ConvertPreset } from '@/types/models';
 
 export type { ConvertPreset };
 import type { EngineError } from '@/services/errors';
@@ -189,9 +189,10 @@ export interface IPrismService {
   /** Whether that browser's cookies are signed in to YouTube. Rejects when
    *  there was no answer (offline, engine missing), which isn't a "no". */
   checkSignIn(browser: CookieBrowser): Promise<SignInState>;
-  /** Ask where a missing Library file went. Null when cancelled; rejects when
-   *  the file chosen can't stand in for it. */
-  locateDownload(missing: string): Promise<string | null>;
+  /** Ask where a missing Library file went, or which folder a torrent's
+   *  `files` are in now. Null when cancelled; rejects when it isn't there. May
+   *  find only some of several. */
+  locateDownload(missing: string, files: LocatedFiles['files']): Promise<LocatedFiles | null>;
   /** The last week's download speed in 15-minute buckets, oldest first. */
   speedHistory(): Promise<SpeedSample[]>;
   clearSpeedHistory(): Promise<void>;

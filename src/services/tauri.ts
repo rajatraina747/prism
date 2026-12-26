@@ -11,7 +11,7 @@ import { onOpenUrl, getCurrent as getCurrentDeepLinks } from '@tauri-apps/plugin
 import { relaunch } from '@tauri-apps/plugin-process';
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
 
-import type { CookieBrowser, MediaMetadata, DownloadItem, HistoryItem, AppPreferences, DiagnosticsEntry, PlaylistInfo, InspectResult, Subscription, TorrentFileEntry, TorrentPeer, TorrentDetails, SessionStats, WhenDoneAction, GlobalShortcuts, ShortcutAction } from '@/types/models';
+import type { CookieBrowser, MediaMetadata, DownloadItem, HistoryItem, LocatedFiles, AppPreferences, DiagnosticsEntry, PlaylistInfo, InspectResult, Subscription, TorrentFileEntry, TorrentPeer, TorrentDetails, SessionStats, WhenDoneAction, GlobalShortcuts, ShortcutAction } from '@/types/models';
 import type { SignInState, SourceInfo, TorrentSource, MadeTorrent, IPrismService, UpdateCheckResult, LinkOrigin, EngineInfo, LinkProbe, TemplateVars, StorageSummary, DiskSpace, ContentMatch, RemoteQueue } from './types';
 import type { QueuePatch, ArchivedEntry, QueueNotice } from '@/stores/remote-queue';
 import { isTorrentUrl, parsePrismDeepLink } from './utils';
@@ -260,8 +260,8 @@ export class TauriPrismService implements IPrismService {
     return invoke('speed_history_clear');
   }
 
-  async locateDownload(missing: string): Promise<string | null> {
-    return invoke('locate_download', { missing });
+  async locateDownload(missing: string, files: LocatedFiles['files']): Promise<LocatedFiles | null> {
+    return invoke('locate_download', { missing, files });
   }
 
   async pickConvertFiles(): Promise<{ path: string; title: string }[]> {

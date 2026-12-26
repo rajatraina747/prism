@@ -1,4 +1,4 @@
-import type { CookieBrowser, MediaMetadata, FormatOption, DownloadItem, HistoryItem, AppPreferences, PlaylistInfo, InspectResult, Subscription, TorrentFileEntry, TorrentPeer, TorrentDetails, SessionStats, WhenDoneAction, GlobalShortcuts, ShortcutAction } from '@/types/models';
+import type { CookieBrowser, MediaMetadata, FormatOption, DownloadItem, HistoryItem, LocatedFiles, AppPreferences, PlaylistInfo, InspectResult, Subscription, TorrentFileEntry, TorrentPeer, TorrentDetails, SessionStats, WhenDoneAction, GlobalShortcuts, ShortcutAction } from '@/types/models';
 import type { SignInState, SourceInfo, TorrentSource, MadeTorrent, IPrismService, RemoteQueue, ProgressCallback, CompletionCallback, EngineInfo, LinkProbe, TemplateVars, StorageSummary, DiskSpace, ContentMatch } from './types';
 import { generateId } from './utils';
 import { MockQueue } from './mock-queue';
@@ -331,8 +331,10 @@ export class MockPrismService implements IPrismService {
     localStorage.removeItem(STORAGE_KEYS.speed);
   }
 
-  async locateDownload(missing: string): Promise<string | null> {
-    return `/demo/found/${missing.split('/').pop()}`;
+  async locateDownload(missing: string, files: LocatedFiles['files']): Promise<LocatedFiles | null> {
+    if (files.length < 2) return { folder: '/demo/found', files: [{ name: missing.split('/').pop()!, size: files[0]?.size ?? 0 }] };
+    // As in missingFiles: "gone" in the name is for trying a file that isn't found.
+    return { folder: '/demo/found', files: files.filter(f => !f.name.includes('gone')) };
   }
 
   async pickConvertFiles(): Promise<{ path: string; title: string }[]> {

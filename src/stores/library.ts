@@ -1,4 +1,5 @@
-import type { HistoryItem, LibrarySort } from '@/types/models';
+import type { HistoryItem, LibrarySort, LocatedFiles } from '@/types/models';
+import { torrentFilePath } from '@/stores/torrent-item';
 import { t } from '@/i18n';
 
 /** The orderings offered, with their labels — the same shape as FILTERS and
@@ -69,25 +70,40 @@ function trimSeparators(p: string): string {
   return p.replace(/[\\/]+$/, '');
 }
 
-/** What "Move to Trash" may take for one Library row: its file, or the folder
- * a multi-file torrent owns. `folder` says which, so the confirmation can name
- * folders (their whole contents go with them).
+/** What a Library row has on disk: its file, or the folder a multi-file torrent
+ * owns. One found again with Locate has no `filePath`, as the folder its files
+ * are in now may hold other things; each file is its own instead. */
+export function ownPaths(item: HistoryItem): string[] {
+  if (item.filePath) return [item.filePath];
+  const files = item.files ?? [];
+  return item.outputFolder && files.length > 1 ? files.map(f => torrentFilePath(item, f.name)) : [];
+}
+
+/** What "Move to Trash" may take for one Library row. `folder` is set when that
+ * is a whole folder, so the confirmation can name it (its contents go too).
  *
  * Never the folder the download was saved into. A single-file torrent's
  * `outputFolder` is the shared destination, and before 2.0.1 it could also be
  * recorded as its `filePath`; trashing that took every other download with it
  * (REVIEW 2026-09-23 B-3). Rust refuses such paths too; this keeps them out
  * of the request in the first place. */
-export function trashTarget(item: HistoryItem): { path: string; folder: boolean } | undefined {
-  const path = item.filePath ?? item.outputFolder;
-  if (!path) return undefined;
-  const candidate = trimSeparators(path);
+export function trashTarget(item: HistoryItem): { paths: string[]; folder: boolean } | undefined {
+  const paths = ownPaths(item);
+  if (!item.filePath) return paths.length > 0 ? { paths, folder: false } : undefined;
+  const candidate = trimSeparators(item.filePath);
   if (candidate === trimSeparators(item.settings.destination)) return undefined;
   const ownFolder = item.outputFolder !== undefined && candidate === trimSeparators(item.outputFolder);
-  if (!ownFolder) return { path, folder: false };
+  if (!ownFolder) return { paths, folder: false };
   // An output folder is only this row's to trash when the torrent had many
   // files, which is when it gets a folder of its own.
-  return (item.files?.length ?? 0) > 1 ? { path, folder: true } : undefined;
+  return (item.files?.length ?? 0) > 1 ? { paths, folder: true } : undefined;
+}
+
+/** A missing row once Locate has found its files in `found.folder`. */
+export function relocated(item: HistoryItem, found: LocatedFiles): HistoryItem {
+  const filePath = found.files.length === 1 ? torrentFilePath({ ...item, outputFolder: found.folder }, found.files[0].name) : undefined;
+  // Only a torrent lists its files; anything else is just its path.
+  return item.files?.length ? { ...item, filePath, outputFolder: found.folder, files: found.files } : { ...item, filePath };
 }
 
 /** The last component of a path, for naming it in a dialog. */

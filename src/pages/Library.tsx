@@ -3,7 +3,7 @@ import { useHistory, useQueueActions, useSettings } from '@/stores/AppProvider';
 import { useService } from '@/services/ServiceProvider';
 import { EmptyState, EmptyActions, Thumb, ConfirmDialog, BulkButton } from '@/components/common';
 import { torrentFilePath } from '@/stores/torrent-item';
-import { sortHistory, gridColumns, LIBRARY_SORTS, trashTarget, baseName } from '@/stores/library';
+import { sortHistory, gridColumns, LIBRARY_SORTS, ownPaths, trashTarget, relocated, baseName } from '@/stores/library';
 import { ConvertDialog } from '@/components/convert/ConvertDialog';
 import { convertItem, convertSource, isMediaFile, presetName, type ConvertChoice, type ConvertSource } from '@/stores/convert';
 import { errorText } from '@/services/errors';
@@ -75,9 +75,10 @@ function matchesTab(item: HistoryItem, tab: FilterTab, missing: Set<string>): bo
   }
 }
 
-/** A torrent's files with their own Play / Open / Show buttons. Inline in
- * list view; in grid view it opens in a dialog, so the card keeps its size. */
-function TorrentFiles({ item, playerAvailable, onConvert }: { item: HistoryItem; playerAvailable: boolean; onConvert: (sources: ConvertSource[]) => void }) {
+/** A torrent's files with their own Play / Open / Show buttons, unless they're
+ * `missing`. Inline in list view; in grid view it opens in a dialog, so the
+ * card keeps its size. */
+function TorrentFiles({ item, missing, playerAvailable, onConvert }: { item: HistoryItem; missing: boolean; playerAvailable: boolean; onConvert: (sources: ConvertSource[]) => void }) {
   const service = useService();
   return (
     <ul className="mt-1 space-y-0.5">
@@ -85,45 +86,49 @@ function TorrentFiles({ item, playerAvailable, onConvert }: { item: HistoryItem;
         <li key={f.name} className="flex items-center gap-2 text-xs text-muted-foreground group">
           <span className="truncate flex-1" title={f.name}>{f.name}</span>
           <span className="tabular-nums shrink-0">{formatBytes(f.size)}</span>
-          {playerAvailable && (
-            <button
-              type="button"
-              onClick={() => playInPrism(torrentFilePath(item, f.name), f.name.split('/').pop() ?? f.name)}
-              title={t('library.page.playInPrism')}
-              aria-label={t('details.playInPrismLabel', { name: f.name })}
-              className="p-1 rounded hover:bg-secondary hover:text-foreground transition-colors"
-            >
-              <MonitorPlay className="w-3 h-3" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => service.openFile(torrentFilePath(item, f.name)).catch((e) => toast.error(e instanceof Error ? e.message : String(e)))}
-            title={t('library.page.openInDefaultPlayer')}
-            aria-label={t('details.openLabel', { name: f.name })}
-            className="p-1 rounded hover:bg-secondary hover:text-foreground transition-colors"
-          >
-            <Play className="w-3 h-3" />
-          </button>
-          <button
-            type="button"
-            onClick={() => service.showInFolder(torrentFilePath(item, f.name)).catch(() => toast.error(t('library.page.fileNotFound')))}
-            title={t('library.page.showInFolder')}
-            aria-label={t('details.showLabel', { name: f.name })}
-            className="p-1 rounded hover:bg-secondary hover:text-foreground transition-colors"
-          >
-            <FolderOpen className="w-3 h-3" />
-          </button>
-          {isMediaFile(f.name) && (
-            <button
-              type="button"
-              onClick={() => onConvert([{ path: torrentFilePath(item, f.name), title: baseName(f.name) }])}
-              title={t('convert.action')}
-              aria-label={`${t('convert.action')} ${f.name}`}
-              className="p-1 rounded hover:bg-secondary hover:text-foreground transition-colors"
-            >
-              <FileOutput className="w-3 h-3" />
-            </button>
+          {!missing && (
+            <>
+              {playerAvailable && (
+                <button
+                  type="button"
+                  onClick={() => playInPrism(torrentFilePath(item, f.name), f.name.split('/').pop() ?? f.name)}
+                  title={t('library.page.playInPrism')}
+                  aria-label={t('details.playInPrismLabel', { name: f.name })}
+                  className="p-1 rounded hover:bg-secondary hover:text-foreground transition-colors"
+                >
+                  <MonitorPlay className="w-3 h-3" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => service.openFile(torrentFilePath(item, f.name)).catch((e) => toast.error(e instanceof Error ? e.message : String(e)))}
+                title={t('library.page.openInDefaultPlayer')}
+                aria-label={t('details.openLabel', { name: f.name })}
+                className="p-1 rounded hover:bg-secondary hover:text-foreground transition-colors"
+              >
+                <Play className="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                onClick={() => service.showInFolder(torrentFilePath(item, f.name)).catch(() => toast.error(t('library.page.fileNotFound')))}
+                title={t('library.page.showInFolder')}
+                aria-label={t('details.showLabel', { name: f.name })}
+                className="p-1 rounded hover:bg-secondary hover:text-foreground transition-colors"
+              >
+                <FolderOpen className="w-3 h-3" />
+              </button>
+              {isMediaFile(f.name) && (
+                <button
+                  type="button"
+                  onClick={() => onConvert([{ path: torrentFilePath(item, f.name), title: baseName(f.name) }])}
+                  title={t('convert.action')}
+                  aria-label={`${t('convert.action')} ${f.name}`}
+                  className="p-1 rounded hover:bg-secondary hover:text-foreground transition-colors"
+                >
+                  <FileOutput className="w-3 h-3" />
+                </button>
+              )}
+            </>
           )}
         </li>
       ))}
@@ -152,7 +157,7 @@ function playInPrism(path: string, title: string) {
 
 const iconButton = 'p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors active:scale-[0.95]';
 
-const textButton = 'px-2 py-1 rounded-md bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors active:scale-[0.97]';
+const textButton = 'px-2 py-1 rounded-md bg-secondary text-xs font-medium whitespace-nowrap text-secondary-foreground hover:bg-secondary/80 transition-colors active:scale-[0.97]';
 
 function statusIcon(status: string) {
   if (status === 'completed') return <CheckCircle2 className="w-3 h-3 text-success" aria-label={t('library.page.completed')} />;
@@ -216,7 +221,7 @@ function LibraryActivity() {
 }
 
 export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?: boolean }) {
-  const { items: allItems, removeFromHistory, removeManyFromHistory, restoreHistory, relocateHistory } = useHistory();
+  const { items: allItems, removeFromHistory, removeManyFromHistory, restoreHistory, changeHistory } = useHistory();
   const items = useMemo(() => allItems.filter(i => inMode(i, mode)), [allItems, mode]);
   const { addToQueue } = useQueueActions();
   const { preferences, updatePreference } = useSettings();
@@ -257,15 +262,23 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
   }, [retryElsewhere, requeue]);
 
   const locate = useCallback((item: HistoryItem) => {
-    if (!item.filePath) return;
-    service.locateDownload(item.filePath)
+    const { filePath, outputFolder, files = [], metadata: { title } } = item;
+    service.locateDownload(ownPaths(item)[0], files)
       .then(found => {
         if (!found) return;
-        relocateHistory(item.id, found);
-        toast.success(t('library.page.located', { title: item.metadata.title }));
+        changeHistory(item.id, i => relocated(i, found));
+        if (found.files.length >= files.length) {
+          toast.success(t('library.page.located', { title }));
+          return;
+        }
+        // The row now lists only these. A folder too far down does that too.
+        toast.success(t('library.page.locatedSome', { found: found.files.length, count: files.length, title }), {
+          action: { label: t('library.page.undo'), onClick: () => changeHistory(item.id, i => ({ ...i, filePath, outputFolder, files })) },
+          duration: 8000,
+        });
       })
       .catch(e => toast.error(errorText(e).message));
-  }, [service, relocateHistory]);
+  }, [service, changeHistory]);
 
   // Files the convert dialog is open for, if it is.
   const [converting, setConverting] = useState<ConvertSource[] | null>(null);
@@ -296,24 +309,29 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
   // (a label, a removal) sent up to 5,000 paths to be checked again, even
   // when none of them changed. Debounced so a burst of finishes is one check
   // (REVIEW 2026-09-28 P-11).
-  const withFiles = useMemo(
-    () => items.filter(i => i.status === 'completed' && i.filePath).slice(0, 5000),
+  const onDisk = useMemo(
+    () => items.filter(i => i.status === 'completed').flatMap(i => ownPaths(i).map(path => ({ id: i.id, path }))).slice(0, 5000),
     [items],
   );
-  const filesKey = useMemo(() => withFiles.map(i => `${i.id}\u0000${i.filePath}`).join('\n'), [withFiles]);
-  const withFilesRef = useRef(withFiles);
-  withFilesRef.current = withFiles;
+  const onDiskKey = useMemo(() => onDisk.map(f => `${f.id}\u0000${f.path}`).join('\n'), [onDisk]);
+  const onDiskRef = useRef(onDisk);
+  onDiskRef.current = onDisk;
   useEffect(() => {
-    const rows = withFilesRef.current;
-    if (rows.length === 0) { setMissing(new Set()); return; }
+    const files = onDiskRef.current;
+    if (files.length === 0) { setMissing(new Set()); return; }
     let live = true;
     const timer = setTimeout(() => {
-      service.missingFiles(rows.map(i => i.filePath!))
-        .then(flags => { if (live) setMissing(new Set(rows.filter((_, n) => flags[n]).map(i => i.id))); })
+      service.missingFiles(files.map(f => f.path))
+        .then(gone => {
+          if (!live) return;
+          // A row is missing when nothing of it is left.
+          const left = new Set(files.filter((_, n) => !gone[n]).map(f => f.id));
+          setMissing(new Set(files.map(f => f.id).filter(id => !left.has(id))));
+        })
         .catch(() => { /* a convenience: rows just don't say */ });
     }, 500);
     return () => { live = false; clearTimeout(timer); };
-  }, [filesKey, service]);
+  }, [onDiskKey, service]);
   const inTab = useMemo(() => items.filter(i => matchesTab(i, tab, missing)), [items, tab, missing]);
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
@@ -339,7 +357,9 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  const columns = preferences.libraryView === 'grid' ? gridColumns(listWidth) : 1;
+  // Needs attention is always a list: what matters there is the reason and its
+  // buttons, which a card cut off, and there is no picture to show.
+  const columns = mode === 'media' && preferences.libraryView === 'grid' ? gridColumns(listWidth) : 1;
 
   const tabs = MODE_TABS[mode]
     .map(key => ({ key, label: TAB_LABELS[key], count: items.filter(i => matchesTab(i, key, missing)).length }))
@@ -404,8 +424,8 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
     }),
     [selectedItems, missing],
   );
-  const trashTargets = useMemo(() => trashable.map(t => t.path), [trashable]);
-  const trashFolders = useMemo(() => trashable.filter(t => t.folder).map(t => baseName(t.path)), [trashable]);
+  const trashTargets = useMemo(() => trashable.flatMap(t => t.paths), [trashable]);
+  const trashFolders = useMemo(() => trashable.filter(t => t.folder).map(t => baseName(t.paths[0])), [trashable]);
 
   const trashSelected = useCallback(async () => {
     setConfirmTrash(false);
@@ -696,14 +716,14 @@ export function LibraryView({ mode, embedded = false }: { mode: Mode; embedded?:
       <ConfirmDialog
         open={confirmTrash}
         onOpenChange={setConfirmTrash}
-        title={t('library.trash.title', { count: trashTargets.length, trash: TRASH_NAME })}
+        title={t('library.trash.title', { count: trashable.length, trash: TRASH_NAME })}
         description={[
           t('library.trash.body', { trash: TRASH_NAME }),
           trashFolders.length > 0
             ? t('library.trash.folders', { count: trashFolders.length, names: trashFolders.map(n => `“${n}”`).join(', ') })
             : '',
-          selectedItems.length > trashTargets.length
-            ? t('library.trash.noFile', { count: selectedItems.length - trashTargets.length })
+          selectedItems.length > trashable.length
+            ? t('library.trash.noFile', { count: selectedItems.length - trashable.length })
             : '',
         ].join(' ').trim()}
         confirmLabel={t('library.page.moveToTrash', { trash: TRASH_NAME })}
@@ -834,10 +854,7 @@ const LibraryRow = React.memo(function LibraryRow({
           finished video; a row leads with the title. */}
       <div className={grid ? 'flex flex-col gap-2 h-full min-h-0' : 'flex items-start gap-3'}>
         {isFailed ? (
-          <div className={cn(
-            'rounded-lg bg-destructive/10 flex items-center justify-center shrink-0',
-            grid ? 'w-full h-28' : 'w-8 h-8 mt-0.5',
-          )}>
+          <div className="w-8 h-8 mt-0.5 rounded-lg bg-destructive/10 flex items-center justify-center shrink-0">
             <AlertTriangle className="w-4 h-4 text-destructive" aria-hidden="true" />
           </div>
         ) : (
@@ -908,24 +925,27 @@ const LibraryRow = React.memo(function LibraryRow({
                 <ChevronRight className={cn('w-3 h-3 transition-transform', expanded && 'rotate-90')} />
                 {item.files.length} {item.files.length === 1 ? 'file' : 'files'}
               </button>
-              {expanded && <TorrentFiles item={item} playerAvailable={playerAvailable} onConvert={onConvert} />}
+              {expanded && <TorrentFiles item={item} missing={missing} playerAvailable={playerAvailable} onConvert={onConvert} />}
             </div>
           )}
         </div>
         <div className={cn('flex items-center gap-1 shrink-0', grid && 'mt-auto')}>
           {/* The file is gone, so nothing that needs it is offered: find it, or
-              fetch it again. A torrent's folder can't be picked as a file. */}
+              fetch it again. */}
           {missing && (
             <>
-              {(item.files?.length ?? 0) <= 1 && (
-                <button type="button" onClick={() => onLocate(item)} title={t('library.page.locateHint')} className={textButton}>
-                  {t('library.page.locate')}
-                </button>
-              )}
-              <button type="button" onClick={() => onRequeue(item)} className={textButton}>{again}</button>
+              <button
+                type="button"
+                onClick={() => onLocate(item)}
+                title={(item.files?.length ?? 0) > 1 ? t('library.page.locateFolderHint') : t('library.page.locateHint')}
+                className={textButton}
+              >
+                {t('library.page.locate')}
+              </button>
+              <button type="button" onClick={() => onRequeue(item)} title={again} className={cn(textButton, 'min-w-0 truncate')}>{again}</button>
             </>
           )}
-          {grid && !missing ? (
+          {grid ? (
             <>
               {quick.map((a, i) => i === 0 ? (
                 <button key={a.label} type="button" onClick={a.run} title={a.label} aria-label={a.label} className={cn(textButton, 'inline-flex items-center gap-1 mr-0.5')}>
@@ -962,7 +982,7 @@ const LibraryRow = React.memo(function LibraryRow({
               <DialogDescription>{t('queue.table.files', { count: (item.files ?? []).length })}</DialogDescription>
             </DialogHeader>
             <div className="max-h-[60vh] overflow-y-auto">
-              <TorrentFiles item={item} playerAvailable={!!playerAvailable} onConvert={s => { setFilesOpen(false); onConvert(s); }} />
+              <TorrentFiles item={item} missing={missing} playerAvailable={!!playerAvailable} onConvert={s => { setFilesOpen(false); onConvert(s); }} />
             </div>
           </DialogContent>
         </Dialog>

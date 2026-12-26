@@ -649,6 +649,13 @@ export interface Subscription {
   pendingUrls?: string[];
 }
 
+/** Where a missing download's files are now (Library → Locate). */
+export interface LocatedFiles {
+  folder: string;
+  /** By path inside `folder`. */
+  files: { name: string; size: number }[];
+}
+
 export interface HistoryItem {
   id: string;
   metadata: MediaMetadata;

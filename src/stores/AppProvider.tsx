@@ -101,8 +101,7 @@ interface HistoryActions {
    * drops the record — the files are untouched — so this genuinely restores
    * everything that was lost. */
   restoreHistory: (item: HistoryItem) => void;
-  /** A moved file's new place (Library → Locate). */
-  relocateHistory: (id: string, filePath: string) => void;
+  changeHistory: (id: string, change: (item: HistoryItem) => HistoryItem) => void;
   /** Merge a backup's Library into this one (see stores/backup.ts). */
   importHistory: (items: HistoryItem[]) => void;
   clearHistory: () => void;
@@ -560,8 +559,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ));
   }, []);
 
-  const relocateHistory = useCallback((id: string, filePath: string) => {
-    setHistory(prev => prev.map(i => (i.id === id ? { ...i, filePath } : i)));
+  const changeHistory = useCallback((id: string, change: (item: HistoryItem) => HistoryItem) => {
+    setHistory(prev => prev.map(i => (i.id === id ? change(i) : i)));
   }, []);
 
   const clearHistory = useCallback(() => { setHistory([]); }, []);
@@ -595,8 +594,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [queue, addToQueue, tryAddToQueue, removeFromQueue, pauseDownload, resumeDownload, cancelDownload, retryDownload, clearCompleted, startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, retryInFolder, reannounceTorrent, recheckTorrent, removeWithData, moveToTop, moveToBottom, restartTorrentEngine],
   );
   const historyValue = useMemo(
-    () => ({ items: history, removeFromHistory, removeManyFromHistory, restoreHistory, relocateHistory, importHistory, clearHistory }),
-    [history, removeFromHistory, removeManyFromHistory, restoreHistory, relocateHistory, importHistory, clearHistory],
+    () => ({ items: history, removeFromHistory, removeManyFromHistory, restoreHistory, changeHistory, importHistory, clearHistory }),
+    [history, removeFromHistory, removeManyFromHistory, restoreHistory, changeHistory, importHistory, clearHistory],
   );
   const resetStats = useCallback(() => setStats(freshStats()), []);
   const statsValue = useMemo(() => ({ stats, resetStats }), [stats, resetStats]);
