@@ -238,6 +238,8 @@ export interface DownloadItem {
   files?: TorrentFileInfo[]; // multi-file torrent breakdown
   /** Lifetime bytes uploaded (survives pause/reannounce, unlike the engine's counter). */
   uploadedBytes?: number;
+  /** Torrent: seconds spent seeding, over every run (the seed time limit counts these). */
+  seededSecs?: number;
   /** Consecutive seconds with zero connected peers; 0 while connected. */
   peerlessSecs?: number;
   /** Torrent: consecutive seconds under 1 KB/s (stores/slots.ts). */

@@ -720,6 +720,7 @@ async fn start_torrent(
     output_path: String,
     only_files: Option<Vec<usize>>,
     speed_limit: Option<u64>,
+    seeded_before: Option<torrent::SeededBefore>,
 ) -> Result<(), String> {
     // output_path is the destination *directory* for the torrent's files.
     let picked = picked_dirs(&app);
@@ -741,7 +742,7 @@ async fn start_torrent(
         (dir, seeding_policy(&app))
     };
     let manager = app.state::<torrent::TorrentManager>();
-    manager.start_torrent(app.clone(), id, source, dir, policy, only_files, cfg, speed_limit, users_files);
+    manager.start_torrent(app.clone(), id, source, dir, policy, only_files, cfg, speed_limit, users_files, seeded_before.unwrap_or_default());
     Ok(())
 }
 
