@@ -245,12 +245,12 @@ export function hydrateStats(stored: unknown, now = new Date()): Stats {
 
 export type ActivityPeriod = 7 | 30 | 90 | 365 | 'all';
 
-export const ACTIVITY_PERIODS: { value: ActivityPeriod; label: string }[] = [
-  { value: 7, label: t('library.activity.periods.days', { count: 7 }) },
-  { value: 30, label: t('library.activity.periods.days', { count: 30 }) },
-  { value: 90, label: t('library.activity.periods.days', { count: 90 }) },
-  { value: 365, label: t('library.activity.periods.year') },
-  { value: 'all', label: t('library.activity.periods.all') },
+export const ACTIVITY_PERIODS: { id: ActivityPeriod; label: string }[] = [
+  { id: 7, label: t('library.activity.periods.days', { count: 7 }) },
+  { id: 30, label: t('library.activity.periods.days', { count: 30 }) },
+  { id: 90, label: t('library.activity.periods.days', { count: 90 }) },
+  { id: 365, label: t('library.activity.periods.year') },
+  { id: 'all', label: t('library.activity.periods.all') },
 ];
 
 function cutoffDay(days: number, now: Date): string {

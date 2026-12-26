@@ -43,14 +43,9 @@ test('a Library entry offers the link it came from, when it has one', async ({ p
     entry('converted', '/demo/in.mkv', { settings: { ...entry('x', '').settings, convertPreset: 'mp3' } }),
   ]);
   const row = (name: string) => page.getByRole('option').filter({ hasText: name });
-  const copy = /Copy (magnet|source) link/;
-  // A grid keeps the action in its menu, a list shows it as a button.
   const label = async (name: string) => {
-    await expect(row(name)).toBeVisible();
-    const menu = row(name).getByRole('button', { name: /^More actions/ });
-    if (!(await menu.count())) return row(name).getByRole('button', { name: copy });
-    await menu.click();
-    return page.getByRole('menuitem', { name: copy });
+    await row(name).getByRole('button', { name: /^More actions/ }).click();
+    return page.getByRole('menuitem', { name: /Copy (magnet|source) link/ });
   };
   await expect(await label('web')).toHaveAccessibleName('Copy source link');
   await page.keyboard.press('Escape');

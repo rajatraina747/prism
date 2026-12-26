@@ -138,7 +138,7 @@ export function SetupCard() {
       <div className="mt-3 flex justify-end">
         <button
           onClick={() => updatePreference('setupCardDismissed', true)}
-          className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors active:scale-[0.97]"
+          className="px-3 py-1.5 rounded-lg bg-primary-fill text-primary-foreground text-xs font-medium hover:bg-primary-fill/90 transition-colors active:scale-[0.97]"
         >
           {t('common.done')}
         </button>

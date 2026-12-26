@@ -38,6 +38,19 @@ Open work only. What's finished is in git, in each release's notes and under
 [History](#history); what's worth knowing before changing it is under
 [Design notes](#design-notes).
 
+### The redesign
+
+Downloads, the Library and the sidebar follow the
+[design language](#design-language). Still to do, one at a time:
+
+- [ ] **Subscriptions.**
+- [ ] **Settings.** Groups without boxes, and the shared buttons.
+- [ ] **The Add sheet and the other dialogs.**
+- [ ] **A download's details.**
+- [ ] **About, the About window and the legal pages.**
+- [ ] **The first launch:** the setup card, and the splash with its made-up
+  progress bar.
+
 ### Features (roughly in order)
 
 - [ ] **Say whether people outside can reach a share.** With no UPnP on the
@@ -288,6 +301,90 @@ Why things are the way they are, where the code alone doesn't say.
 
 ---
 
+## Design language
+
+How Prism looks and behaves. ESLint refuses what it can (`LOOK` in
+`eslint.config.js`); what hasn't been redone yet is listed there as `OLD_LOOK`
+and under [Next up](#next-up).
+
+**The rules**
+
+- **Pictures, names and numbers are the interface.** No boxes round them: a
+  heading, some room and a straight edge group things. A box is for what floats
+  (menus, dialogs, the selection bar), is typed into, or scrolls by itself.
+- **What can be clicked looks it before it's pointed at:** a filled button, or a
+  strip of them. No control waits for the pointer to show. The first rows
+  without boxes read as if nothing in them could be clicked (2026-12-26).
+- **Taking a box away takes no fact away.** The state is in words, and figures
+  sit in columns that stay put as they change. With no figures to show, a row
+  says why.
+- **Say it once.** No subtitle that repeats the title, no message about what the
+  row already shows.
+- **Colour means something.** Green is the main action, progress, and what's
+  selected or open; amber needs you; red failed, or can't be undone. Everything
+  else is grey, so pictures are the only other colour.
+- **Words before icons.** An icon by itself is for what's used all the time, and
+  has a tooltip. Menus are words. No icon sits in a tinted tile.
+- **Nothing shifts.** Opening or selecting something, a longer number or a
+  longer page leave the rest where it was: keep the room for it, or let it float.
+- **The keyboard gets a ring and tooltips; a click gets neither**
+  (`lib/focus-ring.ts`). A dialog hands the focus back to what opened it.
+- **Empty pages** offer the action as a button ("Add a link", "Play a file").
+- **Destructive actions:** an undo toast when it can be undone, a question first
+  only when it can't.
+- **Disabled controls** say why in a tooltip.
+- **Vocabulary:** Downloads, Library, Subscriptions, Cancelled; sentence case.
+- **The sidebar** keeps the large logo, "by RainaCorp" and the RainaCorp mark at
+  its foot. Below 1000 px it's icons. Downloads is a centred column by choice
+  (2026-11-08).
+
+**Motion** shows what has just changed, once. Pages and lists don't animate in,
+nothing moves for decoration, and Reduce motion turns it all off.
+
+| When | What moves |
+|---|---|
+| A download finishes | Light runs along its bar and leaves as the logo's spectrum; a second later the row moves to Recent downloads |
+| A row comes, goes or changes place | The others make room or close up (280 ms); one that's gone fades (140 ms) |
+| Progress is heard | The bar glides there (1 s, about as often as it's heard) |
+| Something works with no telling how long | A light passes along its line |
+| Something floats | It fades in where it is (up to 200 ms) |
+
+**Sizes and colours** are tokens in `src/index.css`:
+
+- **Text:** 20 page title, 16 dialog title, 14 the link box and empty pages, 13
+  everything else, 12 facts under a name. Headings are semibold, names and
+  buttons medium. Muted text is never below /80.
+- **Corners:** 4 pictures, 6 controls and rows, 10 what floats.
+- **Controls:** 28 high, or 24 inside a row or a note.
+- **Greys:** `secondary` can be clicked, `cover` stands in for a picture and is
+  quieter, `popover` floats. One `border`, at full strength.
+- **Greens and reds** come in twos: `primary` for a line or words, `primary-fill`
+  under white words. One of them can't be both and stay readable.
+
+**Parts.** Use these. When one doesn't fit, change it for every page.
+
+| For | Use |
+|---|---|
+| The top of a page | `PageHeader`, `FilterTabs`, `Segments`, `SearchField`, `PickMenu` (`common/page.tsx`) |
+| A list | `ListRow`, `Cover`, `Controls`, `IconButton`, `Bar`, `Facts`, `MoreMenu`, `RightClickMenu`, `SelectionBar` (`common/list.tsx`) |
+| Rows that move | `Moving`, with `data-moves` on each (`common/motion.tsx`) |
+| A button, a switch | `Button`: one `primary` per view, `quiet` only on a strip, in a field or in a bar. `Switch` |
+| A question | `ConfirmDialog` |
+| Nothing to show | `EmptyState` |
+
+**Redoing a page.** One at a time, and Rajat approves each before the next:
+
+1. Take pictures of it in the installed version, with a library like his: over a
+   thousand entries, most without a picture, many moved away.
+2. List every fact and action on it. All of them are still there afterwards.
+3. Build it from the parts above, and take its file off `OLD_LOOK`.
+4. Look at it in both themes, at 1512 and 900 px, empty, with one entry, with
+   many, and with long names; go through it with the keyboard only. A line hides
+   what doesn't fit, so look for what's missing too.
+5. Film what moves, and show him before and after.
+
+---
+
 ## Developing
 
 - **Checks:**
@@ -326,22 +423,6 @@ Why things are the way they are, where the code alone doesn't say.
     `--config "{\"bundle\":{\"createUpdaterArtifacts\":false}}"`.
   - Data is in `%APPDATA%\com.rainacorp.prism\`; the log is in
     `%LOCALAPPDATA%\com.rainacorp.prism\logs\`.
-
-### Interface rules
-
-Set in the 2.5–2.6 overhaul; ESLint enforces the first.
-
-- **Type scale:** 12 / 13 / 14 / 16 / 20 / 24 px tokens. No `text-[Npx]`, and
-  no muted text below /80.
-- **One page layout:** the title once per page, `.page-container` for width.
-  Downloads is a centred column by choice (the Hybrid home, 2026-11-08).
-- **Sidebar:** the large logo, "by RainaCorp" and the RainaCorp mark at its
-  foot stay. Below 1000 px it collapses to icons.
-- **Empty states** offer the action as a button ("Add a link", "Play a file").
-- **Destructive actions:** an undo toast when it can be undone, a confirm
-  dialog only for deleting files.
-- **Disabled controls** say why in a tooltip.
-- **Vocabulary:** Downloads, Library, Subscriptions, Cancelled; sentence case.
 
 ### Text and translation
 

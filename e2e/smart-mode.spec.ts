@@ -16,9 +16,14 @@ async function start(page: Page, settings: object = {}, history: object[] = []) 
 
 const queue = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('prism_queue') ?? '[]'));
 const box = (page: Page) => page.getByPlaceholder(/Paste a video URL/);
-/** Several links at once, from a text file. */
-async function importList(page: Page, text: string) {
-  await page.locator('input[type=file]').first().setInputFiles({ name: 'links.txt', mimeType: 'text/plain', buffer: Buffer.from(text) });
+/** Several links at once, pasted as they were copied: one to a line. */
+async function addList(page: Page, text: string) {
+  await box(page).evaluate((el, text) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', text);
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  }, text);
+  await page.getByRole('button', { name: 'Fetch' }).click();
 }
 async function add(page: Page, link: string) {
   await box(page).fill(link);
@@ -28,7 +33,7 @@ async function add(page: Page, link: string) {
 test('switched on under the link box, a video starts without a dialog', async ({ page }) => {
   await start(page, { defaultQuality: '720p' });
   await page.getByRole('switch', { name: 'Smart mode' }).click();
-  await expect(page.getByLabel('Smart mode downloads')).toHaveValue('video');
+  await expect(page.getByRole('button', { name: 'Smart mode downloads' })).toHaveText(/^Video/);
   await add(page, 'https://youtube.com/watch?v=one');
   await expect(page.getByText(/^Added to queue/)).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -46,7 +51,8 @@ test('switched on under the link box, a video starts without a dialog', async ({
 
 test('a preset decides how, and applies to several links at once', async ({ page }) => {
   await start(page, { smartMode: true, smartModeAs: 'pod', presets: [PODCASTS] });
-  await importList(page, 'https://youtube.com/watch?v=one\nhttps://youtube.com/watch?v=two');
+  await expect(page.getByRole('button', { name: 'Smart mode downloads' })).toHaveText('Podcasts');
+  await addList(page, 'https://youtube.com/watch?v=one\nhttps://youtube.com/watch?v=two');
   await expect(page.getByText(/2 added/)).toBeVisible({ timeout: 15000 });
   const items = await queue(page);
   expect(items).toHaveLength(2);
@@ -58,7 +64,7 @@ test('a preset decides how, and applies to several links at once', async ({ page
 
 test('playlists still ask which videos, also among several links', async ({ page }) => {
   await start(page, { smartMode: true, smartModeAs: 'audio' });
-  await importList(page, 'https://youtube.com/playlist?list=PL1\nhttps://youtube.com/watch?v=two\nhttps://youtube.com/playlist?list=PL2');
+  await addList(page, 'https://youtube.com/playlist?list=PL1\nhttps://youtube.com/watch?v=two\nhttps://youtube.com/playlist?list=PL2');
   const dialog = page.getByRole('dialog');
   const all = dialog.getByRole('checkbox', { name: /Select all/ });
   await expect(all).toBeVisible({ timeout: 15000 });

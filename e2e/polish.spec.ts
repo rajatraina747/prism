@@ -1,11 +1,11 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 
 function seed(page: Page, view: 'grid' | 'list' = 'list') {
   return page.addInitScript((libraryView) => {
     const item = (i: number, extra: object = {}) => ({
       id: `h${i}`,
       metadata: {
-        title: `A finished video with a fairly long name, number ${i}`, duration: 60, thumbnail: '', formats: [],
+        title: i === 4 ? 'Short' : `A finished video with a fairly long name that needs two lines, number ${i}`, duration: 60, thumbnail: '', formats: [],
         source: { url: `https://example.com/v/${i}`, domain: 'example.com', addedAt: '2026-09-01T00:00:00Z' },
       },
       settings: { format: null, destination: '~/Downloads/Prism', filename: `v${i}`, retryCount: 3, startImmediately: true },
@@ -23,25 +23,25 @@ function seed(page: Page, view: 'grid' | 'list' = 'list') {
 }
 
 for (const width of [800, 1200]) {
-  test(`Library cards keep their actions inside and leave no empty strip at ${width}px`, async ({ page }) => {
+  test(`Library cells keep their actions inside and line up at ${width}px`, async ({ page }) => {
     await seed(page, 'grid');
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/library');
-    const card = page.getByRole('option').first();
-    await expect(card.getByRole('button', { name: 'Open in default player' })).toHaveText('Open');
-    const fit = await card.evaluate(el => {
+    const cells = page.getByRole('option');
+    await expect(cells.first().getByRole('button', { name: 'Open in default player' })).toHaveText('Open');
+    const fit = (cell: Locator) => cell.evaluate(el => {
       const box = el.getBoundingClientRect();
       const buttons = [...el.querySelectorAll('button')].map(b => b.getBoundingClientRect());
-      const text = el.querySelector('h4')!.parentElement!.parentElement!.getBoundingClientRect();
       return {
-        right: Math.max(...buttons.map(b => b.right)) <= box.right,
-        bottom: Math.max(...buttons.map(b => b.bottom)) <= box.bottom,
-        gap: Math.min(...buttons.map(b => b.top)) - text.bottom,
+        inside: Math.max(...buttons.map(b => b.right)) <= box.right && Math.max(...buttons.map(b => b.bottom)) <= box.bottom,
+        clear: Math.min(...buttons.map(b => b.top)) > el.querySelector('p')!.getBoundingClientRect().bottom,
+        top: Math.min(...buttons.map(b => b.top)),
       };
     });
-    expect(fit.right && fit.bottom).toBe(true);
-    expect(fit.gap).toBeGreaterThanOrEqual(4);
-    expect(fit.gap).toBeLessThanOrEqual(14);
+    // One's title takes two lines and the other's one: their buttons are level.
+    const [a, b] = [await fit(cells.nth(0)), await fit(cells.nth(1))];
+    expect([a.inside, a.clear, b.inside, b.clear]).toEqual([true, true, true, true]);
+    expect(a.top).toBe(b.top);
   });
 }
 
@@ -78,10 +78,10 @@ test('the collapsed sidebar keeps the count clear of its icon', async ({ page })
   await seed(page);
   await page.setViewportSize({ width: 900, height: 600 });
   await page.goto('/');
-  const link = page.getByRole('link', { name: /^Library/ });
-  const icon = await link.locator('svg').boundingBox();
-  const count = await link.getByTitle(/failed|attention/i).boundingBox();
-  expect(count!.y + count!.height).toBeLessThanOrEqual(icon!.y);
+  const link = page.getByRole('link', { name: /^Downloads/ });
+  const icon = (await link.locator('svg').boundingBox())!;
+  const count = (await link.getByTitle(/failed/i).boundingBox())!;
+  expect(count.x >= icon.x + icon.width || count.y + count.height <= icon.y).toBe(true);
 });
 
 test('the web demo says the player needs the desktop app', async ({ page }) => {

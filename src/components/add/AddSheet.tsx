@@ -156,7 +156,7 @@ export function AddSheet({ open, onOpenChange, onAdd, onCreateTorrent }: {
               disabled={links.length === 0}
               onClick={() => submit(links)}
               title={`${MOD_KEY}Enter`}
-              className="px-4 py-1.5 rounded-lg bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-40"
+              className="px-4 py-1.5 rounded-lg bg-primary-fill text-xs font-semibold text-primary-foreground hover:bg-primary-fill/90 transition-colors disabled:opacity-40"
             >
               {links.length > 1 ? t('add.sheet.addMany', { count: links.length }) : t('add.sheet.add')}
             </button>

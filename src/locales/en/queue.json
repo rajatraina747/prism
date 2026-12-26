@@ -9,7 +9,6 @@
     "dhtNodes_other": "DHT {{count}} nodes",
     "dhtOff": "DHT off",
     "utpOn": "uTP on",
-    "down": "Session download speed",
     "up": "Session upload speed",
     "peersTitle": "{{seen}} peers discovered, {{connecting}} connecting",
     "peers_one": "{{count}} peer",
@@ -43,16 +42,22 @@
     "ratio": "Ratio"
   },
   "canceling": "Canceling: {{title}}",
-  "subtitleEmpty": "Paste a link, a magnet or a .torrent to start",
-  "subtitle": "{{count}} in the list",
+  "note": {
+    "downloading": "{{count}} downloading",
+    "seeding": "{{count}} seeding",
+    "waiting": "{{count}} waiting",
+    "paused": "{{count}} paused"
+  },
   "pauseAll": "Pause all",
   "resumeAll": "Resume all",
   "filterLabel": "Filter downloads",
   "sortLabel": "Sort downloads",
+  "sortPrefix": "Sort:",
   "byCategory": "Filter by category",
   "allCategories": "All categories",
   "byLabel": "Filter by label",
   "allLabels": "All labels",
+  "unnamed": "Unnamed",
   "searchPlaceholder": "Filter downloads…",
   "selected": "{{count}} selected",
   "pause": "Pause",
@@ -60,6 +65,7 @@
   "updateTracker": "Update tracker",
   "remove": "Remove",
   "clearSelection": "Clear selection",
+  "selectionActions": "Actions for the selected downloads",
   "retry": "Retry",
   "retrying_one": "Retrying {{count}} download",
   "retrying_other": "Retrying {{count}} downloads",
@@ -93,7 +99,6 @@
   "nothingMatches": "Nothing matches “{{search}}”.",
   "deleteTitle": "Remove torrent and delete its files?",
   "deleteDescription": "This stops \"{{title}}\" and permanently deletes everything it downloaded. This cannot be undone.",
-  "theTorrent": "the torrent",
   "deleteFiles": "Delete files",
   "removeTitle_one": "Remove {{count}} download?",
   "removeTitle_other": "Remove {{count}} downloads?",
@@ -105,15 +110,13 @@
     "copyFailed": "Could not copy link",
     "dragTitle": "Drag to reorder (or focus and use arrow keys)",
     "reorder": "Reorder {{title}} — position {{position}} of {{count}}. Use arrow keys to move.",
-    "category": "Category: {{name}}",
-    "labelName": "Label: {{name}}",
+    "filed": "Filed under {{tags}}",
     "subs": "+ Subs",
     "processing": "Processing — merging & finishing up…",
-    "progressBytes": "{{done}} / {{total}}",
+    "progressBytes": "{{done}} of {{total}}",
     "sizePending": "size pending",
     "uploadSpeed": "Upload speed",
     "up": "↑ {{speed}}",
-    "eta": "ETA {{eta}}",
     "shareRatio": "Share ratio",
     "ratio": "ratio {{ratio}}",
     "uploaded": "{{size}} uploaded",
@@ -123,13 +126,11 @@
     "files_other": "{{count}} files",
     "downloadFile": "Download {{name}}",
     "keepOne": "At least one file must stay selected",
-    "bittorrent": "BitTorrent",
-    "direct": "Direct download",
     "retryIn": "Retrying in {{clock}}",
     "retrying": "Retrying…",
     "rowLabel": "{{title}}, {{status}}",
-    "pausedProgress": "{{done}} / {{total}} · {{percent}}%",
-    "pausedPending": "{{done}} · size pending"
+    "timeLeft": "{{time}} left",
+    "finishing": "Finishing"
   },
   "actions": {
     "details": "Details",
@@ -146,7 +147,6 @@
   "swarm": {
     "discovered_one": "{{count}} peer discovered in the swarm",
     "discovered_other": "{{count}} peers discovered in the swarm",
-    "seen": " · {{count}} seen",
     "connecting_one": "connecting to {{count}} peer…",
     "connecting_other": "connecting to {{count}} peers…",
     "unreachableTitle": "Peers exist but none are reachable — possible NAT/firewall issue",
@@ -156,14 +156,11 @@
     "searching": "searching for peers"
   },
   "home": {
-    "active": "Active",
-    "currentSpeed": "Current speed",
-    "completed": "Completed",
-    "totalDownloaded": "Total downloaded",
     "recentDownloads": "Recent downloads",
     "playInPrism": "Play in Prism",
     "play": "Play",
     "showInFolder": "Show in folder",
-    "playLabel": "Play {{name}}"
+    "playLabel": "Play {{name}}",
+    "openLibrary": "Open Library"
   }
 }

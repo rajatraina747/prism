@@ -52,20 +52,21 @@ test.describe('Library', () => {
     await expect(firstRow).toContainText(`Library entry ${COUNT - 1}`);
 
     await page.getByRole('button', { name: 'Sort library' }).click();
-    await page.getByRole('menuitem', { name: 'Oldest first' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Oldest first' }).click();
     await expect(firstRow).toContainText('Library entry 0');
   });
 
   test('opens as a poster grid and can switch to a list and back', async ({ page }) => {
     await page.goto('/library');
     // Posters first since 2.6: the Library is where watching starts.
-    await page.getByRole('button', { name: 'Show as a list' }).click();
+    const layout = page.getByRole('radiogroup', { name: 'Layout' });
+    await expect(layout.getByRole('radio', { name: 'Show as a grid' })).toBeChecked();
+    await layout.getByRole('radio', { name: 'Show as a list' }).check();
     // Still a selectable listbox — the layout changes, not the meaning, so a
     // screen reader is told the same thing either way.
     expect(await page.getByRole('option').count()).toBeGreaterThan(0);
-    await page.getByRole('button', { name: 'Show as a grid' }).click();
+    await layout.getByRole('radio', { name: 'Show as a grid' }).check();
     expect(await page.getByRole('option').count()).toBeGreaterThan(0);
-    await expect(page.getByRole('button', { name: 'Show as a list' })).toBeVisible();
   });
 
   test('search narrows the list', async ({ page }) => {
@@ -77,7 +78,7 @@ test.describe('Library', () => {
 
   // A torrent's files can be reached from the poster grid too: the count opens
   // them in a dialog, so the card keeps its size (2026-11-05).
-  test('a grid card opens a torrent\'s files without selecting the card', async ({ page }) => {
+  test('a torrent\'s files open from its cell without selecting it, and from a row without moving it', async ({ page }) => {
     await page.addInitScript(() => {
       const history = JSON.parse(localStorage.getItem('prism_history') ?? '[]');
       history.unshift({
@@ -95,6 +96,30 @@ test.describe('Library', () => {
     await expect(dialog.getByText('Episode 1.mkv')).toBeVisible();
     await expect(dialog.getByText('Episode 2.mkv')).toBeVisible();
     await expect(page.getByRole('option', { selected: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    // It has nothing to play, so a double-click shows what's in it.
+    await page.getByRole('option', { name: /Season pack/ }).dblclick({ position: { x: 40, y: 40 } });
+    await expect(dialog.getByText('Episode 1.mkv')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('radio', { name: 'Show as a list' }).check();
+    const row = page.getByRole('option', { name: /Season pack/ });
+    const title = row.getByRole('heading', { name: 'Season pack' });
+    const before = await title.boundingBox();
+    await row.getByRole('button', { name: /Show the 2 files/ }).click();
+    await expect(row.getByText('Episode 2.mkv')).toBeVisible();
+    expect(await title.boundingBox()).toEqual(before);
+  });
+
+  test('a removed entry can be put back', async ({ page }) => {
+    await page.goto('/library');
+    const first = page.getByRole('option').first();
+    await first.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Remove from Library' }).click();
+    await expect(first).toContainText(`Library entry ${COUNT - 2}`);
+    await expect(page.getByRole('tab', { name: new RegExp(`All\\s*${COUNT - 1}`) })).toBeVisible();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(first).toContainText(`Library entry ${COUNT - 1}`);
   });
 
   test('⌘F puts the cursor in the search box', async ({ page }) => {

@@ -25,16 +25,8 @@ import {
   PlayCircle,
 } from 'lucide-react';
 import { publicAsset } from "@/lib/public-asset";
+import { playAFile } from '@/lib/play';
 import { t } from '@/i18n';
-
-/** "Play a File…" from the app menu (⌘O): any audio or video on this
- * computer, picked in a dialog Rust shows. Dynamic import keeps the Tauri
- * window APIs out of the web-demo bundle. */
-function playAFile() {
-  import('@/lib/player-window')
-    .then(({ pickAndPlay }) => pickAndPlay())
-    .catch((e) => toast.error(t('shell.playFailed', { error: e instanceof Error ? e.message : String(e) })));
-}
 
 const NAV_ITEMS = [
   { path: '/', icon: ArrowDownToLine, label: t('shell.nav.downloads') },
@@ -45,9 +37,34 @@ const NAV_ITEMS = [
 /** Pages reached from Settings, which keep Settings lit in the sidebar. */
 const UNDER_SETTINGS = ['/about', '/privacy', '/terms', '/licenses'];
 
-const BOTTOM_ITEMS = [
-  { path: '/settings', icon: Settings2, label: t('shell.nav.settings') },
-] as const;
+/** One place to go. Below 1000px only its icon shows. */
+function NavItem({ path, icon: Icon, label, current, children }: {
+  path: string; icon: React.ElementType; label: string;
+  /** Lit without being open: Settings, while on a page under it. */
+  current?: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+    <NavLink
+      to={path}
+      end={path === '/'}
+      title={label}
+      className={({ isActive }) => cn(
+        ROW, 'relative max-[999px]:py-2.5',
+        isActive || current ? 'bg-sidebar-accent text-sidebar-accent-foreground [&_svg]:text-primary' : QUIET,
+      )}
+    >
+      <Icon className="size-4 shrink-0" strokeWidth={1.8} />
+      <span className="max-[999px]:sr-only">{label}</span>
+      {children}
+    </NavLink>
+  );
+}
+
+const ROW = 'flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors max-[999px]:justify-center max-[999px]:px-0';
+const QUIET = 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground';
+/** A number at the end of a row; over the icon's corner when that's all there is. */
+const COUNT = 'text-xs font-normal tabular-nums max-[999px]:absolute max-[999px]:right-1.5 max-[999px]:top-0';
 
 function SidebarNav({ onAdd }: { onAdd: () => void }) {
   const { items: queueItems } = useQueue();
@@ -60,17 +77,17 @@ function SidebarNav({ onAdd }: { onAdd: () => void }) {
   const { pathname } = useLocation();
 
   return (
-    <aside aria-label={t('shell.navigation')} className="w-[220px] min-w-[220px] max-[999px]:w-16 max-[999px]:min-w-16 h-screen flex flex-col border-r border-border/50 bg-sidebar select-none">
+    <aside aria-label={t('shell.navigation')} className="w-[220px] min-w-[220px] max-[999px]:w-16 max-[999px]:min-w-16 h-screen flex flex-col border-r border-sidebar-border bg-sidebar select-none">
       {/* Brand. Below 1000px the sidebar is icons only, and this is the logo. */}
-      <div className="flex flex-col items-center gap-1.5 px-4 py-5 border-b border-border/30 max-[999px]:h-[72px] max-[999px]:justify-center max-[999px]:px-0 max-[999px]:py-0">
-        <img src={publicAsset("logo-nobg.webp")} alt={t('common.appName')} className="w-24 h-24 rounded-2xl object-contain shrink-0 max-[999px]:w-11 max-[999px]:h-11 max-[999px]:rounded-xl" />
+      <div className="flex flex-col items-center gap-1.5 px-4 pt-5 pb-4 max-[999px]:h-[72px] max-[999px]:justify-center max-[999px]:p-0">
+        <img src={publicAsset("logo-nobg.webp")} alt={t('common.appName')} className="size-24 object-contain shrink-0 max-[999px]:size-11" />
         <div className="min-w-0 text-center max-[999px]:sr-only">
           <p className="text-base font-semibold tracking-tight text-foreground leading-tight whitespace-nowrap flex items-center justify-center gap-2">
             {t('common.appName')}
             {service.isDemo && (
               <span
                 title={t('shell.demoTitle')}
-                className="px-1.5 rounded-full bg-warning/15 text-warning text-xs font-semibold"
+                className="text-warning text-xs font-medium"
               >
                 {t('shell.demo')}
               </span>
@@ -80,17 +97,17 @@ function SidebarNav({ onAdd }: { onAdd: () => void }) {
         </div>
       </div>
 
-      <div className="px-3 pt-3 max-[999px]:px-2">
+      <div className="space-y-1 px-3 max-[999px]:px-2">
         <button
           type="button"
           onClick={onAdd}
           title={t('shell.addTitle', { key: `${MOD_KEY}N` })}
           aria-keyshortcuts={MOD_KEY === '⌘' ? 'Meta+N' : 'Control+N'}
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors active:scale-[0.98] max-[999px]:justify-center max-[999px]:px-0"
+          className={cn(ROW, 'bg-primary-fill text-primary-foreground hover:bg-primary-fill/90 max-[999px]:py-2.5')}
         >
-          <Plus className="w-4 h-4 shrink-0" strokeWidth={2} />
+          <Plus className="size-4 shrink-0" strokeWidth={2} />
           <span className="max-[999px]:sr-only">{t('shell.add')}</span>
-          <kbd className="ml-auto text-xs font-sans opacity-70 max-[999px]:hidden">{MOD_KEY}N</kbd>
+          <kbd className="ml-auto font-sans text-xs font-normal opacity-80 max-[999px]:hidden">{MOD_KEY}N</kbd>
         </button>
         {playerAvailable && (
           <button
@@ -98,84 +115,50 @@ function SidebarNav({ onAdd }: { onAdd: () => void }) {
             onClick={playAFile}
             title={t('shell.playTitle', { key: `${MOD_KEY}O` })}
             aria-keyshortcuts={MOD_KEY === '⌘' ? 'Meta+O' : 'Control+O'}
-            className="mt-1.5 w-full flex items-center gap-2.5 px-3 py-2 rounded-lg bg-secondary text-secondary-foreground text-sm font-medium hover:bg-secondary/80 transition-colors active:scale-[0.98] max-[999px]:justify-center max-[999px]:px-0"
+            className={cn(ROW, 'bg-sidebar-accent text-sidebar-accent-foreground hover:bg-muted max-[999px]:py-2.5')}
           >
-            <PlayCircle className="w-4 h-4 shrink-0" strokeWidth={1.8} />
+            <PlayCircle className="size-4 shrink-0" strokeWidth={1.8} />
             <span className="max-[999px]:sr-only">{t('common.empty.playFile')}</span>
-            <kbd className="ml-auto text-xs font-sans opacity-70 max-[999px]:hidden">{MOD_KEY}O</kbd>
+            <kbd className="ml-auto font-sans text-xs font-normal text-muted-foreground max-[999px]:hidden">{MOD_KEY}O</kbd>
           </button>
         )}
       </div>
 
-      {/* Main Nav */}
-      <nav className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto max-[999px]:px-2">
+      <nav className="mt-5 flex-1 space-y-0.5 overflow-y-auto px-3 max-[999px]:px-2">
         {NAV_ITEMS.map(item => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            end={item.path === '/'}
-            title={item.label}
-            className={({ isActive }) => cn(
-              'flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-150 max-[999px]:justify-center max-[999px]:px-0 max-[999px]:py-3 relative',
-              isActive
-                ? 'bg-primary/12 text-primary'
-                : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
-            )}
-          >
-            <item.icon className="w-4 h-4 shrink-0" strokeWidth={1.8} />
-            <span className="max-[999px]:sr-only">{item.label}</span>
-            {item.path === '/' && activeCount > 0 && (
-              <span className="ml-auto text-xs tabular-nums font-semibold bg-primary/20 text-primary px-1.5 py-0.5 rounded-md max-[999px]:absolute max-[999px]:-top-1 max-[999px]:right-0 max-[999px]:px-1 max-[999px]:py-0">
-                {activeCount}
+          <NavItem key={item.path} {...item}>
+            {/* Failed ones wait under Downloads, in Needs attention. */}
+            {item.path === '/' && (activeCount > 0 || failedCount > 0) && (
+              <span className="ml-auto flex gap-2 max-[999px]:contents">
+                {activeCount > 0 && <span className={cn(COUNT, 'text-muted-foreground')}>{activeCount}</span>}
+                {failedCount > 0 && (
+                  <span title={t('shell.failedCount', { count: failedCount })} className={cn(COUNT, 'text-destructive', activeCount > 0 && 'max-[999px]:top-auto max-[999px]:bottom-0')}>{failedCount}</span>
+                )}
               </span>
             )}
-            {item.path === '/library' && failedCount > 0 && (
-              <span
-                title={t('shell.failedCount', { count: failedCount })}
-                className="ml-auto text-xs tabular-nums font-semibold bg-destructive/15 text-destructive px-1.5 py-0.5 rounded-md max-[999px]:absolute max-[999px]:-top-1 max-[999px]:right-0 max-[999px]:px-1 max-[999px]:py-0"
-              >
-                {failedCount}
-              </span>
-            )}
-          </NavLink>
+          </NavItem>
         ))}
       </nav>
 
-      {/* Bottom Nav */}
-      <div className="px-3 py-3 space-y-0.5 border-t border-border/30 max-[999px]:px-2">
+      <div className="px-3 pb-3 max-[999px]:px-2">
         <OutboundLink
           href="https://www.rainacorp.co.uk"
           title={t('shell.companyLink')}
-          className="flex flex-col items-center gap-1 py-2 mb-1 rounded-lg text-muted-foreground hover:text-foreground transition-colors group"
+          className="flex flex-col items-center gap-1 py-2 mb-2 rounded-md text-muted-foreground hover:text-foreground transition-colors group"
         >
           <img src={publicAsset("rainacorp-logo.webp")} alt="" className="w-7 h-7 object-contain opacity-70 group-hover:opacity-100 transition-opacity" />
           <span className="text-xs font-semibold tracking-wide whitespace-nowrap max-[999px]:sr-only">{t('shell.product')}</span>
           <span className="text-xs whitespace-nowrap max-[999px]:sr-only">{t('shell.domain')}</span>
         </OutboundLink>
-        {BOTTOM_ITEMS.map(item => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            // About and the legal pages live under Settings now.
-            title={item.label}
-            className={({ isActive }) => cn(
-              'flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-150 max-[999px]:justify-center max-[999px]:px-0 max-[999px]:py-3 relative',
-              isActive || (item.path === '/settings' && UNDER_SETTINGS.includes(pathname))
-                ? 'bg-primary/12 text-primary'
-                : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
-            )}
-          >
-            <item.icon className="w-4 h-4 shrink-0" strokeWidth={1.8} />
-            <span className="max-[999px]:sr-only">{item.label}</span>
-            {item.path === '/settings' && engine?.updateAvailable && (
-              <span
-                title={t('shell.engineAvailable', { version: engine.latest })}
-                aria-label={t('shell.engineUpdate')}
-                className="ml-auto w-2 h-2 rounded-full bg-primary max-[999px]:absolute max-[999px]:top-1 max-[999px]:right-3"
-              />
-            )}
-          </NavLink>
-        ))}
+        <NavItem path="/settings" icon={Settings2} label={t('shell.nav.settings')} current={UNDER_SETTINGS.includes(pathname)}>
+          {engine?.updateAvailable && (
+            <span
+              title={t('shell.engineAvailable', { version: engine.latest })}
+              aria-label={t('shell.engineUpdate')}
+              className="ml-auto w-2 h-2 rounded-full bg-primary max-[999px]:absolute max-[999px]:top-1 max-[999px]:right-3"
+            />
+          )}
+        </NavItem>
       </div>
 
     </aside>
@@ -345,14 +328,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <AddSheet open={addOpen} onOpenChange={setAddOpen} onAdd={addLinks} onCreateTorrent={() => setCreatingTorrent(true)} />
       {creatingTorrent && <CreateTorrentDialog onClose={() => setCreatingTorrent(false)} />}
       {dragging && (
-        <div aria-hidden="true" className="fixed inset-0 z-60 pointer-events-none flex items-center justify-center bg-background/70 border-2 border-dashed border-primary/60 rounded-xl m-2">
-          <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-card border border-border/60 text-sm font-medium text-primary">
-            <Plus className="w-4 h-4" /> {t('shell.dropToAdd')}
-          </div>
+        <div aria-hidden="true" className="fixed inset-0 z-60 m-2 pointer-events-none flex items-center justify-center rounded-lg border-2 border-primary bg-background/90 text-lg font-semibold text-foreground">
+          {t('shell.dropToAdd')}
         </div>
       )}
       <div className="flex-1 flex flex-col min-w-0">
-        <main ref={mainRef} className="flex-1 overflow-auto">
+        {/* Always room for the scroll bar, or a page that grows past the window
+            shifts sideways (`scrollbar-gutter` isn't kept by WebKit). */}
+        <main ref={mainRef} className="flex-1 overflow-x-auto overflow-y-scroll">
           {children}
         </main>
       </div>

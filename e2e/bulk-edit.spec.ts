@@ -52,8 +52,7 @@ test('bulk edit sets a speed limit and a label on every selected download', asyn
 
 test('Retry restarts only the failed ones in the selection', async ({ page }) => {
   await selectAll(page);
-  // The failed row has a Retry of its own; the selection bar's comes first.
-  await page.getByRole('button', { name: 'Retry', exact: true }).first().click();
+  await page.getByRole('toolbar', { name: 'Actions for the selected downloads' }).getByRole('button', { name: 'Retry' }).click();
   await expect(page.getByText('Retrying 1 download')).toBeVisible();
   await expect(page.locator('[aria-label^="Charlie archive"]').first()).not.toHaveAttribute('aria-label', /Failed/);
   await expect(page.locator('[aria-label^="Alpha archive"]').first()).toHaveAttribute('aria-label', /Paused/);

@@ -1,28 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { StatusBadge, ProgressBar, EmptyState, Panel } from '../common';
+import { ProgressBar, EmptyState, Panel } from '../common';
 import { AlertCircle } from 'lucide-react';
-
-describe('StatusBadge', () => {
-  it('renders all statuses with correct labels', () => {
-    const statuses = [
-      { status: 'queued' as const, label: 'Queued' },
-      { status: 'parsing' as const, label: 'Parsing' },
-      { status: 'ready' as const, label: 'Ready' },
-      { status: 'downloading' as const, label: 'Downloading' },
-      { status: 'paused' as const, label: 'Paused' },
-      { status: 'completed' as const, label: 'Completed' },
-      { status: 'failed' as const, label: 'Failed' },
-      { status: 'canceled' as const, label: 'Cancelled' },
-    ];
-
-    for (const { status, label } of statuses) {
-      const { unmount } = render(<StatusBadge status={status} />);
-      expect(screen.getByText(label)).toBeTruthy();
-      unmount();
-    }
-  });
-});
 
 describe('ProgressBar', () => {
   it('renders with correct width style', () => {

@@ -143,7 +143,7 @@ export function ConvertDialog({ sources, onClose, onConvert }: {
             {t('common.cancel')}
           </button>
           <DisabledReason reason={problem}>
-            <button type="button" disabled={!!problem} onClick={submit} className="px-4 py-1.5 rounded-lg bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-40">
+            <button type="button" disabled={!!problem} onClick={submit} className="px-4 py-1.5 rounded-lg bg-primary-fill text-xs font-semibold text-primary-foreground hover:bg-primary-fill/90 transition-colors disabled:opacity-40">
               {t('convert.start')}
             </button>
           </DisabledReason>

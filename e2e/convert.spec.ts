@@ -42,8 +42,10 @@ test('one Library file is converted, smaller and trimmed', async ({ page }) => {
   ]);
   // It runs in Downloads, and can be stopped but not paused.
   await page.getByRole('link', { name: /Downloads/ }).first().click();
-  await expect(page.getByText(/Converting to MP4 \(H\.264\)/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toHaveCount(0);
+  const running = page.getByRole('option', { name: /Alpha/ });
+  await expect(running).toContainText('Converting');
+  await expect(running).toContainText('MP4 (H.264)');
+  await expect(running.getByRole('button', { name: 'Pause' })).toHaveCount(0);
 });
 
 test('several at once, leaving out what is not audio or video', async ({ page }) => {
@@ -68,7 +70,7 @@ test('the dialog has no hard-coded English and fits a narrow window', async ({ p
   await page.addInitScript(() => localStorage.setItem('prism_locale', 'pseudo'));
   await page.setViewportSize({ width: 640, height: 600 });
   await page.reload();
-  await page.locator('button:has(svg.lucide-file-output)').first().click();
+  await page.locator('main header button').nth(1).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText(/^[A-Za-z ,.']{4,}$/)).toHaveText(['Holiday']);

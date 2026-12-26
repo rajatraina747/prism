@@ -75,9 +75,11 @@ describe('QueueTable', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
   });
 
-  it('shows Remove button for completed items', () => {
-    render(<QueueTable items={[makeItem({ status: 'completed' })]} {...defaultProps} />);
-    expect(screen.getByRole('button', { name: 'Remove' })).toBeTruthy();
+  it('says a finished item is done, at its full size', () => {
+    render(<QueueTable items={[makeItem({ status: 'completed', progress: 99.6 })]} {...defaultProps} />);
+    expect(screen.getByText('Done')).toBeTruthy();
+    expect(screen.getByText('100%')).toBeTruthy();
+    expect(screen.getByText('95.4 MB')).toBeTruthy();
   });
 
   it('calls onPause when Pause is clicked', () => {
@@ -150,7 +152,7 @@ describe('QueueTable', () => {
     expect(screen.getByText('Video B')).toBeTruthy();
   });
 
-  it('displays status badge', () => {
+  it('says how an item is doing', () => {
     render(<QueueTable items={[makeItem({ status: 'downloading', progress: 25 })]} {...defaultProps} />);
     expect(screen.getByText('Downloading')).toBeTruthy();
   });
@@ -164,10 +166,21 @@ describe('QueueTable — torrents', () => {
     expect(screen.getByText(/searching for peers · 7m/)).toBeInTheDocument();
   });
 
+  it('says why a torrent is stuck in place of its empty figures', () => {
+    render(<QueueTable {...props} items={[makeItem({ kind: 'torrent', status: 'downloading', peers: 0, peersSeen: 23, peersConnecting: 0 })]} />);
+    expect(screen.getByText('0 of 23 peers reachable')).toBeTruthy();
+    expect(screen.queryByText(/0 B\/s/)).toBeNull();
+  });
+
+  it('shows how many peers it has, and how many were found on hover', () => {
+    render(<QueueTable {...props} items={[makeItem({ kind: 'torrent', status: 'downloading', speed: 1024, peers: 13, peersSeen: 768 })]} />);
+    expect(screen.getByText('13 peers').title).toBe('768 peers discovered in the swarm');
+  });
+
   it('shows "size pending" instead of 0 B for a torrent without metadata', () => {
     render(<QueueTable {...props} items={[makeItem({ kind: 'torrent', status: 'downloading', totalBytes: 0 })]} />);
     expect(screen.getByText('size pending')).toBeInTheDocument();
-    expect(screen.queryByText('0 B / 0 B')).not.toBeInTheDocument();
+    expect(screen.queryByText(/0 B of/)).not.toBeInTheDocument();
   });
 
   it('renders the pieces map and upload speed for a live torrent', () => {
@@ -176,16 +189,22 @@ describe('QueueTable — torrents', () => {
     expect(screen.getByText(/↑ 2 KB\/s/)).toBeInTheDocument();
   });
 
-  it('offers Update tracker for live torrents only, and calls it', () => {
+  it('offers Update tracker on a right-click, for live torrents only', async () => {
     const onReannounce = vi.fn();
     render(<QueueTable {...props} onReannounce={onReannounce} items={[
       makeItem({ id: 'live', kind: 'torrent', status: 'downloading' }),
       makeItem({ id: 'http', status: 'downloading' }),
       makeItem({ id: 'paused', kind: 'torrent', status: 'paused' }),
     ]} />);
-    const buttons = screen.getAllByRole('button', { name: 'Update tracker' });
-    expect(buttons).toHaveLength(1);
-    fireEvent.click(buttons[0]);
+    const rows = screen.getAllByRole('option');
+    for (const row of [rows[1], rows[2]]) {
+      fireEvent.contextMenu(row);
+      await screen.findByRole('menuitem', { name: 'Cancel' });
+      expect(screen.queryByRole('menuitem', { name: 'Update tracker' })).toBeNull();
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    }
+    fireEvent.contextMenu(rows[0]);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Update tracker' }));
     expect(onReannounce).toHaveBeenCalledWith('live');
   });
 

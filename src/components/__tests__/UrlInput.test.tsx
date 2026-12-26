@@ -8,11 +8,17 @@ vi.mock('@/services/ServiceProvider', () => ({ useService: () => ({ readClipboar
 beforeEach(() => { readClipboard.mockReset(); });
 
 describe('UrlInput', () => {
-  it('renders the input and buttons', () => {
+  it('offers Paste while it is empty, and Fetch and a way to clear it once it is not', () => {
     render(<UrlInput onSubmit={vi.fn()} />);
-    expect(screen.getByPlaceholderText(/Paste a video URL/i)).toBeTruthy();
+    const input = screen.getByPlaceholderText(/Paste a video URL/i);
     expect(screen.getByText('Paste')).toBeTruthy();
+    expect(screen.queryByText('Fetch')).toBeNull();
+    fireEvent.change(input, { target: { value: 'https://example.com/video' } });
     expect(screen.getByText('Fetch')).toBeTruthy();
+    expect(screen.queryByText('Paste')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear the link' }));
+    expect(input).toHaveValue('');
+    expect(input).toHaveFocus();
   });
 
   it('calls onSubmit when Fetch is clicked with a URL', () => {
@@ -40,19 +46,13 @@ describe('UrlInput', () => {
   it('does not call onSubmit when input is empty', () => {
     const onSubmit = vi.fn();
     render(<UrlInput onSubmit={onSubmit} />);
-    fireEvent.click(screen.getByText('Fetch'));
+    fireEvent.keyDown(screen.getByPlaceholderText(/Paste a video URL/i), { key: 'Enter' });
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('Fetch button is disabled when input is empty', () => {
-    render(<UrlInput onSubmit={vi.fn()} />);
-    const fetchBtn = screen.getByText('Fetch');
-    expect(fetchBtn).toBeDisabled();
-  });
-
-  it('shows loading state', () => {
+  it('says when it is reading the link', () => {
     render(<UrlInput onSubmit={vi.fn()} isLoading />);
-    expect(screen.getByText('Parsing…')).toBeTruthy();
+    expect(screen.getByRole('status')).toHaveTextContent('Reading the link…');
   });
 
   it('shows error message', () => {

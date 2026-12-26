@@ -1,5 +1,6 @@
 import type { DownloadError } from '@/types/models';
 import { classifyError, conciseError } from '@/services/errors';
+import { Button } from '@/components/ui/button';
 import { requestNavigate, COOKIES_SETTINGS_PATH, ENGINE_SETTINGS_PATH } from '@/lib/nav-bus';
 import { IS_MAC } from '@/lib/platform';
 import { browserSignIn, openFullDiskAccess } from '@/lib/browser-sign-in';
@@ -7,13 +8,10 @@ import { useService } from '@/services/ServiceProvider';
 import { useCookieBrowser } from '@/stores/AppProvider';
 import { useTranslation } from 'react-i18next';
 
-const PRIMARY = 'px-2 py-1 rounded-md bg-primary/15 text-xs font-medium text-primary hover:bg-primary/25 transition-colors active:scale-[0.97]';
-const SECONDARY = 'px-2 py-1 rounded-md bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors active:scale-[0.97]';
-
 /** Why a download failed and what to do about it: the suggestion first, the
  * engine's own words (one line; full text on hover) beneath, then the fix.
  * Retry is always offered — classification is a best guess — but the fix that
- * matters (browser cookies) comes first. Used on Transfers rows and in the
+ * matters (browser cookies) comes first. Used on Downloads rows and in the
  * Library. */
 export function FailureNote({ error, url, onRetry, onChooseFolder, retryLabel }: {
   error: DownloadError;
@@ -35,50 +33,16 @@ export function FailureNote({ error, url, onRetry, onChooseFolder, retryLabel }:
   const folderHint = chooseFolder && (problem.category === 'permission' ? t('common.failure.cantWrite') : t('common.failure.diskFull'));
   const signIn = browserSignIn(service, cookieBrowser, problem, url);
   return (
-    <div className="mt-1.5 space-y-1">
-      <p className="text-xs text-destructive">{signIn?.hint ?? folderHint ?? error.suggestion ?? suggestion}</p>
-      <p className="text-xs text-muted-foreground truncate" title={error.detail ?? error.message}>{conciseError(error.message)}</p>
-      <div className="flex items-center gap-1.5 pt-0.5">
-        {signIn && (
-          <button type="button" onClick={signIn.open} className={PRIMARY}>
-            {signIn.label}
-          </button>
-        )}
-        {chooseFolder && (
-          <button type="button" onClick={chooseFolder} className={PRIMARY}>
-            {t('common.failure.chooseFolder')}
-          </button>
-        )}
-        {canFixAccess && (
-          <button type="button" onClick={() => openFullDiskAccess(service)} className={PRIMARY}>
-            {t('common.failure.openFullDiskAccess')}
-          </button>
-        )}
-        {action === 'cookies' && (
-          <button
-            type="button"
-            onClick={() => requestNavigate(COOKIES_SETTINGS_PATH)}
-            className={signIn || canFixAccess ? SECONDARY : PRIMARY}
-          >
-            {t('common.failure.setCookies')}
-          </button>
-        )}
-        {action === 'engine' && (
-          <button
-            type="button"
-            onClick={() => requestNavigate(ENGINE_SETTINGS_PATH)}
-            className={PRIMARY}
-          >
-            {t('common.failure.updateEngine')}
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={onRetry}
-          className={SECONDARY}
-        >
-          {retryLabel ?? t('common.retry')}
-        </button>
+    <div className="space-y-1 text-xs">
+      <p className="text-foreground">{signIn?.hint ?? folderHint ?? error.suggestion ?? suggestion}</p>
+      <p className="truncate text-muted-foreground" title={error.detail ?? error.message}>{conciseError(error.message)}</p>
+      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+        {signIn && <Button size="sm" onClick={signIn.open}>{signIn.label}</Button>}
+        {chooseFolder && <Button size="sm" onClick={chooseFolder}>{t('common.failure.chooseFolder')}</Button>}
+        {canFixAccess && <Button size="sm" onClick={() => openFullDiskAccess(service)}>{t('common.failure.openFullDiskAccess')}</Button>}
+        {action === 'cookies' && <Button size="sm" onClick={() => requestNavigate(COOKIES_SETTINGS_PATH)}>{t('common.failure.setCookies')}</Button>}
+        {action === 'engine' && <Button size="sm" onClick={() => requestNavigate(ENGINE_SETTINGS_PATH)}>{t('common.failure.updateEngine')}</Button>}
+        <Button size="sm" onClick={onRetry}>{retryLabel ?? t('common.retry')}</Button>
       </div>
     </div>
   );

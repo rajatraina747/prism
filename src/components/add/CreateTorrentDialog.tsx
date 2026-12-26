@@ -12,7 +12,7 @@ import { buildSharedItem } from '@/stores/torrent-item';
 import { t } from '@/i18n';
 
 const secondary = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors';
-const primary = 'px-4 py-1.5 rounded-lg bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-40';
+const primary = 'px-4 py-1.5 rounded-lg bg-primary-fill text-xs font-semibold text-primary-foreground hover:bg-primary-fill/90 transition-colors disabled:opacity-40';
 
 /** Make a torrent of something the user has: choose it, wait while it is read,
  * then save the .torrent, copy its link or start sharing. Mounted only while

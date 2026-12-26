@@ -24,7 +24,7 @@ const paused = (n: number) => ({
   retryAttempt: 0,
 });
 
-async function seed(page: Page, queueLength: number, over: object = {}) {
+async function seed(page: Page, queueLength: number, over: object = {}, queue?: object[]) {
   await page.addInitScript(({ history, queue }) => {
     localStorage.setItem('prism_splash_seen', '1');
     localStorage.setItem('prism_history', JSON.stringify(history));
@@ -32,15 +32,14 @@ async function seed(page: Page, queueLength: number, over: object = {}) {
     localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false }));
   }, {
     history: [1, 2, 3, 4].map(n => ({ ...finished(n), ...over })),
-    queue: Array.from({ length: queueLength }, (_, i) => paused(i + 1)),
+    queue: queue ?? Array.from({ length: queueLength }, (_, i) => paused(i + 1)),
   });
   await page.goto('/');
 }
 
 test.describe('Downloads home', () => {
-  test('an idle page shows the totals and recent downloads', async ({ page }) => {
+  test('an idle page shows recent downloads', async ({ page }) => {
     await seed(page, 0);
-    await expect(page.getByText('Total downloaded')).toBeVisible();
     await expect(page.getByText('Recent downloads')).toBeVisible();
     await expect(page.getByText('Finished 3')).toBeVisible();
     await expect(page.getByText('Finished 4')).toBeHidden();
@@ -57,7 +56,23 @@ test.describe('Downloads home', () => {
     await seed(page, 4);
     await expect(page.getByText('Active 4')).toBeVisible();
     await expect(page.getByText('Recent downloads')).toBeHidden();
-    await expect(page.getByText('Total downloaded')).toBeVisible();
+  });
+
+  test('a recent download that was moved away says so, and offers nothing that needs it', async ({ page }) => {
+    await seed(page, 0, { filePath: '/gone/film.mp4' });
+    await expect(page.getByText('Missing')).toHaveCount(3);
+    await expect(page.getByRole('button', { name: /^(Open|Play|Show) Finished/ })).toHaveCount(0);
+  });
+
+  test('a download is seen to finish before it moves to Recent downloads', async ({ page }) => {
+    await seed(page, 0, {}, [{ ...paused(1), kind: 'direct', status: 'downloading', totalBytes: 40_000_000, downloadedBytes: 39_000_000, progress: 97.5 }]);
+    const row = page.getByRole('option', { name: /Active 1/ });
+    await expect(row).toContainText('Done', { timeout: 15000 });
+    await expect(row).toContainText('100%');
+    // What it could do before is over; nothing takes its place under the pointer.
+    await expect(row.getByRole('button')).toHaveCount(0);
+    await expect(row).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Recent downloads' }).getByText('Active 1')).toBeVisible();
   });
 
   test('a first run still explains the empty page', async ({ page }) => {

@@ -113,12 +113,12 @@ export function DetailPanel({ item, height, onHeightChange, onClose, onUpdateFil
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="flex-1 min-h-0 flex flex-col px-3 pb-3">
         <div className="flex items-center gap-2">
-          <TabsList className="h-8">
-            <TabsTrigger value="general" className="text-xs h-6">{t('details.tabs.general')}</TabsTrigger>
-            {isTorrent && <TabsTrigger value="files" className="text-xs h-6">{t('details.tabs.files')}</TabsTrigger>}
-            {isTorrent && <TabsTrigger value="peers" className="text-xs h-6">{t('details.tabs.peers')}</TabsTrigger>}
-            {isTorrent && <TabsTrigger value="trackers" className="text-xs h-6">{t('details.tabs.trackers')}</TabsTrigger>}
-            {!isConvert && <TabsTrigger value="speed" className="text-xs h-6">{t('details.tabs.speed')}</TabsTrigger>}
+          <TabsList>
+            <TabsTrigger value="general">{t('details.tabs.general')}</TabsTrigger>
+            {isTorrent && <TabsTrigger value="files">{t('details.tabs.files')}</TabsTrigger>}
+            {isTorrent && <TabsTrigger value="peers">{t('details.tabs.peers')}</TabsTrigger>}
+            {isTorrent && <TabsTrigger value="trackers">{t('details.tabs.trackers')}</TabsTrigger>}
+            {!isConvert && <TabsTrigger value="speed">{t('details.tabs.speed')}</TabsTrigger>}
           </TabsList>
           <span className="text-xs text-foreground truncate flex-1 min-w-0" title={item.metadata.title}>{item.metadata.title}</span>
           <button onClick={onClose} aria-label={t('details.close')} className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors">

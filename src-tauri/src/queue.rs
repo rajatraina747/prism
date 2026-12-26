@@ -26,8 +26,9 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::download_manager::DownloadComplete;
 use crate::queue_rules::{self as rules, Item};
 
-/// How long a finished item stays in Transfers before it moves to the Library.
-const ARCHIVE_AFTER: Duration = Duration::from_millis(300);
+/// How long a finished item stays in Downloads before it moves to the Library:
+/// long enough to see it finish (`Refraction` in motion.tsx takes a second).
+const ARCHIVE_AFTER: Duration = Duration::from_secs(1);
 /// Progress alone is saved at most this often (a status change, at once).
 const PROGRESS_SAVE_EVERY: Duration = Duration::from_secs(2);
 /// The page hears about changes at most this often.

@@ -231,7 +231,7 @@ export function BulkEditDialog({ open, onOpenChange, items, onApply }: {
               type="button"
               disabled={plan.changed === 0}
               onClick={() => { onApply(plan.changes, plan.changed); onOpenChange(false); }}
-              className="px-4 py-2 rounded-lg bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
+              className="px-4 py-2 rounded-lg bg-primary-fill text-xs font-semibold text-primary-foreground hover:bg-primary-fill/90 transition-colors disabled:opacity-50"
             >
               {t('queue.bulkEdit.apply')}
             </button>
