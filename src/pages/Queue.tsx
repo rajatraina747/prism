@@ -302,7 +302,7 @@ export default function Queue() {
       <Moving
         order={[...orderedIds, '', ...(showRecent ? recentDownloads.map(i => i.id) : [])].join()}
         view={[filter, search, activeCategory, activeLabel].join()}
-        className={cn('flex flex-col', !showRecent && 'flex-1 min-h-[360px]')}
+        className={cn('flex flex-col', !showRecent && 'flex-1')}
       >
         {(filter === 'errored' && visibleItems.length === 0) || (showRecent && activeItems.length === 0) ? null : activeItems.length === 0 ? (
           <EmptyState
