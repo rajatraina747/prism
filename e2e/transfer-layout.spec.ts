@@ -11,6 +11,8 @@ for (const w of [1500, 900]) test('transfer row and peers table fit at ' + w, as
   await expect(row).toBeVisible();
   const factsH = await row.getByText(/ left$/).locator('..').evaluate(e => e.getBoundingClientRect().height);
   expect(factsH).toBeLessThanOrEqual(16.5);
+  // The line hides what doesn't fit: at full width that mustn't be the peers.
+  if (w === 1500) await expect(row.getByText(/^\d+ peers$/)).toBeInViewport({ ratio: 1 });
   await row.dblclick();
   await page.getByRole('tab', { name: 'Peers' }).click();
   await page.locator('table td').first().waitFor();

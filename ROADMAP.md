@@ -316,7 +316,8 @@ and under [Next up](#next-up).
   strip of them. No control waits for the pointer to show. The first rows
   without boxes read as if nothing in them could be clicked (2026-12-26).
 - **Taking a box away takes no fact away.** The state is in words, and figures
-  sit in columns that stay put as they change.
+  sit in columns that stay put as they change. With no figures to show, a row
+  says why.
 - **Say it once.** No subtitle that repeats the title, no message about what the
   row already shows.
 - **Colour means something.** Green is the main action, progress, and what's
@@ -378,7 +379,8 @@ nothing moves for decoration, and Reduce motion turns it all off.
 2. List every fact and action on it. All of them are still there afterwards.
 3. Build it from the parts above, and take its file off `OLD_LOOK`.
 4. Look at it in both themes, at 1512 and 900 px, empty, with one entry, with
-   many, and with long names; go through it with the keyboard only.
+   many, and with long names; go through it with the keyboard only. A line hides
+   what doesn't fit, so look for what's missing too.
 5. Film what moves, and show him before and after.
 
 ---

@@ -166,6 +166,17 @@ describe('QueueTable — torrents', () => {
     expect(screen.getByText(/searching for peers · 7m/)).toBeInTheDocument();
   });
 
+  it('says why a torrent is stuck in place of its empty figures', () => {
+    render(<QueueTable {...props} items={[makeItem({ kind: 'torrent', status: 'downloading', peers: 0, peersSeen: 23, peersConnecting: 0 })]} />);
+    expect(screen.getByText('0 of 23 peers reachable')).toBeTruthy();
+    expect(screen.queryByText(/0 B\/s/)).toBeNull();
+  });
+
+  it('shows how many peers it has, and how many were found on hover', () => {
+    render(<QueueTable {...props} items={[makeItem({ kind: 'torrent', status: 'downloading', speed: 1024, peers: 13, peersSeen: 768 })]} />);
+    expect(screen.getByText('13 peers').title).toBe('768 peers discovered in the swarm');
+  });
+
   it('shows "size pending" instead of 0 B for a torrent without metadata', () => {
     render(<QueueTable {...props} items={[makeItem({ kind: 'torrent', status: 'downloading', totalBytes: 0 })]} />);
     expect(screen.getByText('size pending')).toBeInTheDocument();

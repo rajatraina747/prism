@@ -197,6 +197,8 @@ const QueueRow = React.memo(function QueueRow({
   const isPartial = isActive || isPaused;
   // Showing live numbers, rather than waiting, converting or finishing up.
   const isTransferring = isActive && !isConvert && !item.retryAt && item.stage !== 'processing';
+  // Nobody to download from, so there are no figures: the row says why instead.
+  const isAlone = isTorrent && isTransferring && !item.peers && !item.speed && !item.uploadSpeed;
   const ended = useEnded(status);
   const [showFiles, setShowFiles] = useState(false);
   const files = item.files ?? [];
@@ -240,9 +242,13 @@ const QueueRow = React.memo(function QueueRow({
               : isTorrent ? t('queue.table.sizePending') : formatBytes(item.downloadedBytes)}
           </span>
         ) : item.totalBytes > 0 && <span>{formatBytes(item.totalBytes)}</span>}
-        {(isTransferring || isDone) && <span className="min-w-16.5 text-foreground">{isTransferring && formatSpeed(item.speed)}</span>}
-        {(isTransferring || isDone) && <span className="min-w-18.5 text-foreground">{isTransferring && item.eta > 0 && t('queue.table.timeLeft', { time: formatEta(item.eta) })}</span>}
-        {isTorrent && isTransferring && upload}
+        {!isAlone && (isTransferring || isDone) && (
+          <>
+            <span className="min-w-16.5 text-foreground">{isTransferring && formatSpeed(item.speed)}</span>
+            <span className="min-w-18.5 text-foreground">{isTransferring && item.eta > 0 && t('queue.table.timeLeft', { time: formatEta(item.eta) })}</span>
+            {isTorrent && isTransferring && upload}
+          </>
+        )}
         {what && <span>{what}</span>}
         {isTorrent && isTransferring && <SwarmHealth item={item} />}
         {isTorrent && isTransferring && (item.ratio ?? 0) > 0 && ratio}
@@ -437,17 +443,17 @@ function RetryCountdown({ at, reason }: { at: string; reason?: string }) {
   );
 }
 
-/// Peer count with swarm-health context. 0 connected reads very differently
+/// Who there is to download from. Nobody connected reads very differently
 /// depending on whether the swarm has peers we just can't reach yet, and how
 /// long it's been that way.
-export function SwarmHealth({ item }: { item: DownloadItem }) {
+function SwarmHealth({ item }: { item: DownloadItem }) {
   const peers = item.peers ?? 0;
   const seen = item.peersSeen ?? 0;
   const connecting = item.peersConnecting ?? 0;
   const peerless = item.peerlessSecs ?? 0;
   const since = peerless >= 60 ? ` · ${formatEta(peerless)}` : '';
   if (peers > 0) {
-    return <span title={t('queue.swarm.discovered', { count: seen })}>{seen > peers ? t('queue.swarm.peersOf', { count: seen, peers }) : t('queue.session.peers', { count: peers })}</span>;
+    return <span title={seen > peers ? t('queue.swarm.discovered', { count: seen }) : undefined}>{t('queue.session.peers', { count: peers })}</span>;
   }
   if (connecting > 0) {
     return <span>{t('queue.swarm.connecting', { count: connecting })}</span>;

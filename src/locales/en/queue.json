@@ -147,8 +147,6 @@
   "swarm": {
     "discovered_one": "{{count}} peer discovered in the swarm",
     "discovered_other": "{{count}} peers discovered in the swarm",
-    "peersOf_one": "{{peers}} of {{count}} peer",
-    "peersOf_other": "{{peers}} of {{count}} peers",
     "connecting_one": "connecting to {{count}} peer…",
     "connecting_other": "connecting to {{count}} peers…",
     "unreachableTitle": "Peers exist but none are reachable — possible NAT/firewall issue",
