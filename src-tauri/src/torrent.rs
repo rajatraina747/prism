@@ -191,6 +191,8 @@ pub struct TorrentProgress {
     /// Lifetime bytes uploaded for this item (librqbit's own counter resets on
     /// every pause; this one doesn't).
     pub uploaded_bytes: u64,
+    /// Seconds spent seeding, over every run of the item.
+    pub seeded_secs: u64,
     /// Consecutive seconds with zero connected peers (0 while connected).
     pub peerless_secs: u64,
     /// Consecutive seconds downloading slower than
@@ -277,8 +279,9 @@ struct ActiveTorrent {
     /// Shares the user's own files (own_files.rs): never moved, flagged or
     /// deleted.
     users_files: bool,
-    /// Uploaded bytes from earlier live phases of this item (folded in on
-    /// every pause/reannounce/recheck, since librqbit's counter restarts).
+    /// Uploaded bytes from earlier runs and live phases of this item: starts
+    /// at the queue's saved total, and grows on every pause/reannounce/recheck,
+    /// since librqbit's counter restarts.
     uploaded_offset: u64,
     /// Previous per-peer counters, for speed differencing in `peers()`.
     peer_prev: HashMap<String, (u64, u64, Instant)>,
@@ -864,6 +867,8 @@ impl TorrentManager {
     /// Proxy, blocklist, UPnP, DHT etc. come from `cfg` (session-wide);
     /// `download_limit` (bytes/sec) caps this torrent alone. `users_files` is
     /// set when it shares the user's own file or folder (own_files.rs).
+    /// `before` is what the item uploaded, and how long it seeded, in earlier
+    /// runs, so its ratio and seed time carry on across restarts.
     #[allow(clippy::too_many_arguments)]
     pub fn start_torrent(
         &self,
@@ -876,6 +881,7 @@ impl TorrentManager {
         cfg: SessionConfig,
         download_limit: Option<u64>,
         users_files: Option<PathBuf>,
+        before: SeededBefore,
     ) {
         // Taken now, before the task's first await: fetching a magnet's
         // metadata can take 45 s, and a stop in that time must be seen (B-5).
@@ -970,7 +976,7 @@ impl TorrentManager {
                     output_dir: output_dir.clone(),
                     own_dir: own_dir.clone(),
                     users_files,
-                    uploaded_offset: 0,
+                    uploaded_offset: before.uploaded_bytes,
                     peer_prev: HashMap::new(),
                     reannounce_requested: false,
                     recheck_requested: false,
@@ -982,7 +988,7 @@ impl TorrentManager {
             let mut ticks: u64 = 0;
             let mut peerless = PeerlessWatch::new();
             let mut slow_secs: u64 = 0;
-            let mut seed_started: Option<Instant> = None;
+            let mut seed_clock = SeedClock::new(before.seeded_secs);
             let mut cached_bytes = false;
             // Where the finished files are, worked out once when it finishes.
             let mut finished_at: Option<Option<String>> = None;
@@ -992,10 +998,10 @@ impl TorrentManager {
             loop {
                 // Removal from the map is the cancel signal — exit without emitting
                 // completion; the reducer's cancel guard already won that race.
-                let (reannounce, recheck, uploaded_offset) = {
+                let (reannounce, recheck) = {
                     let mut map = active.lock().await;
                     let Some(entry) = map.get_mut(&id) else { return };
-                    let flags = (entry.reannounce_requested, entry.recheck_requested, entry.uploaded_offset);
+                    let flags = (entry.reannounce_requested, entry.recheck_requested);
                     entry.reannounce_requested = false;
                     entry.recheck_requested = false;
                     flags
@@ -1038,6 +1044,9 @@ impl TorrentManager {
                     }
                 }
 
+                // Read after the requests above, which bank the live counter: the
+                // total reported here is saved, and the next run starts from it.
+                let Some(uploaded_offset) = active.lock().await.get(&id).map(|e| e.uploaded_offset) else { return };
                 let stats = handle.stats();
 
                 // Once the size is known, refuse up front if what's left won't
@@ -1082,6 +1091,7 @@ impl TorrentManager {
                 // work through the live handle) but emits nothing — the
                 // frontend already renders it as paused.
                 if handle.is_paused() {
+                    seed_clock.tick(Instant::now(), false);
                     tokio::time::sleep(Duration::from_secs(1)).await;
                     continue;
                 }
@@ -1159,7 +1169,9 @@ impl TorrentManager {
                     Vec::new()
                 };
 
+                let seeded_for = seed_clock.tick(Instant::now(), stats.finished);
                 if stats.finished && finished_at.is_none() {
+                    log::info!("torrent {id}: downloaded; seeding");
                     let path = resolve_completion_path(&handle, &output_dir);
                     // Downloaded is when the files become the user's: flag and
                     // record them now, not when seeding ends (which may be days,
@@ -1192,6 +1204,7 @@ impl TorrentManager {
                         peers_connecting,
                         ratio,
                         uploaded_bytes: uploaded,
+                        seeded_secs: seeded_for.as_secs(),
                         peerless_secs,
                         slow_secs,
                         seeding: stats.finished,
@@ -1204,18 +1217,12 @@ impl TorrentManager {
                     },
                 );
 
-                if stats.finished {
-                    let started = *seed_started.get_or_insert_with(|| {
-                        log::info!("torrent {id}: downloaded; seeding");
-                        Instant::now()
-                    });
-                    if seeding_complete(policy, ratio, cfg.seed_time_limit, started.elapsed()) {
-                        log::info!(
-                            "torrent {id}: seeding done (ratio {ratio:.2} after {} min)",
-                            started.elapsed().as_secs() / 60
-                        );
-                        break;
-                    }
+                if stats.finished && seeding_complete(policy, ratio, cfg.seed_time_limit, seeded_for) {
+                    log::info!(
+                        "torrent {id}: seeding done (ratio {ratio:.2} after {} min)",
+                        seeded_for.as_secs() / 60
+                    );
+                    break;
                 }
 
                 ticks += 1;
@@ -2068,6 +2075,36 @@ fn quarantine_torrent(single_file: bool, file_path: Option<&str>, output_dir: &s
     }
 }
 
+/// What an item did in its earlier runs, as the queue saved it.
+#[derive(Debug, Default, Clone, Copy, PartialEq, serde::Deserialize)]
+pub struct SeededBefore {
+    pub uploaded_bytes: u64,
+    pub seeded_secs: u64,
+}
+
+/// How long a torrent has seeded, over all its runs: only time spent seeding,
+/// so not while it is paused, being checked, or Prism is closed.
+struct SeedClock {
+    total: Duration,
+    /// The last tick, if it was seeding then.
+    last: Option<Instant>,
+}
+
+impl SeedClock {
+    fn new(secs_before: u64) -> Self {
+        Self { total: Duration::from_secs(secs_before), last: None }
+    }
+
+    /// Call on every poll; returns the total so far.
+    fn tick(&mut self, now: Instant, seeding: bool) -> Duration {
+        if let (true, Some(last)) = (seeding, self.last) {
+            self.total = self.total.saturating_add(now.saturating_duration_since(last));
+        }
+        self.last = seeding.then_some(now);
+        self.total
+    }
+}
+
 /// Whether seeding is done and the item should complete, per the user's policy
 /// and the optional seed-time limit (which applies to every policy but Stop).
 pub(crate) fn seeding_complete(
@@ -2471,6 +2508,27 @@ mod tests {
         assert!(seeding_complete(SeedingPolicy::Forever, 0.0, limit, Duration::from_secs(60)));
         assert!(!seeding_complete(SeedingPolicy::Ratio(5.0), 0.1, limit, Duration::from_secs(10)));
         assert!(seeding_complete(SeedingPolicy::Ratio(5.0), 0.1, limit, Duration::from_secs(61)));
+    }
+
+    #[test]
+    fn seed_time_carries_on_from_earlier_runs_and_skips_pauses() {
+        let start = Instant::now();
+        let at = |secs| start + Duration::from_secs(secs);
+        let limit = Some(Duration::from_secs(60));
+
+        // 50 seconds seeded before Prism was restarted.
+        let mut clock = SeedClock::new(50);
+        assert_eq!(clock.tick(at(0), false).as_secs(), 50, "checking its files isn't seeding");
+        assert_eq!(clock.tick(at(100), true).as_secs(), 50);
+        assert_eq!(clock.tick(at(105), true).as_secs(), 55);
+        // Paused for an hour, then resumed.
+        assert_eq!(clock.tick(at(106), false).as_secs(), 55);
+        assert_eq!(clock.tick(at(3706), true).as_secs(), 55);
+        assert!(!seeding_complete(SeedingPolicy::Forever, 0.0, limit, clock.tick(at(3710), true)));
+        assert!(seeding_complete(SeedingPolicy::Forever, 0.0, limit, clock.tick(at(3711), true)));
+
+        // A torrent added afresh starts at 0.
+        assert_eq!(SeedClock::new(0).tick(at(0), true), Duration::ZERO);
     }
 
     #[test]

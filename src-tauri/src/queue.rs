@@ -390,7 +390,8 @@ fn start_engine(app: &AppHandle, item: Item, quiet_hours_limit: Option<u64>) {
         let result: Result<(), (String, Option<String>)> = match rules::kind(&item) {
             "torrent" => {
                 let only_files = settings.get("selectedFiles").and_then(|v| serde_json::from_value::<Vec<usize>>(v.clone()).ok());
-                crate::start_torrent(app.clone(), id.clone(), url, dest, only_files, speed).await.map_err(|e| (e, None))
+                let before = rules::seeded_before(&item);
+                crate::start_torrent(app.clone(), id.clone(), url, dest, only_files, speed, Some(before)).await.map_err(|e| (e, None))
             }
             "convert" => match serde_json::from_value(json!({
                 "input": url,
