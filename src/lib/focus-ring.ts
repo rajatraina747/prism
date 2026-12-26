@@ -6,8 +6,9 @@ export function ringsForKeysOnly() {
   const { dataset } = document.documentElement;
   window.addEventListener('pointerdown', () => { delete dataset.keys; }, true);
   window.addEventListener('keydown', e => {
-    // ⌘C on something that was clicked isn't finding your way.
-    if (e.metaKey || e.ctrlKey || e.altKey || e.key === 'Shift') return;
+    // ⌘C on something that was clicked isn't finding your way. ⌥Tab is: on a
+    // Mac it's what gets to a button, unless Keyboard navigation is on.
+    if (e.metaKey || e.ctrlKey || (e.altKey && e.key !== 'Tab') || e.key === 'Shift' || e.key === 'Alt') return;
     dataset.keys = '';
   }, true);
 }

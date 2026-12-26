@@ -12,5 +12,10 @@ it('shows focus rings while the keyboard is used to get around', () => {
   // A shortcut isn't getting around.
   fireEvent.keyDown(document.body, { key: 'c', metaKey: true });
   fireEvent.keyDown(document.body, { key: 'Shift' });
+  fireEvent.keyDown(document.body, { key: 'Alt', altKey: true });
+  fireEvent.keyDown(document.body, { key: 'n', altKey: true });
   expect(usingKeys()).toBe(false);
+  // How a Mac gets to a button, unless Keyboard navigation is on.
+  fireEvent.keyDown(document.body, { key: 'Tab', altKey: true });
+  expect(usingKeys()).toBe(true);
 });
