@@ -213,7 +213,7 @@ Settings → General → Updates. Problems in yt-dlp, librqbit, mpv or Tauri the
 
 ```
 src/                # The interface (React)
-├── components/     # add, queue, library, media-details, convert, layout, common, ui
+├── components/     # add, queue, library, subscriptions, media-details, convert, layout, common, ui
 ├── pages/          # Queue (the Downloads page), Library, Player, Subscriptions, Settings, …
 ├── stores/         # State and its rules: queue, history, settings, subscriptions, presets, …
 ├── services/       # Talks to the desktop app, or to a mock in the web demo

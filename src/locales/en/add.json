@@ -73,10 +73,7 @@
   "panel": {
     "fetch": "Fetch",
     "viewQueue": "View queue",
-    "setBrowserCookies": "Set browser cookies",
-    "updateEngine": "Update engine",
     "downloadAsAFile": "Download as a file",
-    "retry": "Retry",
     "clipboardLink": "Video link on clipboard",
     "alreadyQueued": "That’s already in your queue",
     "downloadedBefore": "You’ve downloaded this before — fetching again",

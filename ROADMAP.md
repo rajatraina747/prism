@@ -40,10 +40,9 @@ Open work only. What's finished is in git, in each release's notes and under
 
 ### The redesign
 
-Downloads, the Library and the sidebar follow the
+Downloads, the Library, Subscriptions and the sidebar follow the
 [design language](#design-language). Still to do, one at a time:
 
-- [ ] **Subscriptions.**
 - [ ] **Settings.** Groups without boxes, and the shared buttons.
 - [ ] **The Add sheet and the other dialogs.**
 - [ ] **A download's details.**
@@ -284,6 +283,9 @@ Why things are the way they are, where the code alone doesn't say.
 - A subscription's pattern runs in Rust, so it can't hang. A broken one fails
   the check before anything is marked seen, and a video the queue refuses stays
   unseen.
+- A channel's picture comes only with a full check, as YouTube's RSS feed has
+  none. `picture` is empty when it was looked for and there wasn't one; left
+  out, it was never looked for, and the next check is a full one.
 - Every deliberate Quit, and an update, asks the page to save and waits up to
   1.5 s (`lifecycle::quit_now`, `lib/pending-saves.ts`). Logging out or
   shutting down the computer ends Prism without asking.
@@ -327,6 +329,7 @@ and under [Next up](#next-up).
   has a tooltip. Menus are words. No icon sits in a tinted tile.
 - **Nothing shifts.** Opening or selecting something, a longer number or a
   longer page leave the rest where it was: keep the room for it, or let it float.
+  What opens under a row is as wide as the row, whatever its state says.
 - **The keyboard gets a ring and tooltips; a click gets neither**
   (`lib/focus-ring.ts`). A dialog hands the focus back to what opened it.
 - **Empty pages** offer the action as a button ("Add a link", "Play a file").
@@ -346,7 +349,7 @@ nothing moves for decoration, and Reduce motion turns it all off.
 | A download finishes | Light runs along its bar and leaves as the logo's spectrum; a second later the row moves to Recent downloads |
 | A row comes, goes or changes place | The others make room or close up (280 ms); one that's gone fades (140 ms) |
 | Progress is heard | The bar glides there (1 s, about as often as it's heard) |
-| Something works with no telling how long | A light passes along its line |
+| Something works with no telling how long | A light passes along its line, or the foot of its box or row |
 | Something floats | It fades in where it is (up to 200 ms) |
 
 **Sizes and colours** are tokens in `src/index.css`:
@@ -368,6 +371,8 @@ nothing moves for decoration, and Reduce motion turns it all off.
 | The top of a page | `PageHeader`, `FilterTabs`, `Segments`, `SearchField`, `PickMenu` (`common/page.tsx`) |
 | A list | `ListRow`, `Cover`, `Controls`, `IconButton`, `Bar`, `Facts`, `MoreMenu`, `RightClickMenu`, `SelectionBar` (`common/list.tsx`) |
 | Rows that move | `Moving`, with `data-moves` on each (`common/motion.tsx`) |
+| A box for a link | `UrlInput` (`add/UrlInput.tsx`), and `useLinkProblem` for what went wrong and what can fix it |
+| Options | `Fields` with a `Field` for each, `TextField` to type in (`common/form.tsx`) |
 | A button, a switch | `Button`: one `primary` per view, `quiet` only on a strip, in a field or in a bar. `Switch` |
 | A question | `ConfirmDialog` |
 | Nothing to show | `EmptyState` |

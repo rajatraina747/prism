@@ -18,3 +18,10 @@ export function coverText(title: string, file?: string | null): string | null {
   const kind = file !== null && /\.([a-z][a-z0-9]{1,3})$/i.exec(file ?? title);
   return kind ? kind[1].toUpperCase() : null;
 }
+
+/** For someone rather than something: the first letters of the first two
+ * words. Null when there are none. */
+export function initials(name: string): string | null {
+  const words = name.match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words.slice(0, 2).map(word => [...word][0]).join('').toUpperCase() || null;
+}

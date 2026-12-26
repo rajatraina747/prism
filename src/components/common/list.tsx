@@ -117,7 +117,8 @@ export function ListRow({ picture, title, state, bar, facts, actions, density = 
   facts: React.ReactNode;
   actions?: React.ReactNode;
   density?: ListDensity;
-  /** More about it, under the text. */
+  /** More about it, under all of that: a longer word beside the controls
+   * leaves it as wide as it was. */
   children?: React.ReactNode;
 }) {
   // Over the end of its bar, or beside what can be done about it.
@@ -126,17 +127,19 @@ export function ListRow({ picture, title, state, bar, facts, actions, density = 
     <div className={cn('flex items-start gap-3', density === 'compact' ? 'py-1.5' : 'py-2.5')}>
       {picture}
       <div className="min-w-0 flex-1">
-        <div className={cn('flex flex-col justify-center', TALL[density])}>
-          <div className="flex items-baseline gap-4">
-            <h4 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground" title={title}>{title}</h4>
-            {bar && word}
+        <div className={cn('flex gap-3', TALL[density])}>
+          <div className="flex min-w-0 flex-1 flex-col justify-center">
+            <div className="flex items-baseline gap-4">
+              <h4 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground" title={title}>{title}</h4>
+              {bar && word}
+            </div>
+            {bar && <div className="my-1.5 space-y-0.5">{bar}</div>}
+            <div className={cn('text-xs text-muted-foreground tabular-nums', !bar && 'mt-0.5')}>{facts}</div>
           </div>
-          {bar && <div className="my-1.5 space-y-0.5">{bar}</div>}
-          <div className={cn('text-xs text-muted-foreground tabular-nums', !bar && 'mt-0.5')}>{facts}</div>
+          <div className="flex shrink-0 items-center gap-3">{!bar && word}{actions}</div>
         </div>
         {children && <div className="mt-1 pb-1">{children}</div>}
       </div>
-      <div className={cn('flex shrink-0 items-center gap-3', TALL[density])}>{!bar && word}{actions}</div>
     </div>
   );
 }

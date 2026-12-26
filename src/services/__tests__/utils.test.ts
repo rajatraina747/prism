@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generateId, formatBytes, formatDuration, formatSpeed, formatEta, sanitizeFilename, ytdlpLiteral, isSameFolder, formatReleaseNotes, isTorrentUrl, isDirectFileUrl, isFormatlessLookup, directFileName, torrentDisplayName, sourceKey, siteKey, mixVideoUrl } from '../utils';
+import { generateId, formatBytes, formatDuration, formatSpeed, formatEta, sanitizeFilename, ytdlpLiteral, isSameFolder, formatReleaseNotes, isTorrentUrl, isDirectFileUrl, isFormatlessLookup, directFileName, torrentDisplayName, sourceKey, siteKey, shortUrl, mixVideoUrl } from '../utils';
 
 describe('sanitizeFilename', () => {
   it('passes ordinary titles through', () => {
@@ -234,6 +234,15 @@ describe('sourceKey (dedupe)', () => {
     expect(sourceKey('https://www.youtube.com/shorts/abc123')).toBe(key);
     expect(sourceKey('https://youtube.com/watch?v=other')).not.toBe(key);
   });
+});
+
+describe('shortUrl', () => {
+  it.each([
+    ['https://www.youtube.com/@talks/', 'youtube.com/@talks'],
+    ['http://pod.example.com/feed.xml?id=1', 'pod.example.com/feed.xml?id=1'],
+    ['https://video.example/caf%C3%A9', 'video.example/café'],
+    ['https://video.example/%E0%A4%A', 'video.example/%E0%A4%A'],
+  ])('%s → %s', (url, short) => { expect(shortUrl(url)).toBe(short); });
 });
 
 describe('siteKey (per-site preset memory)', () => {

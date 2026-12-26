@@ -23,10 +23,12 @@ import { t } from '@/i18n';
 // and a clip range went to Rust and back per keystroke, toasting an error for
 // every half-typed time (REVIEW 2026-09-28 C-11–C-13).
 export function CommitInput({
-  value, onCommit, className, ...rest
+  value, onCommit, onEdit, className, ...rest
 }: {
   value: string;
   onCommit: (value: string) => void;
+  /** What's in the box has changed, and isn't handed on yet. */
+  onEdit?: () => void;
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onBlur' | 'onKeyDown'>) {
   const [draft, setDraft] = React.useState(value);
   React.useEffect(() => { setDraft(value); }, [value]);
@@ -35,11 +37,11 @@ export function CommitInput({
       type="text"
       {...rest}
       value={draft}
-      onChange={e => setDraft(e.target.value)}
+      onChange={e => { setDraft(e.target.value); onEdit?.(); }}
       onBlur={() => { if (draft !== value) onCommit(draft); }}
       onKeyDown={e => {
         if (e.key === 'Enter') e.currentTarget.blur();
-        if (e.key === 'Escape') { setDraft(value); e.stopPropagation(); }
+        if (e.key === 'Escape') { setDraft(value); onEdit?.(); e.stopPropagation(); }
       }}
       className={className}
     />

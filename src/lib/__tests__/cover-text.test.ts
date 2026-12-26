@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverText } from '../cover-text';
+import { coverText, initials } from '../cover-text';
 
 describe('coverText', () => {
   it.each([
@@ -26,4 +26,15 @@ describe('coverText', () => {
     expect(coverText('A Film 1920x1080 2160p x264')).toBeNull();
     expect(coverText('Some Game (v1.2.4.0)')).toBeNull();
   });
+});
+
+describe('initials', () => {
+  it.each([
+    ['Garden Studio', 'GS'],
+    ['What on earth!? – talks', 'WO'],
+    ['99% Curious', '9C'],
+    ['talks', 'T'],
+    ['日本 語', '日語'],
+    ['!?', null],
+  ])('%s → %s', (name, text) => { expect(initials(name)).toBe(text); });
 });

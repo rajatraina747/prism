@@ -153,11 +153,20 @@ fn entry_url(entry: &feed_rs::model::Entry) -> Option<String> {
     entry.links.iter().find_map(|l| clean(&l.href))
 }
 
+/// `url`, if it's a page or a file on the web.
+pub(crate) fn web_url(url: &str) -> Option<String> {
+    let url = url.trim();
+    let lower = url.to_ascii_lowercase();
+    (lower.starts_with("https://") || lower.starts_with("http://")).then(|| url.to_string())
+}
+
 /// Map a parsed feed onto the shape the subscription pipeline already speaks.
 ///
 /// Separate from the fetch so the mapping — which is where the real decisions
 /// are — can be tested against fixture XML without touching the network.
 fn feed_to_playlist(feed: feed_rs::model::Feed, limit: Option<u32>) -> PlaylistInfo {
+    // A podcast's cover, or a site's icon.
+    let picture = feed.logo.or(feed.icon).and_then(|image| web_url(&image.uri));
     let title = feed
         .title
         .map(|t| t.content.trim().to_string())
@@ -193,7 +202,7 @@ fn feed_to_playlist(feed: feed_rs::model::Feed, limit: Option<u32>) -> PlaylistI
     if let Some(n) = limit.filter(|n| *n > 0) {
         entries.truncate(n as usize);
     }
-    PlaylistInfo { title, entries, feed_url: None }
+    PlaylistInfo { title, entries, feed_url: None, picture }
 }
 
 /// Last path segment of a URL, for an entry with no title of its own.
@@ -286,6 +295,21 @@ mod tests {
         assert_eq!(info.entries[0].title, "Episode One");
         // The file, not the page it is described on.
         assert_eq!(info.entries[0].url, "https://example.com/files/ep1.mp3");
+    }
+
+    #[test]
+    fn a_podcast_comes_with_its_cover() {
+        let feed = |images: &str| parse(&format!(
+            r#"<?xml version="1.0"?>
+            <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>
+              <title>Example Cast</title>{images}
+              <item><title>One</title><link>https://example.com/1</link></item>
+            </channel></rss>"#
+        )).picture;
+        assert_eq!(feed(r#"<itunes:image href="https://example.com/cover.jpg"/>"#).as_deref(), Some("https://example.com/cover.jpg"));
+        assert_eq!(feed("<image><url>https://example.com/logo.png</url></image>").as_deref(), Some("https://example.com/logo.png"));
+        assert_eq!(feed("<image><url>file:///etc/hosts</url></image>"), None);
+        assert_eq!(feed(""), None);
     }
 
     // Regression (REVIEW 2026-09-28 S-3): a feed's enclosure could name a

@@ -16,9 +16,8 @@ import { useClipboardWatcher } from '@/hooks/use-clipboard-watcher';
 import { consumeDeepLinks } from '@/lib/deep-link-bus';
 import { createLimiter } from '@/lib/limit';
 import { referrerFor } from '@/lib/referrers';
-import { COOKIES_SETTINGS_PATH, ENGINE_SETTINGS_PATH } from '@/lib/nav-bus';
-import { browserSignIn } from '@/lib/browser-sign-in';
-import { classifyError, conciseError, errorText, type ErrorText } from '@/services/errors';
+import { useLinkProblem } from '@/hooks/use-link-problem';
+import { errorText, type ErrorText } from '@/services/errors';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { applyAddOptions } from '@/stores/build-item';
@@ -80,15 +79,6 @@ export function AddPanel() {
   const [listChoice, setListChoice] = useState<{ videoUrl: string; playlistUrl: string } | null>(null);
   // Bumped once something typed in the link box is queued, which clears it.
   const [queuedCount, setQueuedCount] = useState(0);
-
-  // Parse errors get the same treatment as failed downloads: the engine's
-  // line, what to do, and the action that can fix it.
-  const parseProblem = useMemo(() => {
-    if (!parseError) return null;
-    const problem = classifyError(parseError.message, parseError.engineCode);
-    const signIn = browserSignIn(service, preferences.cookiesFromBrowser, problem, lastParsedUrlRef.current);
-    return { message: conciseError(parseError.message), suggestion: signIn?.hint ?? problem.suggestion, action: problem.action, signIn };
-  }, [parseError, preferences.cookiesFromBrowser, service]);
 
   // Ref indirection so the clipboard watcher callback stays stable
   const handleUrlSubmitRef = useRef<(url: string) => void>(() => {});
@@ -483,6 +473,7 @@ export function AddPanel() {
   }, [addToQueue, preferences.bandwidthLimit, preferences.defaultSaveFolder, preferences.audioQuality, navigate]);
 
   handleBatchSubmitRef.current = handleBatchSubmit;
+  const linkProblem = useLinkProblem(parseError, lastParsedUrlRef.current, handleUrlSubmit);
 
   const pickFromList = (which: 'videoUrl' | 'playlistUrl') => {
     if (!listChoice) return; // pressed again while the question closes
@@ -497,20 +488,10 @@ export function AddPanel() {
         onBatchSubmit={handleBatchSubmit}
         isLoading={isParsing}
         progress={batchProgress ? batchProgress.done / batchProgress.total : undefined}
-        error={parseProblem?.message ?? null}
-        errorHint={parseProblem?.suggestion}
-        errorActions={parseProblem?.action === 'cookies'
-          ? [
-              ...(parseProblem.signIn ? [{ label: parseProblem.signIn.label, onClick: parseProblem.signIn.open }] : []),
-              { label: t('add.panel.setBrowserCookies'), onClick: () => navigate(COOKIES_SETTINGS_PATH) },
-            ]
-          : parseProblem?.action === 'engine'
-            ? [{ label: t('add.panel.updateEngine'), onClick: () => navigate(ENGINE_SETTINGS_PATH) }]
-            : parseError?.engineCode === 'unsupported' && lastParsedUrlRef.current
-              ? [{ label: t('add.panel.downloadAsAFile'), onClick: () => void downloadAsFile(lastParsedUrlRef.current) }]
-              : parseProblem?.action === 'retry' && lastParsedUrlRef.current
-                ? [{ label: t('add.panel.retry'), onClick: () => handleUrlSubmit(lastParsedUrlRef.current) }]
-                : undefined}
+        {...linkProblem}
+        errorActions={parseError?.engineCode === 'unsupported' && lastParsedUrlRef.current
+          ? [{ label: t('add.panel.downloadAsAFile'), onClick: () => void downloadAsFile(lastParsedUrlRef.current) }]
+          : linkProblem.errorActions}
         onErrorClear={() => setParseError(null)}
         clearSignal={queuedCount}
       />

@@ -6,7 +6,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
-import { locale } from '@/i18n';
+import { locale, t } from '@/i18n';
 
 // What the top of every page is made of (ROADMAP, Design language).
 
@@ -102,12 +102,13 @@ export function PickMenu<T extends string | null>({ label, prefix, value, option
   size?: 'sm';
   className?: string;
 }) {
+  const chosen = (options.find(o => o.id === value) ?? options[0])?.label;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size={size} className={cn('pr-2', className)} aria-label={label} title={label}>
+        <Button size={size} className={cn('max-w-64 pr-2', className)} aria-label={t('common.chosen', { label, value: chosen })} title={label}>
           {prefix && <span className="text-muted-foreground">{prefix}</span>}
-          {options.find(o => o.id === value)?.label ?? options[0]?.label} <ChevronDown />
+          <span className="truncate">{chosen}</span> <ChevronDown />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} className="min-w-40">

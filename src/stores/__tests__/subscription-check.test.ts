@@ -331,6 +331,12 @@ describe('betterTitle', () => {
     expect(betterTitle('Playlist (286 videos)', ' ')).toBe('Playlist (286 videos)');
     expect(betterTitle('My talks', 'Talks Channel')).toBe('My talks');
   });
+
+  it('drops the tab a channel was named after', () => {
+    expect(betterTitle('Talks - Videos', 'Talks')).toBe('Talks');
+    expect(betterTitle('Talks - Shorts', 'Talks')).toBe('Talks - Shorts');
+    expect(betterTitle('Road trip - Videos', 'Talks')).toBe('Road trip - Videos');
+  });
 });
 
 describe('a title pattern', () => {
