@@ -56,12 +56,15 @@ pub fn own_files(item: &Item) -> bool {
     item.get(OWN_FILES).and_then(Value::as_bool).unwrap_or(false)
 }
 
-/// What a torrent uploaded in its earlier runs, for the engine to count on
-/// from. Starting at 0 instead reset the ratio on every launch, so "Seed to
-/// target ratio" uploaded more than the user allowed (2026-12-26). 0 for one
-/// that never ran.
-pub fn uploaded_before(item: &Item) -> u64 {
-    num(item, "uploadedBytes") as u64
+/// What a torrent uploaded and how long it seeded in its earlier runs, for
+/// the engine to count on from. Starting at 0 instead reset both seeding
+/// limits on every launch, so Prism uploaded more than the user allowed
+/// (2026-12-26). 0 for one that never ran.
+pub fn seeded_before(item: &Item) -> crate::torrent::SeededBefore {
+    crate::torrent::SeededBefore {
+        uploaded_bytes: num(item, "uploadedBytes") as u64,
+        seeded_secs: num(item, "seededSecs") as u64,
+    }
 }
 
 pub fn source_url(item: &Item) -> &str {
@@ -88,7 +91,8 @@ fn is(item: &Item, statuses: &[&str]) -> bool {
 // returns whether the item changed.
 
 /// Reset on retry and requeue. Keeps totalBytes (a retried torrent must not
-/// fall back to a placeholder size), uploaded bytes, ratio, files and pieces.
+/// fall back to a placeholder size), uploaded bytes, ratio, seed time,
+/// files and pieces.
 fn reset_counters(item: &mut Item) {
     for (key, value) in [("progress", 0), ("downloadedBytes", 0), ("speed", 0), ("eta", 0), ("peerlessSecs", 0)] {
         set(item, key, json!(value));
@@ -687,6 +691,7 @@ pub fn progress_fields(payload: &Value) -> (Item, bool) {
         ("peers_connecting", "peersConnecting"),
         ("ratio", "ratio"),
         ("uploaded_bytes", "uploadedBytes"),
+        ("seeded_secs", "seededSecs"),
         ("peerless_secs", "peerlessSecs"),
         ("slow_secs", "slowSecs"),
         ("files", "files"),
@@ -762,30 +767,31 @@ mod tests {
         i
     }
 
-    // Regression (2026-12-26): a torrent's upload total started again at 0 on
-    // every launch.
+    // Regression (2026-12-26): a torrent's upload total and seed time started
+    // again at 0 on every launch.
     #[test]
-    fn a_torrents_upload_total_carries_on_after_a_restart() {
+    fn a_torrents_upload_total_and_seed_time_carry_on_after_a_restart() {
         let mut running = item("t", "seeding", json!({"kind": "torrent"}));
-        let (progress, seeding) = progress_fields(&json!({"uploaded_bytes": 2_100_000_000_u64, "ratio": 1.5, "seeding": true}));
+        let (progress, seeding) = progress_fields(&json!({"uploaded_bytes": 2_100_000_000_u64, "seeded_secs": 5400, "ratio": 1.5, "seeding": true}));
         assert!(apply_progress(&mut running, &progress, seeding));
 
+        let before = crate::torrent::SeededBefore { uploaded_bytes: 2_100_000_000, seeded_secs: 5400 };
         let saved = slim_for_saving(&running).as_object().unwrap().clone();
         let mut restored = [saved];
         after_restart(&mut restored);
         assert_eq!(status(&restored[0]), "queued");
-        assert_eq!(uploaded_before(&restored[0]), 2_100_000_000);
+        assert_eq!(seeded_before(&restored[0]), before);
 
-        // The same torrent, retried, keeps its total too.
+        // The same torrent, retried, keeps them too.
         assert!(retry(&mut restored[0]));
-        assert_eq!(uploaded_before(&restored[0]), 2_100_000_000);
+        assert_eq!(seeded_before(&restored[0]), before);
     }
 
     #[test]
-    fn a_torrent_added_afresh_starts_its_upload_total_at_zero() {
-        assert_eq!(uploaded_before(&item("t", "queued", json!({"kind": "torrent"}))), 0);
-        assert_eq!(uploaded_before(&item("t", "queued", json!({"uploadedBytes": null}))), 0);
-        assert_eq!(uploaded_before(&item("t", "queued", json!({"uploadedBytes": -5}))), 0);
+    fn a_torrent_added_afresh_starts_from_zero() {
+        assert_eq!(seeded_before(&item("t", "queued", json!({"kind": "torrent"}))), Default::default());
+        assert_eq!(seeded_before(&item("t", "queued", json!({"uploadedBytes": null, "seededSecs": null}))), Default::default());
+        assert_eq!(seeded_before(&item("t", "queued", json!({"uploadedBytes": -5, "seededSecs": -5}))), Default::default());
     }
 
     // ── transitions (queue-reducer.test.ts) ──
