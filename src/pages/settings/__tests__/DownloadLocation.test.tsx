@@ -18,6 +18,17 @@ function setup(found: Partial<StorageSummary> | Error) {
   render(<StaticServiceProvider service={service}><DownloadLocation /></StaticServiceProvider>);
 }
 
+// Reading it is what macOS asks about, and it asked over the splash.
+it('leaves the folder alone on the first launch', async () => {
+  const service = new MockPrismService();
+  const read = vi.spyOn(service, 'storageSummary');
+  const room = vi.spyOn(service, 'freeSpace').mockResolvedValue(5 * 1024 ** 3);
+  render(<StaticServiceProvider service={service}><DownloadLocation firstLaunch /></StaticServiceProvider>);
+  expect(await screen.findByText('5.0 GB free')).toBeTruthy();
+  expect(room).toHaveBeenCalledWith('/Films');
+  expect(read).not.toHaveBeenCalled();
+});
+
 describe('DownloadLocation', () => {
   it('says what is in the folder and what still fits', async () => {
     setup({ files: 1200, bytes: 2 * 1024 ** 3 });

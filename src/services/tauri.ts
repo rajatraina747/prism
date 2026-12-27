@@ -487,6 +487,16 @@ export class TauriPrismService implements IPrismService {
     return invoke<StorageSummary>('storage_summary', { folder });
   }
 
+  async freeSpace(folder: string): Promise<number | null> {
+    return invoke<number | null>('free_space', { path: folder });
+  }
+
+  async setWindowColour(rgb: string): Promise<void> {
+    const [red, green, blue] = rgb.match(/\d+/g)!.map(Number);
+    const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
+    await getCurrentWebviewWindow().setBackgroundColor([red, green, blue]);
+  }
+
   async diskSpace(folders: string[]): Promise<(DiskSpace | null)[]> {
     return invoke<(DiskSpace | null)[]>('disk_space', { folders });
   }

@@ -15,7 +15,7 @@ export default function FirstSetup({ onDone }: { onDone: () => void }) {
     <div className="mb-8 space-y-6">
       <FfmpegMissing />
       <Group id="first" title={t('setup.title')} note={t('setup.note')}>
-        <DownloadLocation />
+        <DownloadLocation firstLaunch />
         <BrowserCookies value={p.cookiesFromBrowser} onChange={v => updatePreference('cookiesFromBrowser', v)} />
         <Field><Button onClick={onDone}>{t('common.done')}</Button></Field>
       </Group>

@@ -47,7 +47,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
         });
     #[cfg(target_os = "macos")]
     let builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
-    builder.build()?;
+    crate::window_colour::match_theme(&builder.build()?);
     Ok(())
 }
 

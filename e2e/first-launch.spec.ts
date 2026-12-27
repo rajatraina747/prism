@@ -73,6 +73,8 @@ test.describe('Before your first download', () => {
   test('sets the folder and the browser, and Done leads to the link box', async ({ page }) => {
     await seen(page);
     await page.goto('/');
+    // Only what's free: reading the folder makes macOS ask about Downloads.
+    await expect(setup(page).getByText('120.0 GB free', { exact: true })).toBeVisible();
     page.on('dialog', d => d.accept('/Volumes/Films'));
     await setup(page).getByRole('button', { name: 'Download location: ~/Downloads/Prism' }).click();
     await expect(setup(page).getByRole('button', { name: 'Download location: /Volumes/Films' })).toBeVisible();

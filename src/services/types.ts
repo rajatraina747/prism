@@ -210,6 +210,11 @@ export interface IPrismService {
   /** What a folder is holding and what its disk has left. The walk is capped,
    * so `partial` means the totals are a floor rather than a final answer. */
   storageSummary(folder: string): Promise<StorageSummary>;
+  /** What's left on a folder's disk, without looking into the folder: macOS
+   * asks before an app reads what's in Downloads. Null when it can't be told. */
+  freeSpace(folder: string): Promise<number | null>;
+  /** The window's own colour, seen at its edges while it's resized: a CSS `rgb()`. */
+  setWindowColour(rgb: string): Promise<void>;
   /** Which disk each folder is on and what it has left, in the order asked.
    * Null (or missing) where that can't be told. */
   diskSpace(folders: string[]): Promise<(DiskSpace | null)[]>;
