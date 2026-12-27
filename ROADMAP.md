@@ -40,8 +40,9 @@ Open work only. What's finished is in git, in each release's notes and under
 
 ### Before the next release
 
-- [ ] **Go through the new look in a packaged app.** The first launch and its
-  splash have only been seen in a browser.
+- [ ] **Look at the dialogs, a download's details and the About window in a
+  packaged app.** The rest of the new look has been gone through in one
+  (2026-12-27).
 - [ ] **Restart Prism while sharing a real torrent:** its upload total should
   carry on from where it was (#86).
 - [ ] **Retake the README's pictures,** which show 2.11.0:
@@ -310,6 +311,13 @@ Why things are the way they are, where the code alone doesn't say.
   what the real SDK would send.
 - The theme lives in `src/index.css`; there is no `tailwind.config.ts`.
   Tailwind 4 needs Safari 16.4, hence macOS 13.3.
+- A window is in its page's colour before the page is drawn
+  (`window_colour.rs`), and `public/theme.js` sets the theme before Prism's own
+  code is there. Without them a start is white, then dark, whatever the theme:
+  in a browser it doesn't show, so film a packaged app.
+- On a first launch nothing looks into the download folder. macOS asks before an
+  app reads what's in Downloads, and it asked over the splash. What's free on
+  the disk can be told without.
 - The licenses page takes its versions from the lock files when Prism is built
   (`scripts/shipped.ts`), and a test fails when something ships that it doesn't
   name. Kept by hand, it fell behind and left some out.
