@@ -175,6 +175,15 @@ test('a torrent’s files open from its row, and any of them can be left out', a
   await expect(own).toHaveCount(0);
 });
 
+// Paused before a restart, it said its files were waiting for a peer.
+test('a torrent that isn’t running says when its files are listed', async ({ page }) => {
+  await start(page, [download('t', 'Two films', { ...torrent, files: undefined, progress: 48 })]);
+  await button(page, 'Two films').click();
+  const own = details(page, 'Two films');
+  await own.getByRole('tab', { name: 'Files' }).click();
+  await expect(own.getByRole('tabpanel')).toHaveText("Its files are listed once it's running.");
+});
+
 test('to the keyboard a torrent’s files are one stop, and the arrows go through them', async ({ page }) => {
   await start(page, [download('t', 'Two films', torrent)]);
   await row(page, 'Two films').getByRole('button', { name: '5 files' }).click();

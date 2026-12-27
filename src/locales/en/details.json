@@ -79,6 +79,7 @@
     "chart": "Speed over the last {{time}}"
   },
   "filesPending": "The files are listed once a peer has sent the list.",
+  "filesLater": "Its files are listed once it's running.",
   "skipped": "Skipped",
   "playNow": "Play now, while it downloads",
   "playNowLabel": "Play {{name}} now",
@@ -116,6 +117,6 @@
   "addTrackers": "Add trackers in Settings",
   "trackersNote": "Each is asked for peers when the torrent starts, and every 5 minutes while it has none. The engine doesn't say what each one answered.",
   "noTrackers": "This torrent has no trackers of its own. Its peers come from DHT, PEX and the local network.",
-  "trackersPending": "Its trackers are listed once it has started.",
+  "trackersPending": "Its trackers are listed once it's running.",
   "addedTrackers": "Added to every torrent, in Settings"
 }
