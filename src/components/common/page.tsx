@@ -56,7 +56,7 @@ export function Segments<T extends string | number>({ label, options, value, onP
           key={id}
           title={Icon && label}
           className={cn(
-            'relative flex h-6 items-center rounded-sm text-sm font-medium whitespace-nowrap text-secondary-foreground transition-colors hover:text-foreground has-checked:bg-muted has-checked:text-foreground has-focus-visible:outline-2 has-focus-visible:outline-ring',
+            'relative flex h-6 items-center rounded-sm text-sm font-medium whitespace-nowrap text-secondary-foreground transition-colors hover:text-foreground has-checked:bg-muted has-checked:text-foreground outline-ring keys:has-focus-visible:outline-2',
             Icon ? 'px-1.5' : 'px-2.5',
           )}
         >
@@ -107,10 +107,12 @@ export const SearchField = React.forwardRef<HTMLInputElement, {
 });
 
 /** Shows what's chosen; the choices are in the menu under it. */
-export function PickMenu<T extends string | null>({ label, prefix, value, options, onPick, align = 'start', size, className, ...aria }: {
+export function PickMenu<T extends string | null>({ label, prefix, none, value, options, onPick, align = 'start', size, className, ...aria }: {
   label: string;
   /** Said before what's chosen, when that alone wouldn't say what it's for. */
   prefix?: string;
+  /** Said while none of them is. */
+  none?: string;
   value: T;
   options: { id: T; label: string }[];
   onPick: (id: T) => void;
@@ -119,7 +121,7 @@ export function PickMenu<T extends string | null>({ label, prefix, value, option
   className?: string;
   'aria-describedby'?: string;
 }) {
-  const chosen = (options.find(o => o.id === value) ?? options[0])?.label;
+  const chosen = options.find(o => o.id === value)?.label ?? none ?? options[0]?.label;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

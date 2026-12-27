@@ -24,22 +24,23 @@ function open(playlist: PlaylistInfo) {
 describe('PlaylistModal selection', () => {
   it('opens a playlist with every entry ticked', () => {
     open(list(3));
-    expect(screen.getByText('Select all (3/3)')).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: /Select all.*3 of 3/ })).toBeChecked();
   });
 
-  it('opens a long list with nothing ticked and nothing to queue yet', () => {
+  it('opens a long list with nothing ticked and nothing to add yet', () => {
     const n = PRESELECT_LIMIT + 1;
     open(list(n));
-    expect(screen.getByText(`Select all (0/${n})`)).toBeTruthy();
-    expect((screen.getByRole('button', { name: /Queue 0 Videos/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('checkbox', { name: new RegExp(`Select all.*0 of ${n}`) })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Add 0 videos' })).toBeDisabled();
   });
 
-  it('hands over audio only when that is chosen', () => {
+  it('hands over the ones that are ticked, and how to download them', () => {
     const onQueue = vi.fn();
-    render(<PlaylistModal open onClose={vi.fn()} playlist={list(2)} onQueueSelected={onQueue} defaultChoice={{ audioOnly: false, quality: '720p' }} />);
-    expect((screen.getByLabelText('Quality') as HTMLSelectElement).value).toBe('720p');
-    fireEvent.click(screen.getByRole('button', { name: 'Audio only' }));
-    fireEvent.click(screen.getByRole('button', { name: /Queue 2 Videos/ }));
-    expect(onQueue).toHaveBeenCalledWith(expect.any(Array), { audioOnly: true, quality: '720p' });
+    render(<PlaylistModal open onClose={vi.fn()} playlist={list(3)} onQueueSelected={onQueue} defaultChoice={{ audioOnly: false, quality: '720p' }} />);
+    expect(screen.getByRole('button', { name: 'Quality: 720p' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Video 1/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Audio only' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add 2 videos' }));
+    expect(onQueue).toHaveBeenCalledWith([expect.objectContaining({ title: 'Video 0' }), expect.objectContaining({ title: 'Video 2' })], { audioOnly: true, quality: '720p' });
   });
 });

@@ -5,8 +5,9 @@ export function toLocalDateTimeInput(iso?: string): string {
   if (!iso) return '';
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  const pad = (n: number, digits = 2) => String(n).padStart(digits, '0');
+  // Typing 2027 goes by way of the year 2, which is 0002 to the box.
+  return `${pad(at.getFullYear(), 4)}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
 
 /** A `datetime-local` value back to RFC 3339 (null when empty or invalid). */
@@ -14,6 +15,13 @@ export function fromLocalDateTimeInput(value: string): string | null {
   if (!value) return null;
   const at = new Date(value);
   return Number.isNaN(at.getTime()) ? null : at.toISOString();
+}
+
+/** The next hour on the clock, RFC 3339: somewhere to start when asking when. */
+export function nextHour(now = new Date()): string {
+  const at = new Date(now);
+  at.setHours(at.getHours() + 1, 0, 0, 0);
+  return at.toISOString();
 }
 
 // The one way Prism shows a date: medium ("Dec 23, 2026"), in the system's

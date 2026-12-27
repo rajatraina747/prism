@@ -45,7 +45,7 @@ export function UrlInput({ words, onSubmit, onBatchSubmit, isLoading, progress, 
 
   const handleSubmit = () => {
     const trimmed = url.trim();
-    if (!trimmed) return;
+    if (!trimmed || isLoading) return;
 
     // Check for multiple URLs (newline-separated)
     const urls = extractUrls(trimmed);
@@ -73,6 +73,8 @@ export function UrlInput({ words, onSubmit, onBatchSubmit, isLoading, progress, 
       } else if (text.trim()) {
         setUrl(text.trim());
         onSubmit(text.trim());
+        // The button that was pressed gives way to what's being read.
+        inputRef.current?.focus();
       }
     } catch {
       inputRef.current?.focus();
@@ -118,11 +120,13 @@ export function UrlInput({ words, onSubmit, onBatchSubmit, isLoading, progress, 
           value={url}
           onChange={(e) => { setUrl(e.target.value); if (error) onErrorClear?.(); }}
           onKeyDown={handleKeyDown}
-          onPaste={handleInputPaste}
+          onPaste={isLoading ? undefined : handleInputPaste}
           aria-label={words?.label ?? t('add.url.label')}
           placeholder={isDragOver ? t('add.dropHint') : words?.placeholder ?? t('add.url.placeholder')}
           className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-hidden"
-          disabled={isLoading}
+          // Not disabled: that would lose the keyboard its place, and the
+          // window a link opens hands the focus back to here.
+          readOnly={isLoading}
         />
         {isLoading ? (
           <span role="status" className="px-2 text-sm text-muted-foreground">{words?.busy ?? t('add.url.parsing')}</span>

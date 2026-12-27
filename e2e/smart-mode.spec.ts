@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { pick } from './pick';
 
 const PODCASTS = { id: 'pod', name: 'Podcasts', audioOnly: true, quality: '1080p', audioQuality: 'm4a', options: { hold: true } };
 
@@ -71,7 +72,7 @@ test('playlists still ask which videos, also among several links', async ({ page
   await expect(page.getByText(/1 added/)).toBeVisible({ timeout: 15000 });
   expect(await queue(page)).toHaveLength(1);
   // It starts on Smart mode's way, and the second list waits its turn.
-  await expect(dialog.getByRole('button', { name: 'Audio only' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByRole('radio', { name: 'Audio only' })).toBeChecked();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(all).toBeVisible();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -96,11 +97,9 @@ test('Settings has the switch and the choice', async ({ page }) => {
   await start(page, { presets: [PODCASTS] });
   await page.goto('/settings');
   await page.getByRole('textbox', { name: 'Search settings' }).fill('smart');
-  const choice = page.getByRole('button', { name: /^Smart mode downloads:/ });
-  await expect(choice).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Smart mode downloads:/ })).toHaveCount(0);
   await page.getByRole('switch', { name: 'Smart mode' }).click();
-  await choice.click();
-  await page.getByRole('menuitemcheckbox', { name: 'Podcasts' }).click();
+  await pick(page, 'Smart mode downloads', 'Podcasts');
   await expect.poll(() => page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('prism_settings') ?? '{}');
     return [s.smartMode, s.smartModeAs];

@@ -1,7 +1,5 @@
 /* Only src/ is scanned for class names, so prose in the docs can't add any. */
 @import 'tailwindcss' source('./');
-/* animate-in / fade-in-0 / zoom-in-95 …, used by the dialogs and menus. */
-@import 'tw-animate-css';
 
 /* `inline`: utilities point at the variables below, which the light theme
    changes, instead of at a copy worked out once. */
@@ -58,6 +56,7 @@
   --color-card: hsl(var(--card));
 
   --color-cover: hsl(var(--cover));
+  --color-behind: hsl(var(--behind));
   --color-selected: hsl(var(--primary) / 0.1);
 
   --color-success: hsl(var(--success));
@@ -81,12 +80,32 @@
   --animate-rise: rise 0.16s ease-out;
 }
 
-@utility glass-strong {
-  background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
+/* Dialogs, menus and tooltips come and go where they are. */
+@utility floats {
+  animation: fade-in 0.15s ease-out;
+  &[data-state='closed'] {
+    animation: fade-out 0.12s ease-in forwards;
+  }
 }
 
-@utility surface-row {
+/* A line along the edge of what scrolls while there's more past it. At its end
+   a strip of the page, which moves with what's in it, covers the line. Heights
+   aren't always whole pixels, so the strip reaches past the line on both sides.
+   The line stops short of the scroll bar (6px), where there's no strip. */
+@utility cut-line {
+  --line: linear-gradient(hsl(var(--border)), hsl(var(--border)));
+  --over: linear-gradient(hsl(var(--background)), hsl(var(--background)));
+  background:
+    var(--over) top / 100% 3px no-repeat local,
+    var(--over) bottom / 100% 3px no-repeat local,
+    var(--line) left top 1px / calc(100% - 6px) 1px no-repeat scroll,
+    var(--line) left bottom 1px / calc(100% - 6px) 1px no-repeat scroll;
+}
+
+/* While the keyboard is what's being used: see lib/focus-ring.ts. */
+@custom-variant keys (:root[data-keys] &);
+
+@utility glass-strong {
   background: hsl(var(--card));
   border: 1px solid hsl(var(--border));
 }
@@ -151,6 +170,8 @@
     --warning: 38 80% 58%;
     /* Where a picture would be. Quieter than what can be clicked. */
     --cover: 225 5% 12%;
+    /* Over the page, while a dialog is open. */
+    --behind: 0 0% 0% / 0.6;
 
     --sidebar-background: 225 6% 7%;
     --sidebar-foreground: 220 7% 72%;
@@ -182,6 +203,7 @@
     --input: 0 0% 100%;
     --ring: 160 62% 28%;
     --cover: 220 8% 95%;
+    --behind: 225 10% 12% / 0.4;
     /* Status colours need darker variants on white: the dark-theme values
        sit at ~2:1 against a light page. */
     --success: 145 60% 28%;
@@ -275,6 +297,9 @@
    just changed, and once. */
 @keyframes fade-in {
   from { opacity: 0; }
+}
+@keyframes fade-out {
+  to { opacity: 0; }
 }
 @keyframes rise {
   from { opacity: 0; transform: translateY(8px); }

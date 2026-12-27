@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { pick } from './pick';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('prism_splash_seen', '1'));
@@ -26,13 +27,13 @@ test.describe('Add sheet', () => {
     await page.goto('/library');
     await page.getByRole('button', { name: /^Add/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Add downloads' });
-    await expect(dialog.getByRole('button', { name: 'Audio only' })).toHaveCount(0);
+    await expect(dialog.getByRole('radio', { name: 'Audio only' })).toHaveCount(0);
 
     await dialog.getByRole('textbox', { name: 'Links to add' })
       .fill('https://youtube.com/watch?v=one\nhttps://youtube.com/watch?v=two');
-    await dialog.getByRole('button', { name: 'Audio only' }).click();
-    await expect(dialog.getByLabel('Quality', { exact: true })).toHaveCount(0);
-    await dialog.getByLabel('Audio quality').selectOption('mp3-192');
+    await dialog.getByRole('radio', { name: 'Audio only' }).check();
+    await expect(dialog.getByRole('button', { name: /^Quality:/ })).toHaveCount(0);
+    await pick(dialog, 'Audio quality', 'MP3 · 192 kbps');
     await dialog.getByRole('button', { name: 'Add 2' }).click();
 
     await expect(page.getByText(/2 added/)).toBeVisible({ timeout: 15000 });

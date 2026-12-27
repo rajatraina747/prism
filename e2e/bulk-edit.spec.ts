@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { pick } from './pick';
 
 const item = (id: string, title: string, status: string) => ({
   id, kind: 'direct',
@@ -34,11 +35,11 @@ test('bulk edit sets a speed limit and a label on every selected download', asyn
   await expect(dialog.getByRole('heading', { name: 'Edit 3 downloads' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Apply' })).toBeDisabled();
 
-  await dialog.getByRole('combobox', { name: 'Speed limit' }).selectOption({ label: 'Limit to…' });
+  await pick(dialog, 'Speed limit', 'Limit to…');
   await dialog.getByRole('spinbutton', { name: 'Speed limit in MB/s' }).fill('2');
   await dialog.getByRole('button', { name: 'Work: leave as is' }).click();
   // Start time reaches none of these: all paused or failed.
-  await dialog.getByRole('combobox', { name: 'Start after' }).selectOption({ label: 'No start time' });
+  await pick(dialog, 'Start', 'No start time');
   await expect(dialog.getByText(/Applies to 0 of 3/)).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Apply' }).click();

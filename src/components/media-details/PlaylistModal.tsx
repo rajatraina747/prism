@@ -1,167 +1,69 @@
-import React, { useState, useRef } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import type { BatchChoice, PlaylistInfo, PlaylistEntry } from '@/types/models';
-import { formatDuration } from '@/services';
-import { cn } from '@/lib/utils';
-import { VirtualList } from '@/components/common/VirtualList';
-import { ListMusic, Check, Clock } from 'lucide-react';
-import { DisabledReason } from '@/components/common/DisabledReason';
+import React from 'react';
+import { Film } from 'lucide-react';
 import { BatchOptions } from '@/components/add/BatchOptions';
+import { Thumb } from '@/components/common';
+import { DisabledReason } from '@/components/common/DisabledReason';
+import { TickList } from '@/components/common/pick';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { formatDuration } from '@/services';
+import type { BatchChoice, PlaylistEntry, PlaylistInfo } from '@/types/models';
 import { t } from '@/i18n';
-
-interface PlaylistModalProps {
-  open: boolean;
-  onClose: () => void;
-  playlist: PlaylistInfo | null;
-  /** Queueing is instant (items are built from the flat-parse data), so the
-   * modal closes as soon as this is called. */
-  onQueueSelected: (entries: PlaylistEntry[], choice: BatchChoice) => void;
-  /** What the dialog starts on. */
-  defaultChoice?: BatchChoice;
-}
 
 /** Lists up to this long open with every entry ticked. */
 export const PRESELECT_LIMIT = 100;
 
-const AS_USUAL: BatchChoice = { audioOnly: false, quality: '1080p' };
+interface ListProps {
+  onClose: () => void;
+  playlist: PlaylistInfo;
+  onQueueSelected: (entries: PlaylistEntry[], choice: BatchChoice) => void;
+  /** What it starts on. */
+  defaultChoice?: BatchChoice;
+}
 
-export function PlaylistModal({ open, onClose, playlist, onQueueSelected, defaultChoice = AS_USUAL }: PlaylistModalProps) {
-  const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [choice, setChoice] = useState<BatchChoice>(defaultChoice);
-  // By lookup, not title: two channels can both be called "Videos", and the
-  // ticks are positions in one particular list.
-  const prevPlaylistRef = useRef<PlaylistInfo | null>(null);
+/** Which videos of a playlist or a channel, and how to download them. */
+export function PlaylistModal({ open, playlist, ...props }: Omit<ListProps, 'playlist'> & { open: boolean; playlist: PlaylistInfo | null }) {
+  return (
+    <Dialog open={open && !!playlist} onOpenChange={props.onClose}>
+      <DialogContent className="max-w-xl">{playlist && <List playlist={playlist} {...props} />}</DialogContent>
+    </Dialog>
+  );
+}
 
-  React.useEffect(() => {
-    if (playlist) {
-      if (playlist !== prevPlaylistRef.current) {
-        prevPlaylistRef.current = playlist;
-        // A playlist is usually wanted whole; a channel's uploads (1,212 for
-        // Blender) are not — one click queued them all (Windows test run
-        // 2026-09-26). Big lists start empty; "Select all" is still there.
-        setSelected(playlist.entries.length <= PRESELECT_LIMIT ? new Set(playlist.entries.map((_, i) => i)) : new Set());
-        setChoice(defaultChoice);
-      }
-    }
-  }, [playlist, defaultChoice]);
-
-  if (!playlist) return null;
-
-  const toggleEntry = (index: number) => {
-    setSelected(prev => {
-      const next = new Set(prev);
-      if (next.has(index)) next.delete(index);
-      else next.add(index);
-      return next;
-    });
-  };
-
-  const toggleAll = () => {
-    if (selected.size === playlist.entries.length) {
-      setSelected(new Set());
-    } else {
-      setSelected(new Set(playlist.entries.map((_, i) => i)));
-    }
-  };
-
-  const handleQueue = () => {
-    const entries = playlist.entries.filter((_, i) => selected.has(i));
-    onQueueSelected(entries, choice);
-  };
+function List({ playlist: { title, entries }, onClose, onQueueSelected, defaultChoice = { audioOnly: false, quality: '1080p' } }: ListProps) {
+  // A playlist is usually wanted whole; a channel's uploads (1,212 for
+  // Blender) are not, and one click queued them all (Windows test run
+  // 2026-09-26). Big lists start empty; "Select all" is still there.
+  const [ticked, setTicked] = React.useState(() => new Set(entries.length <= PRESELECT_LIMIT ? entries.keys() : []));
+  const [choice, setChoice] = React.useState(defaultChoice);
+  const pictures = entries.some(e => e.thumbnail);
 
   return (
-    <Dialog open={open} onOpenChange={() => onClose()}>
-      <DialogContent className="glass-strong max-w-lg border-border/40 bg-card/95 p-0 gap-0">
-        <DialogHeader className="p-5 pb-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <ListMusic className="w-4 h-4 text-primary shrink-0" />
-            <DialogTitle className="min-w-0 flex-1 text-base font-semibold text-foreground pr-6 leading-snug">
-              {playlist.title}
-            </DialogTitle>
-          </div>
-        </DialogHeader>
-
-        <div className="p-5 min-w-0 space-y-4">
-          {/* Select all / count */}
-          <div className="flex items-center justify-between">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={selected.size === playlist.entries.length}
-                onChange={toggleAll}
-                className="rounded border-border"
-              />
-              <span className="text-xs text-muted-foreground">
-                {t('add.playlist.selectAll', { selected: selected.size, total: playlist.entries.length })}
-              </span>
-            </label>
-          </div>
-
-          {/* Entry list */}
-          <VirtualList
-            items={playlist.entries}
-            getKey={(_, i) => i /* a playlist can list the same video twice */}
-            estimateSize={44}
-            gap={4}
-            threshold={100}
-            scroll="self"
-            role="group"
-            aria-label={t('add.playlist.listLabel')}
-            className="max-h-72 pr-1"
-            renderItem={(entry, i) => (
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={selected.has(i)}
-                onClick={() => toggleEntry(i)}
-                className={cn(
-                  'w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-colors',
-                  selected.has(i)
-                    ? 'bg-primary/8 border border-primary/20'
-                    : 'bg-secondary/30 border border-transparent hover:bg-secondary/50',
-                )}
-              >
-                <div aria-hidden="true" className={cn(
-                  'w-4 h-4 rounded flex items-center justify-center shrink-0 border',
-                  selected.has(i) ? 'bg-primary border-primary' : 'border-border'
-                )}>
-                  {selected.has(i) && <Check className="w-2.5 h-2.5 text-primary-foreground" />}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-medium text-foreground truncate">{entry.title}</p>
-                  {entry.duration > 0 && (
-                    <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                      <Clock className="w-2.5 h-2.5" />
-                      {formatDuration(entry.duration)}
-                    </p>
-                  )}
-                </div>
-              </button>
-            )}
-          />
-
-          <BatchOptions value={choice} onChange={setChoice} />
-
-          {/* Actions */}
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/30">
-            <button
-              onClick={onClose}
-              className="px-4 py-2 rounded-lg bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors active:scale-[0.97]"
-            >
-              {t('common.cancel')}
-            </button>
-            <DisabledReason reason={selected.size === 0 ? t('add.playlist.selectOne') : null}>
-              <button
-                onClick={handleQueue}
-                disabled={selected.size === 0}
-                className="px-4 py-2 rounded-lg bg-primary-fill text-xs font-semibold text-primary-foreground hover:bg-primary-fill/90 transition-colors active:scale-[0.97] disabled:opacity-40"
-              >
-                {t('add.playlist.queue', { count: selected.size })}
-              </button>
-            </DisabledReason>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+    <>
+      <DialogHeader>
+        <DialogTitle className="line-clamp-3" title={title}>{title}</DialogTitle>
+        <DialogDescription>{t('add.playlist.videos', { count: entries.length })}</DialogDescription>
+      </DialogHeader>
+      <DialogBody className="space-y-4">
+        <TickList label={t('add.playlist.listLabel')} items={entries} ticked={ticked} onChange={setTicked} estimateSize={pictures ? 44 : 28}>
+          {entry => (
+            <>
+              {pictures && <Thumb src={entry.thumbnail} className="aspect-video w-16" fallbackIcon={<Film className="size-4" strokeWidth={1.5} />} />}
+              <span className="min-w-0 flex-1 truncate" title={entry.title}>{entry.title}</span>
+              {entry.duration > 0 && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{formatDuration(entry.duration)}</span>}
+            </>
+          )}
+        </TickList>
+        <BatchOptions value={choice} onChange={setChoice} />
+      </DialogBody>
+      <DialogFooter>
+        <Button onClick={onClose}>{t('common.cancel')}</Button>
+        <DisabledReason reason={ticked.size === 0 ? t('add.playlist.selectOne') : null}>
+          <Button variant="primary" disabled={ticked.size === 0} onClick={() => onQueueSelected(entries.filter((_, i) => ticked.has(i)), choice)}>
+            {t('add.playlist.add', { count: ticked.size })}
+          </Button>
+        </DisabledReason>
+      </DialogFooter>
+    </>
   );
 }

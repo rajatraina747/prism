@@ -57,7 +57,7 @@ export function PresetList() {
                 className="w-40 shrink-0"
               />
               <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={summary(preset)}>{summary(preset)}</span>
-              <Button aria-label={t('presets.settings.remove', { name: preset.name || index + 1 })} onClick={() => remove(preset, preset.name || t('presets.unnamed'))}>
+              <Button aria-label={t('presets.settings.remove', { name: preset.name || index + 1 })} onClick={() => remove(preset, preset.name || t('common.unnamed'))}>
                 {t('queue.remove')}
               </Button>
             </div>

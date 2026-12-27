@@ -73,7 +73,6 @@ const GROUPS: readonly CreditGroup[] = [
       { name: 'clsx', version: '2.x', license: 'MIT', url: 'https://github.com/lukeed/clsx' },
       { name: 'tailwind-merge', version: '3.x', license: 'MIT', url: 'https://github.com/dcastil/tailwind-merge' },
       { name: 'class-variance-authority', version: '0.7', license: 'Apache-2.0', url: 'https://github.com/joe-bell/cva' },
-      { name: 'tw-animate-css', version: '1.x', license: 'MIT', url: 'https://github.com/Wombosvideo/tw-animate-css' },
       { name: 'TanStack Virtual', version: '3.x', license: 'MIT', url: 'https://github.com/TanStack/virtual' },
       { name: 'i18next', version: '27.x', license: 'MIT', url: 'https://github.com/i18next/i18next' },
       { name: 'react-i18next', version: '18.x', license: 'MIT', url: 'https://github.com/i18next/react-i18next' },

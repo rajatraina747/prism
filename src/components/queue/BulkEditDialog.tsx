@@ -1,44 +1,24 @@
 import React from 'react';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { StartTime } from '@/components/add/fields';
+import { DisabledReason } from '@/components/common/DisabledReason';
+import { Field, Fields, NumberField } from '@/components/common/form';
+import { PickMenu } from '@/components/common/page';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { nextHour } from '@/lib/datetime';
+import { cn } from '@/lib/utils';
 import { useSettings } from '@/stores/AppProvider';
 import { bulkEditPlan, type BulkEdit, type BulkField, type ItemChange } from '@/stores/bulk-edit';
-import { fromLocalDateTimeInput } from '@/lib/datetime';
-import { cn } from '@/lib/utils';
-import { DisabledReason } from '@/components/common/DisabledReason';
+import { COMPLETION_CHOICES } from '@/stores/completion';
+import type { DownloadItem } from '@/types/models';
 import { t } from '@/i18n';
-import type { DownloadItem, PostCompletionAction } from '@/types/models';
 
-const input = 'bg-input border border-border/40 rounded-md px-1.5 py-1 text-xs text-foreground outline-hidden focus:border-primary/50';
 const MIB = 1024 * 1024;
 
-const LEAVE = '__leave';
-const CLEAR = '__clear';
-const SET = '__set';
-
-type LabelMode = 'add' | 'remove';
-
-function Field({ label, applies, total, why, children }: {
-  label: string;
-  /** How many of the selection this field changes, once it's set. */
-  applies?: number;
-  total: number;
-  /** Why the rest are left out, shown with the count. */
-  why?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-1">
-      <div className="flex items-center gap-3 min-h-[28px]">
-        <span className="w-28 shrink-0 text-xs text-muted-foreground">{label}</span>
-        <div className="flex-1 min-w-0 flex items-center gap-1.5 flex-wrap">{children}</div>
-      </div>
-      {applies !== undefined && applies < total && (
-        <p className="pl-[124px] text-xs text-muted-foreground">
-          {t('queue.bulkEdit.applies', { applies, total })}{why ? ` · ${why}` : ''}
-        </p>
-      )}
-    </div>
-  );
+interface EditProps {
+  items: DownloadItem[];
+  onOpenChange: (open: boolean) => void;
+  onApply: (changes: ItemChange[], changed: number) => void;
 }
 
 /**
@@ -47,197 +27,140 @@ function Field({ label, applies, total, why, children }: {
  * is"; each says how many of the selection it can still reach, from the same
  * rules the detail panel follows for one download.
  */
-export function BulkEditDialog({ open, onOpenChange, items, onApply }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  items: DownloadItem[];
-  onApply: (changes: ItemChange[], changed: number) => void;
-}) {
-  const { preferences } = useSettings();
-  const [category, setCategory] = React.useState(LEAVE);
-  const [labels, setLabels] = React.useState<Record<string, LabelMode>>({});
-  const [whenComplete, setWhenComplete] = React.useState(LEAVE);
-  const [startMode, setStartMode] = React.useState(LEAVE);
-  const [startAt, setStartAt] = React.useState('');
-  const [speedMode, setSpeedMode] = React.useState(LEAVE);
-  const [speed, setSpeed] = React.useState('');
+export function BulkEditDialog({ open, ...props }: EditProps & { open: boolean }) {
+  return (
+    <Dialog open={open} onOpenChange={props.onOpenChange}>
+      <DialogContent className="max-w-xl"><Edit {...props} /></DialogContent>
+    </Dialog>
+  );
+}
 
-  // A fresh form each time it opens: last time's choices were for other rows.
-  React.useEffect(() => {
-    if (!open) return;
-    setCategory(LEAVE); setLabels({}); setWhenComplete(LEAVE);
-    setStartMode(LEAVE); setStartAt(''); setSpeedMode(LEAVE); setSpeed('');
-  }, [open]);
+/** What a menu is on: leaving each as it is, clearing it, or something to set. */
+const LEAVE = 'leave';
+const CLEAR = 'clear';
+const SET = 'set';
+const modeOf = (value: unknown) => (value === undefined ? LEAVE : value === null ? CLEAR : SET);
 
-  const edit = React.useMemo<BulkEdit>(() => {
-    const e: BulkEdit = {};
-    if (category === CLEAR) e.category = null;
-    else if (category !== LEAVE) e.category = preferences.categories.find(c => c.id === category) ?? null;
-    const add = Object.entries(labels).filter(([, m]) => m === 'add').map(([id]) => id);
-    const remove = Object.entries(labels).filter(([, m]) => m === 'remove').map(([id]) => id);
-    if (add.length) e.addLabels = add;
-    if (remove.length) e.removeLabels = remove;
-    if (whenComplete === CLEAR) e.whenComplete = null;
-    else if (whenComplete !== LEAVE) e.whenComplete = whenComplete as PostCompletionAction;
-    if (startMode === CLEAR) e.startAt = null;
-    else if (startMode === SET) {
-      const iso = fromLocalDateTimeInput(startAt);
-      if (iso) e.startAt = iso;
-    }
-    if (speedMode === CLEAR) e.speedLimit = null;
-    else if (speedMode === SET) {
-      const mbps = Number(speed.replace(',', '.'));
-      if (speed.trim() !== '' && mbps >= 0) e.speedLimit = mbps === 0 ? null : Math.round(mbps * MIB);
-    }
-    return e;
-  }, [category, labels, whenComplete, startMode, startAt, speedMode, speed, preferences.categories]);
+/** What pressing a label does: add it, then take it off, then leave it again. */
+const NEXT = { leave: 'add', add: 'remove', remove: 'leave' } as const;
+type LabelMode = keyof typeof NEXT;
+const SAID = { leave: 'queue.bulkEdit.labelLeave', add: 'queue.bulkEdit.labelAdd', remove: 'queue.bulkEdit.labelRemove' } as const;
+const LOOKS = { leave: 'text-secondary-foreground hover:text-foreground', add: 'bg-primary-fill text-primary-foreground', remove: 'text-destructive line-through' };
 
-  const plan = React.useMemo(() => bulkEditPlan(items, edit), [items, edit]);
+function Edit({ items, onOpenChange, onApply }: EditProps) {
+  const { preferences: { categories, labels, bandwidthLimit } } = useSettings();
+  const [edit, setEdit] = React.useState<BulkEdit>({});
+  const change = (patch: BulkEdit) => setEdit(e => ({ ...e, ...patch }));
+  /** In MB/s, as it's typed. */
+  const [speed, setSpeed] = React.useState<number | null>();
+  const [modes, setModes] = React.useState<Record<string, LabelMode>>({});
   const total = items.length;
-  // Shown only once a field has a value: "applies to 2 of 5" before anything
-  // is chosen would describe a change nobody asked for.
-  const appliesIf = (field: BulkField, set: boolean) => (set ? plan.applies[field] : undefined);
 
-  const cycleLabel = (id: string) => setLabels(prev => {
-    const next = { ...prev };
-    if (!prev[id]) next[id] = 'add';
-    else if (prev[id] === 'add') next[id] = 'remove';
-    else delete next[id];
-    return next;
-  });
+  const plan = React.useMemo(() => {
+    const those = (mode: LabelMode) => Object.keys(modes).filter(id => modes[id] === mode);
+    return bulkEditPlan(items, {
+      ...edit,
+      speedLimit: speed && Math.round(speed * MIB),
+      addLabels: those('add'),
+      removeLabels: those('remove'),
+    });
+  }, [items, edit, speed, modes]);
+
+  /** How many it can be changed on, once it's changed and that isn't all of
+   * them, and why not on the rest. */
+  const reach = (field: BulkField, value: unknown, why?: string) =>
+    value !== undefined && plan.applies[field] < total
+    && [t('queue.bulkEdit.applies', { applies: plan.applies[field], total }), why].filter(Boolean).join(t('common.separator'));
+
+  const leave = { id: LEAVE, label: t('queue.bulkEdit.leave') };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="glass-strong max-w-lg border-border/40 bg-card/95">
-        <DialogHeader>
-          <DialogTitle className="text-base">{t('queue.bulkEdit.title', { count: total })}</DialogTitle>
-          <DialogDescription className="text-xs">{t('queue.bulkEdit.description')}</DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-2">
-          <Field label={t('details.category')} total={total} applies={appliesIf('category', edit.category !== undefined)}>
-            <select className={input} value={category} onChange={e => setCategory(e.target.value)} aria-label={t('details.category')}>
-              <option value={LEAVE}>{t('queue.bulkEdit.leave')}</option>
-              <option value={CLEAR}>{t('queue.bulkEdit.noCategory')}</option>
-              {preferences.categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-            {edit.category !== undefined && items.some(i => i.status !== 'queued') && (
-              <span className="text-xs text-muted-foreground">{t('queue.bulkEdit.categoryWhy')}</span>
-            )}
+    <>
+      <DialogHeader>
+        <DialogTitle>{t('queue.bulkEdit.title', { count: total })}</DialogTitle>
+        <DialogDescription>{t('queue.bulkEdit.description')}</DialogDescription>
+      </DialogHeader>
+      <DialogBody>
+        <Fields>
+          <Field
+            label={t('details.category')}
+            note={reach('category', edit.category) || (edit.category !== undefined && items.some(i => i.status !== 'queued') && t('queue.bulkEdit.categoryWhy'))}
+          >
+            <PickMenu
+              label={t('details.category')}
+              value={edit.category?.id ?? modeOf(edit.category)}
+              options={[leave, { id: CLEAR, label: t('queue.bulkEdit.noCategory') }, ...categories.map(c => ({ id: c.id, label: c.name || t('common.unnamed') }))]}
+              onPick={id => change({ category: id === LEAVE ? undefined : categories.find(c => c.id === id) ?? null })}
+            />
           </Field>
-
-          {preferences.labels.length > 0 && (
-            <Field label={t('details.labels')} total={total}>
-              <span className="flex flex-wrap gap-1">
-                {preferences.labels.map(label => {
-                  const mode = labels[label.id];
-                  const name = label.name || 'Unnamed';
+          {labels.length > 0 && (
+            <Field label={t('details.labels')} note={t('queue.bulkEdit.labelsHint')} group>
+              <div className="flex w-fit flex-wrap gap-0.5 rounded-md bg-secondary p-0.5">
+                {labels.map(({ id, name: given }) => {
+                  const mode = modes[id] ?? 'leave';
+                  const name = given || t('common.unnamed');
                   return (
                     <button
-                      key={label.id}
+                      key={id}
                       type="button"
-                      onClick={() => cycleLabel(label.id)}
-                      aria-label={t(mode === 'add' ? 'queue.bulkEdit.labelAdd' : mode === 'remove' ? 'queue.bulkEdit.labelRemove' : 'queue.bulkEdit.labelLeave', { name })}
-                      className={cn(
-                        'px-1.5 py-0.5 rounded-md text-xs border transition-colors',
-                        mode === 'add' && 'bg-primary/15 border-primary/40 text-primary',
-                        mode === 'remove' && 'bg-destructive/10 border-destructive/40 text-destructive line-through',
-                        !mode && 'bg-input border-border/40 text-muted-foreground hover:text-foreground',
-                      )}
+                      aria-label={t(SAID[mode], { name })}
+                      onClick={() => setModes(m => ({ ...m, [id]: NEXT[mode] }))}
+                      className={cn('h-6 rounded-sm px-2 text-sm font-medium transition-colors', LOOKS[mode])}
                     >
-                      {mode === 'add' ? '+ ' : mode === 'remove' ? '− ' : ''}{name}
+                      {name}
                     </button>
                   );
                 })}
-              </span>
+              </div>
             </Field>
           )}
-          {preferences.labels.length > 0 && (
-            <p className="pl-[124px] -mt-1 text-xs text-muted-foreground">{t('queue.bulkEdit.labelsHint')}</p>
-          )}
-
-          <Field label={t('details.whenFinishes')} total={total} applies={appliesIf('whenComplete', edit.whenComplete !== undefined)}>
-            <select className={input} value={whenComplete} onChange={e => setWhenComplete(e.target.value)} aria-label={t('details.whenFinishes')}>
-              <option value={LEAVE}>{t('queue.bulkEdit.leave')}</option>
-              <option value={CLEAR}>{t('details.finish.default')}</option>
-              <option value="nothing">{t('details.finish.nothing')}</option>
-              <option value="notify">{t('details.finish.notify')}</option>
-              <option value="open">{t('details.finish.open')}</option>
-              <option value="reveal">{t('queue.actions.showInFolder')}</option>
-            </select>
+          <Field label={t('details.whenFinishes')} note={reach('whenComplete', edit.whenComplete)}>
+            <PickMenu
+              label={t('details.whenFinishes')}
+              value={edit.whenComplete ?? modeOf(edit.whenComplete)}
+              options={[leave, { id: CLEAR, label: t('details.finish.default') }, ...COMPLETION_CHOICES]}
+              onPick={id => change({ whenComplete: id === LEAVE ? undefined : COMPLETION_CHOICES.find(c => c.id === id)?.id ?? null })}
+            />
           </Field>
-
           <Field
-            label={t('details.startAfter')}
-            total={total}
-            applies={appliesIf('startAt', edit.startAt !== undefined)}
-            why={t('queue.bulkEdit.startAtWhy')}
+            label={t('options.start.label')}
+            note={reach('startAt', edit.startAt, t('queue.bulkEdit.startAtWhy'))}
           >
-            <select className={input} value={startMode} onChange={e => setStartMode(e.target.value)} aria-label={t('details.startAfter')}>
-              <option value={LEAVE}>{t('queue.bulkEdit.leave')}</option>
-              <option value={SET}>{t('queue.bulkEdit.setTime')}</option>
-              <option value={CLEAR}>{t('queue.bulkEdit.clearTime')}</option>
-            </select>
-            {startMode === SET && (
-              <input
-                type="datetime-local"
-                className={`${input} max-w-[190px]`}
-                value={startAt}
-                onChange={e => setStartAt(e.target.value)}
-                aria-label={t('details.startAfter')}
-              />
-            )}
+            <PickMenu
+              label={t('options.start.label')}
+              value={modeOf(edit.startAt)}
+              options={[leave, { id: SET, label: t('queue.bulkEdit.setTime') }, { id: CLEAR, label: t('queue.bulkEdit.clearTime') }]}
+              onPick={id => change({ startAt: id === LEAVE ? undefined : id === CLEAR ? null : nextHour() })}
+            />
+            {edit.startAt && <StartTime value={edit.startAt} onCommit={startAt => change({ startAt })} />}
           </Field>
-
           <Field
             label={t('details.speedLimit')}
-            total={total}
-            applies={appliesIf('speedLimit', edit.speedLimit !== undefined)}
-            why={t('queue.bulkEdit.speedWhy')}
+            note={reach('speedLimit', speed, t('queue.bulkEdit.speedWhy'))}
           >
-            <select className={input} value={speedMode} onChange={e => setSpeedMode(e.target.value)} aria-label={t('details.speedLimit')}>
-              <option value={LEAVE}>{t('queue.bulkEdit.leave')}</option>
-              <option value={SET}>{t('queue.bulkEdit.setLimit')}</option>
-              <option value={CLEAR}>{t('queue.bulkEdit.noLimit')}</option>
-            </select>
-            {speedMode === SET && (
+            <PickMenu
+              label={t('details.speedLimit')}
+              value={modeOf(speed)}
+              options={[leave, { id: SET, label: t('queue.bulkEdit.setLimit') }, { id: CLEAR, label: t('queue.bulkEdit.noLimit') }]}
+              onPick={id => setSpeed(id === LEAVE ? undefined : id === CLEAR ? null : bandwidthLimit || 5)}
+            />
+            {speed && (
               <>
-                <input
-                  type="number"
-                  min={0}
-                  step={0.5}
-                  inputMode="decimal"
-                  className={`${input} w-24`}
-                  value={speed}
-                  onChange={e => setSpeed(e.target.value)}
-                  aria-label={t('options.speedLabel')}
-                />
-                <span className="text-xs text-muted-foreground">{t('options.speedUnit')}</span>
+                <NumberField aria-label={t('options.speedLabel')} value={speed} onCommit={mbps => setSpeed(mbps || null)} min={0} max={10000} step={0.5} />
+                <span className="text-sm">{t('settings.speed.mbps')}</span>
               </>
             )}
           </Field>
-        </div>
-
-        <DialogFooter>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="px-4 py-2 rounded-lg bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors"
-          >
-            {t('common.cancel')}
-          </button>
-          <DisabledReason reason={plan.changed === 0 ? t('queue.bulkEdit.nothing') : null}>
-            <button
-              type="button"
-              disabled={plan.changed === 0}
-              onClick={() => { onApply(plan.changes, plan.changed); onOpenChange(false); }}
-              className="px-4 py-2 rounded-lg bg-primary-fill text-xs font-semibold text-primary-foreground hover:bg-primary-fill/90 transition-colors disabled:opacity-50"
-            >
-              {t('queue.bulkEdit.apply')}
-            </button>
-          </DisabledReason>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </Fields>
+      </DialogBody>
+      <DialogFooter>
+        <Button onClick={() => onOpenChange(false)}>{t('common.cancel')}</Button>
+        <DisabledReason reason={plan.changed === 0 ? t('queue.bulkEdit.nothing') : null}>
+          <Button variant="primary" disabled={plan.changed === 0} onClick={() => { onApply(plan.changes, plan.changed); onOpenChange(false); }}>
+            {t('queue.bulkEdit.apply')}
+          </Button>
+        </DisabledReason>
+      </DialogFooter>
+    </>
   );
 }

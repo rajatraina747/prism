@@ -58,3 +58,12 @@ export function torrentFilePath(
   const dest = (item.outputFolder || item.settings.destination || '~/Downloads/Prism').replace(/\/+$/, '');
   return `${dest}/${name}`;
 }
+
+/** A torrent's files as a list shows them: the name of each, and the folder it
+ * is in where that isn't the same for all. */
+export function folderAndName(names: string[]): { file: string; folder: string }[] {
+  const paths = names.map(name => name.split(/[\\/]/));
+  let shared = 0;
+  while (paths.length > 0 && paths.every(p => p.length > shared + 1 && p[shared] === paths[0][shared])) shared++;
+  return paths.map(p => ({ file: p[p.length - 1], folder: p.slice(shared, -1).join('/') }));
+}

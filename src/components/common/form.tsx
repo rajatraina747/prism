@@ -4,6 +4,7 @@ import { CommitInput } from '@/components/common';
 import { Reading } from '@/components/common/motion';
 import { Button, type ButtonProps } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { fromLocalDateTimeInput, toLocalDateTimeInput } from '@/lib/datetime';
 import { cn } from '@/lib/utils';
 import { useService } from '@/services/ServiceProvider';
 import type { IPrismService } from '@/services/types';
@@ -95,29 +96,42 @@ function HelpTip({ term, text }: { term: string; text: string }) {
 const BOX = 'min-w-0 text-ellipsis rounded-md border bg-input px-2.5 text-sm text-foreground outline-hidden focus:border-ring aria-invalid:border-destructive';
 const AS_TYPED = { spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off', autoComplete: 'off' };
 
+/** A box to type in, for what's on its way to being something: a name to save.
+ * Every key counts. */
+export function TextBox({ className, ...props }: React.ComponentProps<'input'>) {
+  return <input type="text" {...AS_TYPED} {...props} className={cn(BOX, 'h-7 w-full', className)} />;
+}
+
 /** A box to type in. What's typed counts once you leave it, or on Enter. */
 export function TextField({ className, ...props }: React.ComponentProps<typeof CommitInput>) {
   return <CommitInput {...AS_TYPED} {...props} className={cn(BOX, 'h-7 w-full', className)} />;
 }
 
-/** A box for a number, which is kept between `min` and `max`, and whole unless
- * it goes up by less than one. A step of its arrows counts at once; what's
- * typed counts once you leave it, or on Enter. */
-export function NumberField({ value, onCommit, min, max, step = 1, className, ...props }: {
-  value: number;
-  onCommit: (value: number) => void;
+type NumberFieldProps = {
   min: number;
   max: number;
   step?: number;
-} & Omit<React.ComponentProps<'input'>, 'value' | 'min' | 'max' | 'step' | 'type' | 'onChange' | 'onBlur' | 'onKeyDown'>) {
-  const [draft, setDraft] = React.useState(String(value));
-  React.useEffect(() => { setDraft(String(value)); }, [value]);
+} & ({ optional?: false; value: number; onCommit: (value: number) => void }
+  /** With no number in it, its placeholder says what goes. */
+  | { optional: true; value?: number; onCommit: (value?: number) => void }
+) & Omit<React.ComponentProps<'input'>, 'value' | 'min' | 'max' | 'step' | 'type' | 'onChange' | 'onBlur' | 'onKeyDown'>;
+
+/** A box for a number, which is kept between `min` and `max`, and whole unless
+ * it goes up by less than one. A step of its arrows counts at once; what's
+ * typed counts once you leave it, or on Enter. */
+export function NumberField({ optional, value, onCommit, min, max, step = 1, className, ...props }: NumberFieldProps) {
+  const [draft, setDraft] = React.useState(String(value ?? ''));
+  React.useEffect(() => { setDraft(String(value ?? '')); }, [value]);
   const commit = (text: string) => {
+    if (optional && text.trim() === '') {
+      if (value !== undefined) onCommit(undefined);
+      return;
+    }
     const typed = text.trim() === '' ? NaN : Number(text);
     const kept = step < 1 ? typed : Math.round(typed);
     const next = Number.isFinite(kept) ? Math.min(max, Math.max(min, kept)) : value;
-    setDraft(String(next));
-    if (next !== value) onCommit(next);
+    setDraft(String(next ?? ''));
+    if (next !== undefined && next !== value) onCommit(next);
   };
   return (
     <input
@@ -134,31 +148,74 @@ export function NumberField({ value, onCommit, min, max, step = 1, className, ..
       onBlur={() => commit(draft)}
       onKeyDown={e => {
         if (e.key === 'Enter') commit(draft);
-        if (e.key === 'Escape') { setDraft(String(value)); e.stopPropagation(); }
+        if (e.key === 'Escape') { setDraft(String(value ?? '')); e.stopPropagation(); }
       }}
       className={cn(BOX, 'h-7 w-20 tabular-nums', className)}
     />
   );
 }
 
-/** A box for a list, one to a line, as tall as what's in it. It counts once
- * you leave it. */
-export function LinesField({ value, onCommit, className, ...props }: {
+/** A box for a day and a time, as the system writes them. It counts once you
+ * leave it, or on Enter, and there is always one in it. */
+export function TimeField({ value, onCommit, className, ...props }: {
+  /** RFC 3339. */
   value: string;
   onCommit: (value: string) => void;
-} & Omit<React.ComponentProps<'textarea'>, 'value' | 'rows' | 'onChange' | 'onBlur' | 'onKeyDown'>) {
-  const [draft, setDraft] = React.useState(value);
-  React.useEffect(() => { setDraft(value); }, [value]);
+} & Omit<React.ComponentProps<'input'>, 'value' | 'type' | 'onChange' | 'onBlur' | 'onKeyDown'>) {
+  const shown = toLocalDateTimeInput(value);
+  // Empty while part of it is: the rest of it stays in the box.
+  const [draft, setDraft] = React.useState(shown);
+  React.useEffect(() => { setDraft(shown); }, [shown]);
+  const commit = () => {
+    const at = fromLocalDateTimeInput(draft);
+    if (!at) setDraft(shown);
+    else if (draft !== shown) onCommit(at);
+  };
+  return (
+    <input
+      type="datetime-local"
+      {...props}
+      value={draft}
+      onChange={e => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={e => { if (e.key === 'Enter') commit(); }}
+      className={cn(BOX, 'h-7 tabular-nums', className)}
+    />
+  );
+}
+
+/** A box for a list, one to a line, as tall as what's in it. Every key counts,
+ * for one that a button waits on. */
+export function LinesBox({ value, onChange, className, ...props }: {
+  value: string;
+  onChange: (value: string) => void;
+} & Omit<React.ComponentProps<'textarea'>, 'value' | 'onChange'>) {
   return (
     <textarea
       {...AS_TYPED}
+      rows={Math.min(10, Math.max(3, value.split('\n').length))}
       {...props}
-      rows={Math.min(10, Math.max(3, draft.split('\n').length))}
+      value={value}
+      onChange={e => onChange(e.target.value)}
+      className={cn(BOX, 'block w-full resize-none py-1.25', className)}
+    />
+  );
+}
+
+/** The same, for one that counts once you leave it. */
+export function LinesField({ value, onCommit, ...props }: {
+  value: string;
+  onCommit: (value: string) => void;
+} & Omit<React.ComponentProps<typeof LinesBox>, 'onChange' | 'onBlur' | 'onKeyDown'>) {
+  const [draft, setDraft] = React.useState(value);
+  React.useEffect(() => { setDraft(value); }, [value]);
+  return (
+    <LinesBox
+      {...props}
       value={draft}
-      onChange={e => setDraft(e.target.value)}
+      onChange={setDraft}
       onBlur={() => { if (draft !== value) onCommit(draft); }}
       onKeyDown={e => { if (e.key === 'Escape') { setDraft(value); e.stopPropagation(); } }}
-      className={cn(BOX, 'block w-full resize-none py-1.25', className)}
     />
   );
 }

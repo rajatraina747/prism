@@ -1,8 +1,8 @@
 import { NumberField } from '@/components/common/form';
+import { Toggles } from '@/components/common/pick';
 import { useSettings } from '@/stores/AppProvider';
 import { COMPLETION_CHOICES } from '@/stores/completion';
 import { DAY_NAMES } from '@/stores/schedule';
-import { cn } from '@/lib/utils';
 import { ChoiceSetting, Group, NumberSetting, Setting, SwitchSetting } from './parts';
 import { t } from '@/i18n';
 
@@ -10,32 +10,6 @@ import { t } from '@/i18n';
 // so the three limits read the same.
 const toMBps = (kbps: number) => Math.round((kbps / 1024) * 100) / 100;
 const toKBps = (mbps: number) => Math.round(mbps * 1024);
-
-/** The days quiet hours start on. */
-function Days({ chosen, onChange }: { chosen: number[]; onChange: (days: number[]) => void }) {
-  return (
-    <div className="flex h-7 gap-0.5 rounded-md bg-secondary p-0.5">
-      {DAY_NAMES.map((name, day) => {
-        const on = chosen.includes(day);
-        return (
-          <button
-            key={name}
-            type="button"
-            aria-pressed={on}
-            aria-label={name}
-            onClick={() => onChange(on ? chosen.filter(d => d !== day) : [...chosen, day].sort((a, b) => a - b))}
-            className={cn(
-              'h-6 rounded-sm px-2 text-sm font-medium transition-colors',
-              on ? 'bg-primary-fill text-primary-foreground' : 'text-secondary-foreground hover:text-foreground',
-            )}
-          >
-            {name.slice(0, 3)}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 export function Speed() {
   const { preferences: p, updatePreference } = useSettings();
@@ -160,7 +134,11 @@ export function Speed() {
               />
             )}
             <Setting label={t('settings.speed.days')} note={t('settings.speed.daysNote')} group>
-              <Days chosen={p.scheduleDays ?? []} onChange={v => updatePreference('scheduleDays', v)} />
+              <Toggles
+                options={DAY_NAMES.map((name, id) => ({ id, label: name.slice(0, 3), name }))}
+                chosen={p.scheduleDays ?? []}
+                onChange={v => updatePreference('scheduleDays', v)}
+              />
             </Setting>
           </>
         )}

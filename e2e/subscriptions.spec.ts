@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { pick } from './pick';
 
 const channel = {
   id: 'c1',
@@ -56,8 +57,8 @@ test.describe('Subscribing', () => {
 
   test('how often to check is set right there', async ({ page }) => {
     await seed(page);
-    await page.getByRole('button', { name: 'How often Prism checks: every 30 minutes' }).click();
-    await page.getByRole('menuitemcheckbox', { name: 'every hour' }).click();
+    await expect(page.getByRole('button', { name: 'How often Prism checks: every 30 minutes' })).toBeVisible();
+    await pick(page, 'How often Prism checks', 'every hour');
     await expect(page.getByRole('button', { name: 'How often Prism checks: every hour' })).toBeVisible();
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('prism_settings')!).subscriptionCheckIntervalMinutes)).toBe(60);
   });
@@ -67,10 +68,8 @@ test.describe('Subscription options', () => {
   test('quality and category are saved and shown on the row', async ({ page }) => {
     await seed(page, { categories: [{ id: 'talks', name: 'Lectures', destination: '/media/lectures', filenameTemplate: '', domains: [], kinds: [] }] });
     await options(page).click();
-    await page.getByRole('button', { name: /^Quality/ }).click();
-    await page.getByRole('menuitemcheckbox', { name: '720p' }).click();
-    await page.getByRole('button', { name: /^Category/ }).click();
-    await page.getByRole('menuitemcheckbox', { name: 'Lectures' }).click();
+    await pick(page, 'Quality', '720p');
+    await pick(page, 'Category', 'Lectures');
 
     await expect(rows(page)).toContainText('youtube.com/@talks · Video · 720p · Lectures · Not checked yet');
     await expect(page.getByRole('button', { name: 'Save to: /media/lectures' })).toBeVisible();
@@ -174,8 +173,8 @@ test('a sign-in wall opens the page in the browser cookies come from', async ({ 
   await page.getByRole('button', { name: 'Open YouTube in Chrome' }).click();
   await expect(page).toHaveTitle('opened https://www.youtube.com/');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/open-youtube.png` });
-  await page.getByRole('button', { name: 'Browser cookies: Chrome' }).click();
-  await page.getByRole('menuitemcheckbox', { name: 'Off' }).click();
+  await expect(page.getByRole('button', { name: 'Browser cookies: Chrome' })).toBeVisible();
+  await pick(page, 'Browser cookies', 'Off');
   await expect(page.getByRole('button', { name: /^Open YouTube/ })).toHaveCount(0);
 });
 

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { BusyButton, Field, LinesField, NumberField } from '../form';
+import { fromLocalDateTimeInput } from '@/lib/datetime';
+import { BusyButton, Field, LinesField, NumberField, TimeField } from '../form';
 
 /** As a browser reports typing. The box's arrows report no `inputType`. */
 const type = (box: HTMLElement, value: string) => fireEvent.input(box, { target: { value }, inputType: 'insertText' });
@@ -53,6 +54,50 @@ describe('NumberField', () => {
     type(box, '');
     fireEvent.blur(box);
     expect(box.value).toBe('3');
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+});
+
+describe('a NumberField that can be left empty', () => {
+  it('has no number when it is empty, and keeps to its limits otherwise', () => {
+    const onCommit = vi.fn();
+    const { rerender } = render(<NumberField optional aria-label="Limit" placeholder="As set" onCommit={onCommit} min={0} max={10} step={0.5} />);
+    const box = screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Limit' });
+    fireEvent.blur(box);
+    expect(onCommit).not.toHaveBeenCalled();
+    type(box, '2.5');
+    fireEvent.blur(box);
+    expect(onCommit).toHaveBeenLastCalledWith(2.5);
+    rerender(<NumberField optional aria-label="Limit" value={2.5} onCommit={onCommit} min={0} max={10} step={0.5} />);
+    type(box, '');
+    fireEvent.blur(box);
+    expect(onCommit).toHaveBeenLastCalledWith(undefined);
+  });
+});
+
+describe('TimeField', () => {
+  const at = fromLocalDateTimeInput('2026-12-27T18:00')!;
+  function setup() {
+    const onCommit = vi.fn();
+    render(<TimeField aria-label="Start at" value={at} onCommit={onCommit} />);
+    return { box: screen.getByLabelText<HTMLInputElement>('Start at'), onCommit };
+  }
+
+  // Typing 2027 over 2026 goes by way of the years 2, 20 and 202.
+  it('counts once you leave it, not at every key', () => {
+    const { box, onCommit } = setup();
+    fireEvent.change(box, { target: { value: '0202-12-27T18:00' } });
+    expect(onCommit).not.toHaveBeenCalled();
+    fireEvent.change(box, { target: { value: '2027-12-27T18:00' } });
+    fireEvent.blur(box);
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(fromLocalDateTimeInput('2027-12-27T18:00'));
+  });
+
+  it('always has a time in it', () => {
+    const { box, onCommit } = setup();
+    fireEvent.change(box, { target: { value: '' } });
+    fireEvent.blur(box);
+    expect(box.value).toBe('2026-12-27T18:00');
     expect(onCommit).not.toHaveBeenCalled();
   });
 });

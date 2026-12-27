@@ -40,10 +40,10 @@ Open work only. What's finished is in git, in each release's notes and under
 
 ### The redesign
 
-Downloads, the Library, Subscriptions, Settings and the sidebar follow the
+Downloads, the Library, Subscriptions, Settings, the sidebar, and every window
+that adds, converts or edits something follow the
 [design language](#design-language). Still to do, one at a time:
 
-- [ ] **The Add sheet and the other dialogs.**
 - [ ] **A download's details.**
 - [ ] **About, the About window and the legal pages.**
 - [ ] **The first launch:** the setup card, and the splash with its made-up
@@ -60,6 +60,8 @@ Downloads, the Library, Subscriptions, Settings and the sidebar follow the
 - [ ] **Optional LAN web UI:** off by default, token-guarded.
 - [ ] **Set a global shortcut by pressing it,** instead of typing
   "CmdOrCtrl+Shift+V".
+- [ ] **A search box over a long playlist.** A channel can have a thousand
+  videos to choose from.
 - [ ] **Progress in its own store.** Profile a busy queue first; it may not be
   worth it.
 
@@ -331,10 +333,16 @@ and under [Next up](#next-up).
 - **Nothing shifts.** Opening or selecting something, a longer number or a
   longer page leave the rest where it was: keep the room for it, or let it float.
   What opens under a row is as wide as the row, whatever its state says.
+- **A dialog grows downwards.** Its top stays where it opened, its buttons are
+  always in view, and what's between them scrolls, with a line where it's cut
+  off. Centred, its top jumped 75 px when a link was pasted into it.
+- **A dialog shows what's usually chosen.** The rest is under "More options",
+  which says how much of it is set, and opens by itself when a preset sets some.
 - **What's typed counts once you leave the box,** or on Enter; Escape takes it
   back. What can't be used says why and isn't saved. While every key counted,
   going from 3 to 5 by way of 35 could start 16 downloads at once, and one that
-  started while its file name was half typed failed (2026-12-27).
+  started while its file name was half typed failed (2026-12-27). Only in a box
+  that a button waits on does every key count.
 - **What leads somewhere lands on it.** A link to a setting opens
   `/settings?section=<tab>/<group>`, not the tab it's somewhere in.
 - **The keyboard gets a ring and tooltips; a click gets neither**
@@ -357,8 +365,8 @@ nothing moves for decoration, and Reduce motion turns it all off.
 | A row comes, goes or changes place | The others make room or close up (280 ms); one that's gone fades (140 ms) |
 | Progress is heard | The bar glides there (1 s, about as often as it's heard) |
 | Something works with no telling how long | A light passes along its line, or the foot of its box or row |
-| Something floats | It fades in where it is (up to 200 ms) |
-| Something opens below the window | The page moves until it's in view (`bringIntoView`) |
+| Something floats | It fades in and out where it is (up to 200 ms). A dialog fades out as it was, whatever has become of what it showed |
+| Something opens out of sight | The page, or the dialog's middle, moves until it's in view (`bringIntoView`) |
 | A link leads to a group of settings | The group is lit for a moment (1.4 s, `pointOut`) |
 
 **Sizes and colours** are tokens in `src/index.css`:
@@ -381,7 +389,11 @@ nothing moves for decoration, and Reduce motion turns it all off.
 | A list | `ListRow`, `Cover`, `Controls`, `IconButton`, `Bar`, `Facts`, `MoreMenu`, `RightClickMenu`, `SelectionBar` (`common/list.tsx`) |
 | Rows that move | `Moving`, with `data-moves` on each (`common/motion.tsx`) |
 | A box for a link | `UrlInput` (`add/UrlInput.tsx`), and `useLinkProblem` for what went wrong and what can fix it |
-| Options | `Fields` with a `Field` for each. In them `TextField`, `NumberField`, `LinesField`, `FolderField`, and `BusyButton` for what takes a while (`common/form.tsx`) |
+| Options | `Fields` with a `Field` for each. In them `TextField`, `NumberField`, `TimeField`, `LinesField`, `FolderField`, and `BusyButton` for what takes a while; `TextBox` and `LinesBox` where every key counts (`common/form.tsx`) |
+| One of two or three | `Segments`. Of a few with facts to compare, `Choices`; of any others, `PickMenu` |
+| Any of a few | `Toggles`; of a long list, `TickList` (`common/pick.tsx`) |
+| A dialog | `DialogHeader`, `DialogBody`, `DialogFooter`, with the main button last (`ui/dialog.tsx`). Keep it in the page and let `open` say whether it shows, or it can't fade out |
+| How to download something | `WayField`, `StartField`, `SaveToField`, `MoreOptions` (`add/fields.tsx`) and `PresetField`, so it's asked in the same words everywhere |
 | A setting | A `Group` of `SwitchSetting`, `ChoiceSetting`, `NumberSetting`, `TextSetting`, or `Setting` for anything else (`pages/settings/parts.tsx`). Search finds it by its name, note and options; `words` adds what it brings |
 | A button, a switch | `Button`: one `primary` per view, `quiet` only on a strip, in a field or in a bar. `Switch` |
 | A question, an undo | `ConfirmDialog`, `offerUndo` (`lib/offer-undo.ts`) |
@@ -393,9 +405,10 @@ nothing moves for decoration, and Reduce motion turns it all off.
    thousand entries, most without a picture, many moved away.
 2. List every fact and action on it. All of them are still there afterwards.
 3. Build it from the parts above, and take its file off `OLD_LOOK`.
-4. Look at it in both themes, at 1512 and 900 px, empty, with one entry, with
-   many, and with long names; go through it with the keyboard only. A line hides
-   what doesn't fit, so look for what's missing too.
+4. Look at it in both themes, at 1512 and 900 px (a dialog at 900 × 600, the
+   smallest the window goes), empty, with one entry, with many, and with long
+   names; go through it with the keyboard only. A line hides what doesn't fit, so
+   look for what's missing too.
 5. Film what moves, and show him before and after.
 
 ---

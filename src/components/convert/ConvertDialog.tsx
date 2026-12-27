@@ -1,6 +1,10 @@
 import React from 'react';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DisabledReason } from '@/components/common/DisabledReason';
+import { Field, Fields, NumberField, TextBox } from '@/components/common/form';
+import { PickMenu } from '@/components/common/page';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 import { useService } from '@/services/ServiceProvider';
 import { errorText } from '@/services/errors';
 import { formatDuration } from '@/services';
@@ -9,26 +13,27 @@ import type { ConvertPreset } from '@/types/models';
 import { CONVERT_PRESETS, clockSeconds, isAudioPreset, presetName, sizesBelow, tooLongFor, trimProblem, type ConvertChoice, type ConvertSource } from '@/stores/convert';
 import { t } from '@/i18n';
 
-const field = 'max-w-full bg-input border border-border/40 rounded-md px-1.5 py-1 text-xs text-foreground outline-hidden focus:border-primary/50';
-const LIMITS_MB = [10, 25, 50, 100];
-const CUSTOM = 'custom';
+/** The sizes offered, in MB. Any other can be typed. */
+const LIMITS = [10, 25, 50, 100];
+const NONE = 'none';
+const OTHER = 'other';
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-3 min-h-[28px]">
-      <span className="w-24 shrink-0 text-xs text-muted-foreground">{label}</span>
-      <div className="flex-1 min-w-0 flex items-center gap-1.5 flex-wrap">{children}</div>
-    </div>
-  );
-}
-
-/** What to turn one or more files into. Mounted only while open, so every
- * opening starts from the usual choices. */
-export function ConvertDialog({ sources, onClose, onConvert }: {
+interface ConvertProps {
   sources: ConvertSource[];
   onClose: () => void;
   onConvert: (choice: ConvertChoice) => void;
-}) {
+}
+
+/** What to turn one or more files into. */
+export function ConvertDialog({ open, ...props }: ConvertProps & { open: boolean }) {
+  return (
+    <Dialog open={open} onOpenChange={props.onClose}>
+      <DialogContent className="max-w-xl"><Convert {...props} /></DialogContent>
+    </Dialog>
+  );
+}
+
+function Convert({ sources, onClose, onConvert }: ConvertProps) {
   const service = useService();
   const single = sources.length === 1 ? sources[0] : null;
   const noPicture = sources.every(s => s.audioOnly);
@@ -38,11 +43,14 @@ export function ConvertDialog({ sources, onClose, onConvert }: {
   const [unread, setUnread] = React.useState(false);
   const [refused, setRefused] = React.useState<string | null>(null);
   const [preset, setPreset] = React.useState<ConvertPreset>(noPicture ? 'mp3' : 'mp4-h264');
-  const [height, setHeight] = React.useState('');
-  const [limit, setLimit] = React.useState('');
-  const [customMb, setCustomMb] = React.useState('');
+  const [height, setHeight] = React.useState<string>(NONE);
+  const [limit, setLimit] = React.useState<number | null>(null);
+  // Its size is typed, rather than one of those offered.
+  const [typed, setTyped] = React.useState(false);
   const [start, setStart] = React.useState('');
   const [end, setEnd] = React.useState('');
+  // Half a time isn't a mistake yet.
+  const [typing, setTyping] = React.useState(false);
 
   const path = single?.path;
   React.useEffect(() => {
@@ -64,91 +72,93 @@ export function ConvertDialog({ sources, onClose, onConvert }: {
   const presets = CONVERT_PRESETS.filter(p => (p.audio ? info?.hasAudio !== false : !audioOnly));
   const canResize = !isAudioPreset(preset) && preset !== 'mp4-remux';
   const canLimit = preset !== 'mp4-remux';
-  const mb = limit === CUSTOM ? Number(customMb.replace(',', '.')) : Number(limit);
-  const badLimit = canLimit && limit === CUSTOM && !(mb > 0);
+  const maxBytes = canLimit && limit ? Math.round(limit * 1_000_000) : 0;
   const trim = single ? trimProblem(start, end, duration) : null;
   // How much of it is kept, for judging the size limit.
   const kept = trim ? 0 : Math.min(clockSeconds(end) ?? duration, duration) - (clockSeconds(start) ?? 0);
-  const tooLong = canLimit && tooLongFor(mb * 1_000_000, preset, kept);
-  const problem = refused ?? (trim ? t(`convert.trimProblem.${trim}`) : badLimit ? t('convert.limitProblem') : tooLong ? t('convert.tooLong') : null);
+  const problem = refused ?? (trim ? t(`convert.trimProblem.${trim}`) : tooLongFor(maxBytes, preset, kept) ? t('convert.tooLong') : null);
+  const shown = typing ? refused : problem;
 
   const submit = () => onConvert({
     preset,
-    ...(canResize && height ? { maxHeight: Number(height) } : {}),
-    ...(canLimit && mb > 0 ? { maxBytes: Math.round(mb * 1_000_000) } : {}),
+    ...(canResize && height !== NONE ? { maxHeight: Number(height) } : {}),
+    ...(maxBytes > 0 ? { maxBytes } : {}),
     ...(single ? { start, end } : {}),
   });
+  const time = { inputMode: 'numeric' as const, onFocus: () => setTyping(true), onBlur: () => setTyping(false), className: 'w-20 tabular-nums' };
 
   return (
-    <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-md border-border/40 bg-card" onClick={e => e.stopPropagation()}>
-        <DialogHeader className="min-w-0">
-          <DialogTitle className="text-base">{t('convert.title')}</DialogTitle>
-          <DialogDescription className="text-xs truncate">
-            {single ? single.title : t('convert.files', { count: sources.length })}
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <DialogHeader>
+        <DialogTitle>{t('convert.title')}</DialogTitle>
+        <DialogDescription className="truncate" title={single?.title}>
+          {single ? single.title : t('convert.files', { count: sources.length })}
+        </DialogDescription>
+      </DialogHeader>
 
-        <div className="space-y-2 min-w-0">
-          <Field label={t('convert.format')}>
-            <select value={preset} onChange={e => setPreset(e.target.value as ConvertPreset)} aria-label={t('convert.format')} className={field}>
-              {presets.map(p => <option key={p.id} value={p.id}>{presetName(p.id)}</option>)}
-            </select>
-            <p className="basis-full min-w-0 wrap-break-word text-xs text-muted-foreground">{t(`convert.about.${preset}`)}</p>
+      <DialogBody>
+        <Fields>
+          <Field label={t('convert.format')} note={t(`convert.about.${preset}`)}>
+            <PickMenu label={t('convert.format')} value={preset} options={presets.map(({ id }) => ({ id, label: presetName(id) }))} onPick={setPreset} />
           </Field>
-
           {canResize && (
             <Field label={t('convert.picture')}>
-              <select value={height} onChange={e => setHeight(e.target.value)} aria-label={t('convert.picture')} className={field}>
-                <option value="">{info?.shortSide ? t('convert.sameKnown', { height: info.shortSide }) : t('convert.same')}</option>
-                {sizesBelow(info?.shortSide).map(h => <option key={h} value={h}>{t('convert.height', { height: h })}</option>)}
-              </select>
+              <PickMenu
+                label={t('convert.picture')}
+                value={height}
+                options={[
+                  { id: NONE, label: info?.shortSide ? t('convert.sameKnown', { height: info.shortSide }) : t('convert.same') },
+                  ...sizesBelow(info?.shortSide).map(h => ({ id: `${h}`, label: t('convert.height', { height: h }) })),
+                ]}
+                onPick={setHeight}
+              />
             </Field>
           )}
-
           {canLimit && (
-            <Field label={t('convert.fileSize')}>
-              <select value={limit} onChange={e => setLimit(e.target.value)} aria-label={t('convert.fileSize')} className={field}>
-                <option value="">{t('convert.noLimit')}</option>
-                {LIMITS_MB.map(n => <option key={n} value={n}>{t('convert.under', { size: n })}</option>)}
-                <option value={CUSTOM}>{t('convert.custom')}</option>
-              </select>
-              {limit === CUSTOM && (
+            <Field label={t('convert.fileSize')} note={limit && canResize && t('convert.limitHint')}>
+              <PickMenu
+                label={t('convert.fileSize')}
+                value={typed ? OTHER : `${limit ?? NONE}`}
+                options={[
+                  { id: NONE, label: t('convert.noLimit') },
+                  ...LIMITS.map(size => ({ id: `${size}`, label: t('convert.under', { size }) })),
+                  { id: OTHER, label: t('convert.custom') },
+                ]}
+                onPick={id => {
+                  setTyped(id === OTHER);
+                  setLimit(id === NONE ? null : id === OTHER ? limit ?? 200 : Number(id));
+                }}
+              />
+              {typed && limit !== null && (
                 <>
-                  <input inputMode="decimal" value={customMb} onChange={e => setCustomMb(e.target.value)} aria-label={t('convert.customLabel')} className={`${field} w-16`} />
-                  <span className="text-xs text-muted-foreground">{t('convert.mb')}</span>
+                  <NumberField aria-label={t('convert.customLabel')} value={limit} onCommit={setLimit} min={1} max={100_000} />
+                  <span className="text-sm">{t('convert.mb')}</span>
                 </>
               )}
-              {limit && canResize && <p className="basis-full min-w-0 wrap-break-word text-xs text-muted-foreground">{t('convert.limitHint')}</p>}
             </Field>
           )}
-
           {single && (
-            <Field label={t('convert.trim')}>
-              <input inputMode="numeric" placeholder={t('options.from')} value={start} onChange={e => setStart(e.target.value)} aria-label={t('convert.trimFrom')} className={`${field} w-20`} />
-              <span className="text-xs text-muted-foreground">–</span>
-              <input inputMode="numeric" placeholder={t('options.to')} value={end} onChange={e => setEnd(e.target.value)} aria-label={t('convert.trimTo')} className={`${field} w-20`} />
-              {duration > 0 && <span className="text-xs text-muted-foreground tabular-nums">{t('convert.of', { duration: formatDuration(duration) })}</span>}
-              {preset === 'mp4-remux' && (start || end) && <p className="basis-full min-w-0 wrap-break-word text-xs text-muted-foreground">{t('convert.remuxTrim')}</p>}
+            <Field label={t('convert.trim')} note={preset === 'mp4-remux' && (start || end) && t('convert.remuxTrim')}>
+              <TextBox aria-label={t('convert.trimFrom')} placeholder={t('options.from')} value={start} onChange={e => setStart(e.target.value)} {...time} />
+              –
+              <TextBox aria-label={t('convert.trimTo')} placeholder={t('options.to')} value={end} onChange={e => setEnd(e.target.value)} {...time} />
+              {duration > 0 && <span className="text-sm tabular-nums">{t('convert.of', { duration: formatDuration(duration) })}</span>}
             </Field>
           )}
-        </div>
+        </Fields>
+      </DialogBody>
 
-        <p role="status" className={`min-w-0 wrap-break-word text-xs ${problem ? 'text-destructive' : 'text-muted-foreground'}`}>
-          {problem ?? (unread ? t('convert.unread') : t('convert.keepsOriginal'))}
-        </p>
+      {/* Two lines of room, so the buttons stay where they are. */}
+      <p role="status" className={cn('min-h-8 text-xs text-pretty wrap-break-word', shown ? 'text-destructive' : 'text-muted-foreground')}>
+        {shown ?? t(unread ? 'convert.unread' : 'convert.keepsOriginal')}
+      </p>
 
-        <DialogFooter>
-          <button type="button" onClick={onClose} className="px-3 py-1.5 rounded-lg bg-secondary text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors">
-            {t('common.cancel')}
-          </button>
-          <DisabledReason reason={problem}>
-            <button type="button" disabled={!!problem} onClick={submit} className="px-4 py-1.5 rounded-lg bg-primary-fill text-xs font-semibold text-primary-foreground hover:bg-primary-fill/90 transition-colors disabled:opacity-40">
-              {t('convert.start')}
-            </button>
-          </DisabledReason>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <DialogFooter>
+        <Button onClick={onClose}>{t('common.cancel')}</Button>
+        <DisabledReason reason={problem}>
+          <Button variant="primary" disabled={!!problem} onClick={submit}>{t('convert.start')}</Button>
+        </DisabledReason>
+      </DialogFooter>
+    </>
   );
 }

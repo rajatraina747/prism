@@ -50,9 +50,18 @@ describe('UrlInput', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('says when it is reading the link', () => {
-    render(<UrlInput onSubmit={vi.fn()} isLoading />);
+  it('says when it is reading the link, which stays as it is meanwhile', () => {
+    const onSubmit = vi.fn();
+    const { rerender } = render(<UrlInput onSubmit={onSubmit} />);
+    const box = screen.getByRole('textbox');
+    fireEvent.change(box, { target: { value: 'https://example.com/a' } });
+    rerender(<UrlInput onSubmit={onSubmit} isLoading />);
     expect(screen.getByRole('status')).toHaveTextContent('Reading the link…');
+    expect(box).toHaveAttribute('readonly');
+    fireEvent.keyDown(box, { key: 'Enter' });
+    fireEvent.paste(box, { clipboardData: { getData: () => 'https://a.com/1\nhttps://b.com/2' } });
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(box).toHaveValue('https://example.com/a');
   });
 
   it('takes its words from the page it is on, and only lights up for a drop as Downloads’ own', () => {

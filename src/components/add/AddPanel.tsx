@@ -19,7 +19,7 @@ import { referrerFor } from '@/lib/referrers';
 import { useLinkProblem } from '@/hooks/use-link-problem';
 import { errorText, type ErrorText } from '@/services/errors';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { applyAddOptions } from '@/stores/build-item';
 import { smartChoice } from '@/stores/smart-mode';
 import { BATCH_LOOKUPS, qualityToFormat, videoItem, buildDirectItem, watchWithListInfo, describeExternalLink, playlistEntryItem, mayBeVideo } from './add-items';
@@ -527,12 +527,12 @@ export function AddPanel() {
 
       {/* Several links from the link box, a drop or the tray: how to get them. */}
       <Dialog open={!!pendingBatch} onOpenChange={(open) => { if (!open) setPendingBatch(null); }}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-xl">
           <DialogHeader>
             <DialogTitle>{t('add.panel.addLinks', { count: pendingBatch?.length ?? 0 })}</DialogTitle>
             <DialogDescription>{t('add.panel.batchHint')}</DialogDescription>
           </DialogHeader>
-          <BatchOptions value={batchChoice} onChange={setBatchChoice} />
+          <DialogBody><BatchOptions value={batchChoice} onChange={setBatchChoice} /></DialogBody>
           <DialogFooter>
             <Button onClick={() => setPendingBatch(null)}>{t('common.cancel')}</Button>
             <Button
