@@ -2925,6 +2925,7 @@ pub fn run() {
                 convert::kill_all();
                 // Ledger saves are batched; write what's waiting (M3).
                 ledger::flush(app);
+                tauri::async_runtime::block_on(app.state::<torrent::TorrentManager>().save_on_exit());
                 // The queue's last few seconds of progress, now that a save
                 // writes only what changed (P-1).
                 queue::save_on_exit(app);

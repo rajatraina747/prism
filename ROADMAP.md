@@ -240,6 +240,10 @@ Why things are the way they are, where the code alone doesn't say.
   all the time, and judging by the speed of the moment let more run than the
   limit allows. A magnet with no file list yet frees its slot after five
   minutes too.
+- librqbit writes down which pieces a torrent has every 16 MiB and when it
+  completes, but not when it's paused or stopped. So Prism writes the list too,
+  once a minute and as it closes (`save_pieces` in `torrent.rs`). Only a piece
+  that was still coming in is started again.
 - macOS allows an app 256 open files, and three busy torrents can use them all.
   Audio first set up in that state stays broken until the app restarts, which
   froze the player on its first frame. `file_limit.rs` raises the limit at

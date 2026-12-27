@@ -132,6 +132,10 @@ pub(crate) const REANNOUNCE_EVERY_SECS: u64 = 300;
 /// pieces bitmap rides along on the same cadence.
 const FILE_LIST_EMIT_EVERY_SECS: u64 = 5;
 
+/// How often the pieces torrents have are written down while they run, for the
+/// ends Prism isn't told about: a crash, or Windows shutting down.
+const SAVE_PIECES_EVERY: Duration = Duration::from_secs(60);
+
 /// Buckets in the downsampled pieces bar sent to the UI.
 pub(crate) const PIECE_BUCKETS: usize = 200;
 
@@ -362,8 +366,8 @@ async fn ensure_session(
     let session = start_session(default_dir, limits, &cfg).await?;
     pause_restored(&session).await;
     let api = Arc::new(Api::new(session.clone(), None));
-    *slot.lock().await = Some((session.clone(), api));
-    spawn_session_stats(app.clone(), session.clone(), slot.clone(), active.clone(), cfg);
+    *slot.lock().await = Some((session.clone(), api.clone()));
+    spawn_session_stats(app.clone(), session.clone(), api, slot.clone(), active.clone(), cfg);
     Ok(session)
 }
 
@@ -684,16 +688,49 @@ fn prepare_persisted(dir: &Path, wants: &dyn Fn(&str, &Path) -> bool) -> std::io
     Ok(dropped)
 }
 
+/// Write down which pieces the torrents have, where the engine's own list
+/// (`<hash>.bitv`) is behind.
+///
+/// librqbit 9 writes it after every 16 MiB of new pieces and when a torrent
+/// completes, but not when one is paused or the session stops. What came in
+/// since then was downloaded again after a restart: an hour's work, for a slow
+/// torrent.
+///
+/// Written in place, as librqbit does it. A list only ever gains pieces, so a
+/// write that is cut short, or crosses one of librqbit's, leaves it behind and
+/// never wrong. One that can't be written stays as it was.
+fn save_pieces(session: &Session, api: &Api, dir: &Path) {
+    use std::io::{ErrorKind, Write};
+    let torrents = session.with_torrents(|all| all.map(|(id, h)| (id, h.info_hash().as_string())).collect::<Vec<_>>());
+    for (id, hash) in torrents {
+        // None while its files are being checked, or after an error.
+        let Ok((have, _)) = api.api_dump_haves(TorrentIdOrHash::from(id)) else { continue };
+        let have = have.as_raw_slice();
+        let file = dir.join(format!("{hash}.bitv"));
+        // No list, or another length: not one to correct.
+        if !std::fs::read(&file).is_ok_and(|saved| saved.len() == have.len() && saved != have) {
+            continue;
+        }
+        match std::fs::OpenOptions::new().write(true).open(&file).and_then(|mut f| f.write_all(have)) {
+            Err(e) if e.kind() != ErrorKind::NotFound => log::warn!("torrent {hash}: couldn't save its pieces: {e}"),
+            _ => {}
+        }
+    }
+}
+
 /// Emit `torrent-session-stats` once a second while torrents are active
-/// (every 5 s otherwise) for the transfers footer.
+/// (every 5 s otherwise) for the transfers footer, and save their pieces once
+/// a minute.
 fn spawn_session_stats(
     app: AppHandle,
     session: Arc<Session>,
+    api: Arc<Api>,
     slot: SessionSlot,
     active: Arc<Mutex<HashMap<String, ActiveTorrent>>>,
     cfg: SessionConfig,
 ) {
     tauri::async_runtime::spawn(async move {
+        let mut pieces_saved = Instant::now();
         loop {
             // A restart replaced this session: its successor reports now.
             let current = slot.lock().await.as_ref().is_some_and(|(s, _)| Arc::ptr_eq(s, &session));
@@ -725,6 +762,13 @@ fn spawn_session_stats(
                     active_torrents: active_count,
                 },
             );
+            if active_count > 0 && pieces_saved.elapsed() >= SAVE_PIECES_EVERY {
+                pieces_saved = Instant::now();
+                if let Some(dir) = cfg.persistence_dir.clone() {
+                    let (session, api) = (session.clone(), api.clone());
+                    let _ = tauri::async_runtime::spawn_blocking(move || save_pieces(&session, &api, &dir)).await;
+                }
+            }
             tokio::time::sleep(Duration::from_secs(if active_count > 0 { 1 } else { 5 })).await;
         }
     });
@@ -752,14 +796,25 @@ impl TorrentManager {
     pub async fn restart(&self) -> usize {
         let running: Vec<ActiveTorrent> = self.active.lock().await.drain().map(|(_, t)| t).collect();
         let old = self.session.lock().await.take();
-        if let Some((session, _)) = old {
+        if let Some((session, api)) = old {
             for torrent in &running {
                 let _ = session.pause(&torrent.handle).await;
+            }
+            if let Some(dir) = &self.cfg.lock().await.persistence_dir {
+                save_pieces(&session, &api, dir);
             }
             session.stop().await;
         }
         log::info!("torrent engine restarted ({} torrent(s) were running)", running.len());
         running.len()
+    }
+
+    /// Save the pieces torrents have, as Prism ends.
+    pub async fn save_on_exit(&self) {
+        let engine = self.session.lock().await.clone();
+        if let (Some((session, api)), Some(dir)) = (engine, &self.cfg.lock().await.persistence_dir) {
+            save_pieces(&session, &api, dir);
+        }
     }
 
     /// Torrents downloading or seeding (for the quit confirmation).
@@ -3414,6 +3469,87 @@ mod tests {
         assert_eq!(std::fs::read(dir.join("got").join("sub").join("b.bin")).unwrap(), &data[..77_777]);
         other.stop().await;
         sharer.stop().await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // Regression (2.12.0): the engine writes its list of pieces every 16 MiB, so
+    // what a slow torrent got since was downloaded again after a restart.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_restart_keeps_the_pieces_got_since_the_engine_last_saved() {
+        const PIECE: usize = 32 * 1024;
+        const HALF: usize = 20;
+        let dir = std::env::temp_dir().join(format!("prism-pieces-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for d in ["whole", "half", "got"] {
+            std::fs::create_dir_all(dir.join(d)).unwrap();
+        }
+        let mut data: Vec<u8> = (0..2 * HALF * PIECE).map(|n| (n % 251) as u8).collect();
+        std::fs::write(dir.join("whole").join("a.bin"), &data).unwrap();
+        let torrent = librqbit::create_torrent(
+            &dir.join("whole").join("a.bin"),
+            librqbit::CreateTorrentOptions { name: None, trackers: vec![], piece_length: Some(PIECE as u32) },
+            &librqbit::spawn_utils::BlockingSpawner::new(1),
+        )
+        .await
+        .expect("torrent");
+        let (hash, bytes) = (torrent.info_hash().as_string(), torrent.as_bytes().unwrap());
+
+        // Whoever shares it has only the first half, so the download stops there.
+        data[HALF * PIECE..].fill(0);
+        std::fs::write(dir.join("half").join("a.bin"), &data).unwrap();
+        let options = |listen: bool| SessionOptions {
+            dht: None,
+            disable_local_service_discovery: true,
+            listen: listen.then(|| ListenerOptions {
+                listen_addr: ([127, 0, 0, 1], 0).into(),
+                mode: ListenerMode::TcpOnly,
+                ..Default::default()
+            }),
+            persistence: (!listen).then(|| SessionPersistenceConfig::Json { folder: Some(dir.join("session")) }),
+            fastresume: !listen,
+            ..Default::default()
+        };
+        let into = |folder: &str| Some(dir.join(folder).to_string_lossy().into_owned());
+        let sharer = Session::new_with_opts(dir.join("half"), options(true)).await.unwrap();
+        let opts = AddTorrentOptions { overwrite: true, output_folder: into("half"), ..Default::default() };
+        let shared = sharer.add_torrent(AddTorrent::from_bytes(bytes.clone()), Some(opts)).await.unwrap().into_handle().unwrap();
+        shared.wait_until_initialized().await.unwrap();
+
+        let ours = Session::new_with_opts(dir.join("got"), options(false)).await.unwrap();
+        let opts = AddTorrentOptions {
+            output_folder: into("got"),
+            initial_peers: Some(vec![sharer.listen_addr().expect("listening")]),
+            ..Default::default()
+        };
+        let got = ours.add_torrent(AddTorrent::from_bytes(bytes), Some(opts)).await.unwrap().into_handle().unwrap();
+        let half = (HALF * PIECE) as u64;
+        for _ in 0..300 {
+            if got.stats().progress_bytes == half {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert_eq!(got.stats().progress_bytes, half, "half of it came over");
+
+        let list = dir.join("session").join(format!("{hash}.bitv"));
+        let saved = || std::fs::read(&list).unwrap().iter().map(|b| b.count_ones() as usize).sum::<usize>();
+        assert_eq!(saved(), 0, "precondition: librqbit hasn't written them down");
+        let engine = TorrentManager::new();
+        engine.cfg.lock().await.persistence_dir = Some(dir.join("session"));
+        *engine.session.lock().await = Some((ours.clone(), Arc::new(Api::new(ours.clone(), None))));
+        engine.save_on_exit().await;
+        assert_eq!(saved(), HALF, "written as Prism closes");
+        std::fs::write(&list, vec![0; std::fs::read(&list).unwrap().len()]).unwrap();
+        engine.restart().await;
+        assert_eq!(saved(), HALF, "and as the engine restarts");
+        sharer.stop().await;
+        drop((got, ours));
+
+        let next = Session::new_with_opts(dir.join("got"), options(false)).await.unwrap();
+        let restored = next.with_torrents(|t| t.map(|(_, h)| h.clone()).next()).expect("restored");
+        restored.wait_until_initialized().await.unwrap();
+        assert_eq!(restored.stats().progress_bytes, half, "nothing to download again");
+        next.stop().await;
         let _ = std::fs::remove_dir_all(&dir);
     }
 
