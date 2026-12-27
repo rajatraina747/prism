@@ -1,81 +1,110 @@
-// Regenerates docs/screenshots/*.png from the web build's real UI, seeded with
-// public Blender Foundation open movies (CC BY) instead of anyone's history.
+// Regenerates docs/screenshots: the real interface, as it looks once installed,
+// filled with Blender's open movies (CC BY) instead of anyone's history.
 //
-//   npm run dev            # in another terminal (serves http://localhost:8080)
+//   npx playwright install webkit   # once: what the Mac app is drawn with
+//   npm run dev                     # in another terminal (http://localhost:8080)
 //   node scripts/readme-screenshots.mjs
 //
-// The browser demo simulates downloads, so Downloads shows live progress. Its
-// "Demo" badge is hidden for the capture; everything else is the shipped UI.
+// The web demo's stand-in for Rust runs the downloads, so their progress is
+// live. Everything else is told it's the app: it has the player ("Play a
+// file…", the Play buttons) and no "Demo" next to its name.
 
-import { chromium } from '@playwright/test';
+import { webkit } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:8080';
 const OUT = fileURLToPath(new URL('../docs/screenshots/', import.meta.url));
 
-const now = Date.now();
-const ago = (minutes) => new Date(now - minutes * 60_000).toISOString();
-const yt = (id) => ({ url: `https://www.youtube.com/watch?v=${id}`, thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` });
+const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
 
+// YouTube id, title, seconds, height, and its thumbnail if there's no large one.
 const FILMS = [
-  ['aqz-KE-bpKQ', 'Big Buck Bunny 60fps 4K — Official Blender Foundation Short Film', 635, 2160],
-  ['eRsGyueVLvQ', 'Sintel — Open Movie by Blender Foundation', 888, 1080],
-  ['R6MlUcmOul8', 'Tears of Steel — Blender Open Movie', 734, 1080],
-  ['WhWc3b3KhnY', 'Spring — Blender Open Movie', 464, 2160],
-  ['Y-rmzh0PI3c', 'Cosmos Laundromat — First Cycle', 730, 1080],
+  ['aqz-KE-bpKQ', 'Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film', 635, 2160],
+  ['eRsGyueVLvQ', 'Sintel - Open Movie by Blender Foundation', 888, 1080, 'hqdefault'],
+  ['WhWc3b3KhnY', 'Spring - Blender Open Movie', 464, 2160],
+  ['_cMxraX_5RE', 'Sprite Fright - Blender Open Movie', 629, 2160],
+  ['Y-rmzh0PI3c', 'Cosmos Laundromat - First Cycle. Official Blender Foundation release.', 730, 1080],
+  ['UXqq0ZvbOnk', 'CHARGE - Blender Open Movie', 265, 2160],
   ['mN0zPOpADL4', 'Agent 327: Operation Barbershop', 231, 1080],
+  ['u9lj-c29dxI', 'WING IT! - Blender Open Movie', 235, 2160],
+  ['SkVqJ1SGeL0', 'Caminandes 3: Llamigos', 150, 1080],
+  ['PVGeM40dABA', 'Coffee Run - Blender Open Movie', 184, 1080],
+  ['pKmSdY56VtY', 'HERO – Blender Grease Pencil Showcase', 237, 1080],
+  ['lqiN98z6Dak', 'Glass Half - Blender animated cartoon', 193, 1080],
+  ['R6MlUcmOul8', 'Tears of Steel - Blender VFX Open Movie', 734, 1080],
 ];
 
-function item(i, [id, title, duration, height], extra) {
-  const { url, thumb } = yt(id);
-  const size = Math.round(duration * (height >= 2160 ? 2.4 : 0.9) * 1_000_000);
-  return {
-    id: `shot-${i}`,
-    metadata: { title, duration, thumbnail: thumb, source: { url, domain: 'youtube.com', addedAt: ago(30 + i) }, formats: [] },
-    settings: {
-      format: { id: 'x', label: `${height}p MP4`, resolution: `${height}p`, container: 'mp4', codec: 'h264/aac', fileSize: size, quality: 'high' },
-      destination: '~/Downloads/Prism', filename: title, retryCount: 3, startImmediately: true,
-    },
-    totalBytes: size,
-    ...extra(size),
-  };
-}
-
-const history = FILMS.slice(2).map((f, i) => item(10 + i, f, (size) => ({
-  status: 'completed', completedAt: ago(90 + i * 45), fileSize: size, actualHeight: f[3],
-})));
-
-const queue = FILMS.slice(0, 2).map((f, i) => item(i, f, (size) => ({
-  status: 'downloading', progress: [62, 35][i], downloadedBytes: Math.round(size * [0.62, 0.35][i]),
-  speed: 0, eta: 0, retryAttempt: 0,
-})));
-
-const settings = (theme) => ({
-  theme, setupCardDismissed: true, clipboardWatchEnabled: false, notificationsEnabled: false, soundEnabled: false,
+const entry = (id, { title, duration = 0, thumbnail = '', url, domain, format = null }, bytes, rest) => ({
+  id,
+  metadata: { title, duration, thumbnail, source: { url, domain, addedAt: ago(1) }, formats: [] },
+  settings: { format, destination: '~/Downloads/Prism', filename: title, startImmediately: true },
+  totalBytes: bytes,
+  ...rest,
 });
 
-const browser = await chromium.launch();
+function film([id, title, duration, height, thumbnail = 'maxresdefault'], rest) {
+  const bytes = duration * (height > 1080 ? 2.4e6 : 0.9e6);
+  return entry(id, {
+    title, duration, domain: 'youtube.com', url: `https://www.youtube.com/watch?v=${id}`,
+    thumbnail: `https://i.ytimg.com/vi/${id}/${thumbnail}.jpg`,
+    format: { id, label: `${height}p MP4`, resolution: `${height}p`, container: 'mp4', codec: 'H.264', fileSize: bytes, quality: 'high' },
+  }, bytes, rest(bytes, height));
+}
+
+const underWay = (progress) => (bytes) => ({ status: 'downloading', progress, downloadedBytes: bytes * progress / 100, speed: 0, eta: 0, retryAttempt: 0 });
+const queue = [
+  film(FILMS[0], underWay(62)),
+  film(FILMS[1], underWay(35)),
+  entry('torrent', { title: 'Elephants Dream (2006)', url: `magnet:?xt=urn:btih:${'e'.repeat(40)}`, domain: 'magnet' }, 2.1e9, { kind: 'torrent', ...underWay(48)(2.1e9) }),
+];
+const history = FILMS.slice(2).map((f, i) => film(f, (bytes, height) => ({
+  status: 'completed', completedAt: ago(2 + i * i * 5), fileSize: bytes, actualHeight: height, filePath: `/Prism/${f[0]}.mp4`,
+})));
+
+/** Replace text in one of the page's modules, or stop: the pictures would be
+ * of the demo without anyone noticing. */
+async function rewrite(page, module, from, to) {
+  await page.route(`**/src/services/${module}*`, async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    if (!from.test(body)) throw new Error(`${module} no longer has ${from}: update scripts/readme-screenshots.mjs`);
+    await route.fulfill({ response, body: body.replace(from, to) });
+  });
+}
+
+const browser = await webkit.launch();
 try {
   for (const theme of ['dark', 'light']) {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: theme });
-    await page.addInitScript(({ history, queue, settings }) => {
-      localStorage.setItem('prism_splash_seen', '1');
-      localStorage.setItem('prism_history', JSON.stringify(history));
-      localStorage.setItem('prism_queue', JSON.stringify(queue));
-      localStorage.setItem('prism_settings', JSON.stringify(settings));
-    }, { history, queue, settings: settings(theme) });
+    // As big as the window opens.
+    const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 2, colorScheme: theme, locale: 'en-GB' });
+    page.on('pageerror', (e) => { throw e; });
+    await rewrite(page, 'ServiceProvider.tsx', /detectEnvironment\(\) === ['"]tauri['"]/, 'false');
+    await rewrite(page, 'mock.ts', /isDemo = true/, 'isDemo = false');
+    await page.addInitScript((stored) => {
+      for (const [key, value] of Object.entries(stored)) localStorage.setItem(`prism_${key}`, JSON.stringify(value));
+      let id = 0;
+      window.isTauri = true;
+      window.__TAURI_INTERNALS__ = {
+        metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main', windowLabel: 'main' } },
+        transformCallback: () => ++id,
+        unregisterCallback: () => {},
+        invoke: async (command) => (command === 'player_available' ? true : command.startsWith('plugin:event') ? ++id : null),
+      };
+      window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
+    }, {
+      splash_seen: 1, queue, history,
+      settings: { theme, setupCardDismissed: true, clipboardWatchEnabled: false, notificationsEnabled: false, soundEnabled: false, engineAutoCheck: false },
+    });
 
-    const shoot = async (path, file) => {
+    // The Library is mostly photographs: 3 MB as a PNG.
+    for (const [path, file, as] of [['/', `app-${theme}.png`], ['/library', `library-${theme}.jpg`, { type: 'jpeg', quality: 88 }]]) {
       await page.goto(`${BASE}${path}`);
-      await page.addStyleTag({ content: '[title^="Browser demo"]{display:none!important}' });
+      await page.getByRole('button', { name: /^Play a file/ }).waitFor();
       await page.waitForLoadState('networkidle');
-      await page.waitForTimeout(2500); // simulated progress + thumbnails settle
-      await page.screenshot({ path: `${OUT}${file}` });
+      await page.waitForTimeout(2500); // the pictures, and a few steps of progress
+      await page.screenshot({ path: `${OUT}${file}`, ...as });
       console.log(`wrote docs/screenshots/${file}`);
-    };
-
-    await shoot('/', `app-${theme}.png`);
-    if (theme === 'dark') await shoot('/library', 'library-dark.png');
+    }
     await page.close();
   }
 } finally {

@@ -23,11 +23,14 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/app-light.png" />
-    <img src="docs/screenshots/app-dark.png" alt="Prism Downloads page with active and recent downloads" width="800" />
+    <img src="docs/screenshots/app-dark.png" alt="Prism's Downloads page: two videos and a torrent under way, and the latest finished ones" width="800" />
   </picture>
 </p>
 <p align="center">
-  <img src="docs/screenshots/library-dark.png" alt="Prism Library poster grid" width="800" />
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/library-light.jpg" />
+    <img src="docs/screenshots/library-dark.jpg" alt="Prism's Library: a grid of films, each with a Play button" width="800" />
+  </picture>
 </p>
 
 ## Features

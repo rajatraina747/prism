@@ -285,23 +285,27 @@ export class MockPrismService implements IPrismService {
     };
   }
 
+  /** What the torrents say of themselves, added up. */
   onSessionStats(handler: (stats: SessionStats) => void): () => void {
-    const tick = () => handler({
-      downloadBps: 2_000_000 + Math.random() * 3_000_000,
-      uploadBps: 200_000 + Math.random() * 300_000,
-      peersLive: 12 + Math.floor(Math.random() * 10),
-      peersConnecting: Math.floor(Math.random() * 4),
-      peersSeen: 60 + Math.floor(Math.random() * 20),
-      dhtNodes: 280 + Math.floor(Math.random() * 40),
-      listenPort: 4240,
-      upnp: true,
-      dht: true,
-      utp: false,
-      activeTorrents: 1,
-    });
-    tick();
-    const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
+    const tell = async () => {
+      const running = (await this.queue.snapshot()).items.filter(i => i.kind === 'torrent' && (i.status === 'downloading' || i.status === 'seeding'));
+      const sum = (of: 'speed' | 'uploadSpeed' | 'peers' | 'peersConnecting' | 'peersSeen') => running.reduce((n, i) => n + (i[of] ?? 0), 0);
+      handler({
+        downloadBps: sum('speed'),
+        uploadBps: sum('uploadSpeed'),
+        peersLive: sum('peers'),
+        peersConnecting: sum('peersConnecting'),
+        peersSeen: sum('peersSeen'),
+        dhtNodes: 300,
+        listenPort: 4240,
+        upnp: true,
+        dht: true,
+        utp: false,
+        activeTorrents: running.length,
+      });
+    };
+    void tell();
+    return this.queue.subscribe({ changed: () => void tell(), archived: () => {}, notice: () => {}, whenDone: () => {} });
   }
 
   async openFile(filePath: string): Promise<void> {
