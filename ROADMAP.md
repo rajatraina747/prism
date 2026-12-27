@@ -40,11 +40,10 @@ Open work only. What's finished is in git, in each release's notes and under
 
 ### The redesign
 
-Downloads, the Library, Subscriptions, Settings, the sidebar, and every window
-that adds, converts or edits something follow the
+Downloads and the details of each, the Library, Subscriptions, Settings, the
+sidebar, and every window that adds, converts or edits something follow the
 [design language](#design-language). Still to do, one at a time:
 
-- [ ] **A download's details.**
 - [ ] **About, the About window and the legal pages.**
 - [ ] **The first launch:** the setup card, and the splash with its made-up
   progress bar.
@@ -80,6 +79,8 @@ that adds, converts or edits something follow the
   made while extra trackers are set; one added from elsewhere isn't covered.
 - [ ] Subscriptions use the default audio quality; there is no choice per
   subscription.
+- [ ] The buttons in a row are inside a `role="option"`, where older versions of
+  VoiceOver don't find them. As a `grid` of `row`s every version would.
 - [ ] The free-space warning doesn't cover the disk "Move completed" sends
   files to.
 - [ ] The About window hasn't been tried on Windows or Linux, which can't be
@@ -338,7 +339,11 @@ and under [Next up](#next-up).
   has a tooltip. Menus are words. No icon sits in a tinted tile.
 - **Nothing shifts.** Opening or selecting something, a longer number or a
   longer page leave the rest where it was: keep the room for it, or let it float.
-  What opens under a row is as wide as the row, whatever its state says.
+- **More about a row opens under it,** in view and as wide as the row. It doesn't
+  say again what the row says, and what opened it stays lit. Any number can be
+  open: if one closed another, what was clicked would move away. In 2.11.0 a
+  download's details opened below the whole list, out of sight from the sixth
+  download on.
 - **A dialog grows downwards.** Its top stays where it opened, its buttons are
   always in view, and what's between them scrolls, with a line where it's cut
   off. Centred, its top jumped 75 px when a link was pasted into it.
@@ -369,7 +374,7 @@ nothing moves for decoration, and Reduce motion turns it all off.
 | When | What moves |
 |---|---|
 | A download finishes | Light runs along its bar and leaves as the logo's spectrum; a second later the row moves to Recent downloads |
-| A row comes, goes or changes place | The others make room or close up (280 ms); one that's gone fades (140 ms) |
+| A row comes, goes, opens or changes place | The others make room or close up (280 ms); one that's gone fades (140 ms) |
 | Progress is heard | The bar glides there (1 s, about as often as it's heard) |
 | Something works with no telling how long | A light passes along its line, or the foot of its box or row |
 | Something floats | It fades in and out where it is (up to 200 ms). A dialog fades out as it was, whatever has become of what it showed |
@@ -395,12 +400,13 @@ nothing moves for decoration, and Reduce motion turns it all off.
 | The top of a page | `PageHeader`, `FilterTabs`, `Segments`, `SearchField`, `PickMenu` (`common/page.tsx`) |
 | A list | `ListRow`, `Cover`, `Controls`, `IconButton`, `Bar`, `Facts`, `MoreMenu`, `RightClickMenu`, `SelectionBar` (`common/list.tsx`) |
 | Rows that move | `Moving`, with `data-moves` on each (`common/motion.tsx`) |
+| Many rows with controls | `useOneStop` (`hooks/use-one-stop.ts`): one stop for Tab, and the arrows go through them |
 | A box for a link | `UrlInput` (`add/UrlInput.tsx`), and `useLinkProblem` for what went wrong and what can fix it |
 | Options | `Fields` with a `Field` for each. In them `TextField`, `NumberField`, `TimeField`, `LinesField`, `FolderField`, and `BusyButton` for what takes a while; `TextBox` and `LinesBox` where every key counts (`common/form.tsx`) |
 | One of two or three | `Segments`. Of a few with facts to compare, `Choices`; of any others, `PickMenu` |
 | Any of a few | `Toggles`; of a long list, `TickList` (`common/pick.tsx`) |
 | A dialog | `DialogHeader`, `DialogBody`, `DialogFooter`, with the main button last (`ui/dialog.tsx`). Keep it in the page and let `open` say whether it shows, or it can't fade out |
-| How to download something | `WayField`, `StartField`, `SaveToField`, `MoreOptions` (`add/fields.tsx`) and `PresetField`, so it's asked in the same words everywhere |
+| How to download something | `WayField`, `StartField`, `SaveToField`, `FinishField`, `LimitField`, `ClipFields`, `ChecksumField`, `MoreOptions` (`add/fields.tsx`) and `PresetField`, so it's asked in the same words everywhere |
 | A setting | A `Group` of `SwitchSetting`, `ChoiceSetting`, `NumberSetting`, `TextSetting`, or `Setting` for anything else (`pages/settings/parts.tsx`). Search finds it by its name, note and options; `words` adds what it brings |
 | A button, a switch | `Button`: one `primary` per view, `quiet` only on a strip, in a field or in a bar. `Switch` |
 | A question, an undo | `ConfirmDialog`, `offerUndo` (`lib/offer-undo.ts`) |
@@ -412,10 +418,11 @@ nothing moves for decoration, and Reduce motion turns it all off.
    thousand entries, most without a picture, many moved away.
 2. List every fact and action on it. All of them are still there afterwards.
 3. Build it from the parts above, and take its file off `OLD_LOOK`.
-4. Look at it in both themes, at 1512 and 900 px (a dialog at 900 × 600, the
-   smallest the window goes), empty, with one entry, with many, and with long
-   names; go through it with the keyboard only. A line hides what doesn't fit, so
-   look for what's missing too.
+4. Look at it in both themes, at 1512, 1000 and 900 px (at 1000 the sidebar
+   leaves a page the least room; a dialog at 900 × 600, the smallest the window
+   goes), empty, with one entry, with many, and with long names; go through it
+   with the keyboard only. A line hides what doesn't fit, so look for what's
+   missing too.
 5. Film what moves, and show him before and after.
 
 ---

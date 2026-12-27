@@ -8,10 +8,12 @@ import { Switch } from '@/components/common/Switch';
 import { Button } from '@/components/ui/button';
 import { nextHour } from '@/lib/datetime';
 import { cn } from '@/lib/utils';
+import { formatDuration } from '@/services/utils';
 import { countAddOptions } from '@/stores/build-item';
 import { normalizeSha256 } from '@/stores/checksum';
 import { COMPLETION_CHOICES } from '@/stores/completion';
-import type { AddOptions } from '@/types/models';
+import { trimProblem } from '@/stores/convert';
+import type { AddOptions, PostCompletionAction } from '@/types/models';
 import { t } from '@/i18n';
 
 // What everything that adds something asks, in one set of words. Each is a
@@ -69,7 +71,7 @@ export function StartTime(props: { value: string; onCommit: (value: string) => v
 }
 
 /** When it starts: as soon as it can, at a time, or not until it's told to. */
-export function StartField({ value, onChange }: Options) {
+export function StartField({ value, onChange, ways = ['now', 'time', 'hand'] }: Options & { ways?: ('now' | 'time' | 'hand')[] }) {
   const { hold, startAt } = value;
   const label = t('options.start.label');
   const how = hold ? 'hand' : startAt ? 'time' : 'now';
@@ -85,7 +87,7 @@ export function StartField({ value, onChange }: Options) {
     >
       <Segments
         label={label}
-        options={(['now', 'time', 'hand'] as const).map(id => ({ id, label: t(`options.start.${id}`) }))}
+        options={ways.map(id => ({ id, label: t(`options.start.${id}`) }))}
         value={how}
         onPick={id => onChange(changed(value, { hold: id === 'hand' || undefined, startAt: id === 'time' ? nextHour() : undefined }))}
       />
@@ -95,9 +97,11 @@ export function StartField({ value, onChange }: Options) {
 
 /** The rest, behind a button that says how much of it is set. It opens by
  * itself when a preset sets something in it, rather than change it unseen. */
-export function MoreOptions({ value, onChange, clip, checksum, speedHint, others = 0, children }: Options & {
+export function MoreOptions({ value, onChange, clip, duration, checksum, speedHint, others = 0, children }: Options & {
   /** One video: a clip of it, or a file for each chapter. */
   clip?: boolean;
+  /** How long that is, in seconds. */
+  duration?: number;
   /** One file: the SHA-256 it has to match. */
   checksum?: boolean;
   /** The limit there is without one of its own. */
@@ -125,7 +129,7 @@ export function MoreOptions({ value, onChange, clip, checksum, speedHint, others
       {open && (
         <>
           {children}
-          <Rest value={value} onChange={onChange} clip={clip} checksum={checksum} speedHint={speedHint} />
+          <Rest value={value} onChange={onChange} clip={clip} duration={duration} checksum={checksum} speedHint={speedHint} />
           {open === 'hand' && <div ref={bringIntoView} className="-mt-2" />}
         </>
       )}
@@ -133,74 +137,127 @@ export function MoreOptions({ value, onChange, clip, checksum, speedHint, others
   );
 }
 
-function Rest({ value, onChange, clip, checksum, speedHint }: React.ComponentProps<typeof MoreOptions>) {
-  const id = React.useId();
+function Rest({ value, onChange, clip, duration, checksum, speedHint }: React.ComponentProps<typeof MoreOptions>) {
   const set = (patch: Partial<AddOptions>) => onChange(changed(value, patch));
-  const clipped = !!value.clipStart || !!value.clipEnd;
-  const badSha = !!value.sha256 && normalizeSha256(value.sha256) === null;
   return (
     <>
-      <Field label={t('details.whenFinishes')}>
-        <PickMenu
-          label={t('details.whenFinishes')}
-          value={value.whenComplete ?? null}
-          options={[{ id: null, label: t('details.finish.default') }, ...COMPLETION_CHOICES]}
-          onPick={whenComplete => set({ whenComplete: whenComplete ?? undefined })}
-        />
-      </Field>
-      <Field label={t('options.speed')}>
-        <NumberField
-          optional
-          aria-label={t('options.speedLabel')}
-          value={value.speedLimitMBps}
-          onCommit={speedLimitMBps => set({ speedLimitMBps })}
-          min={0}
-          max={10000}
-          step={0.5}
-          placeholder={speedHint ?? t('options.speedDefault')}
-          className="w-28"
-        />
-        <span className="text-sm">{t('options.speedUnit')}</span>
-      </Field>
-      {clip && (
-        <>
-          <Field label={t('details.clip')}>
-            <TextField aria-label={t('details.clipFrom')} placeholder={t('options.from')} value={value.clipStart ?? ''} onCommit={at => set({ clipStart: at.trim() || undefined })} className="w-20" />
-            –
-            <TextField aria-label={t('details.clipTo')} placeholder={t('options.to')} value={value.clipEnd ?? ''} onCommit={at => set({ clipEnd: at.trim() || undefined })} className="w-20" />
-            <span className="text-sm">{t('details.clipExample')}</span>
-          </Field>
-          <Field id={`${id}-split`} label={t('details.splitChapters')} note={t('details.splitHint')} beside>
-            <DisabledReason reason={clipped ? t('options.notWithClip') : null}>
-              <Switch
-                id={`${id}-split`}
-                checked={!!value.splitChapters && !clipped}
-                disabled={clipped}
-                onChange={on => set({ splitChapters: on || undefined })}
-                aria-labelledby={fieldIds(`${id}-split`).name}
-                aria-describedby={fieldIds(`${id}-split`).note}
-              />
-            </DisabledReason>
-          </Field>
-        </>
-      )}
-      {checksum && (
-        <Field
-          id={`${id}-sha`}
-          label={t('details.sha')}
-          footer={badSha && <p role="alert" id={`${id}-bad`} className="mt-1 text-xs text-destructive">{t('details.shaInvalid')}</p>}
-        >
-          <TextField
-            id={`${id}-sha`}
-            placeholder={t('details.shaPlaceholder')}
-            value={value.sha256 ?? ''}
-            onCommit={sha256 => set({ sha256: sha256.trim() || undefined })}
-            aria-invalid={badSha}
-            aria-describedby={badSha ? `${id}-bad` : undefined}
-            className="font-mono placeholder:font-sans"
-          />
-        </Field>
-      )}
+      <FinishField value={value.whenComplete} onChange={whenComplete => set({ whenComplete })} />
+      <LimitField mbps={value.speedLimitMBps} without={speedHint ?? t('options.speedDefault')} onChange={speedLimitMBps => set({ speedLimitMBps })} />
+      {clip && <ClipFields value={value} duration={duration} onChange={set} />}
+      {checksum && <ChecksumField value={value.sha256} onChange={sha256 => set({ sha256 })} />}
     </>
   );
+}
+
+/** What happens once it's there. */
+export function FinishField({ value, onChange }: { value?: PostCompletionAction; onChange: (value?: PostCompletionAction) => void }) {
+  const label = t('details.whenFinishes');
+  return (
+    <Field label={label}>
+      <PickMenu
+        label={label}
+        value={value ?? null}
+        options={[{ id: null, label: t('details.finish.default') }, ...COMPLETION_CHOICES]}
+        onPick={action => onChange(action ?? undefined)}
+      />
+    </Field>
+  );
+}
+
+/** The most it may use, in MB/s. */
+export function LimitField({ mbps, without, onChange }: {
+  mbps?: number;
+  /** What goes while there's none of its own, when that isn't no limit at all. */
+  without?: string;
+  onChange: (mbps?: number) => void;
+}) {
+  return (
+    <Field label={t('options.speed')}>
+      <NumberField
+        optional
+        aria-label={t('options.speedLabel')}
+        value={mbps}
+        onCommit={onChange}
+        min={0}
+        max={10000}
+        step={0.5}
+        placeholder={without ?? t('details.noLimit')}
+        className="w-28"
+      />
+      <span className="text-sm">{t(without ? 'options.speedUnit' : 'settings.speed.mbps')}</span>
+    </Field>
+  );
+}
+
+type Clip = Pick<AddOptions, 'clipStart' | 'clipEnd' | 'splitChapters'>;
+
+/** Part of a video, or a file for each of its chapters. */
+export function ClipFields({ value, duration, onChange }: {
+  value: Clip;
+  /** How long the whole of it is, in seconds, when that's known. */
+  duration?: number;
+  onChange: (patch: Clip) => void;
+}) {
+  const id = React.useId();
+  const clipped = !!value.clipStart || !!value.clipEnd;
+  const problem = trimProblem(value.clipStart, value.clipEnd, duration);
+  const box = (end: 'clipStart' | 'clipEnd', label: string, placeholder: string, bad: boolean) => (
+    <TextField
+      aria-label={label}
+      aria-invalid={bad}
+      aria-describedby={bad ? `${id}-bad` : undefined}
+      placeholder={placeholder}
+      value={value[end] ?? ''}
+      onCommit={at => onChange({ [end]: at.trim() || undefined })}
+      className="w-18"
+    />
+  );
+  return (
+    <>
+      <Field label={t('details.clip')} footer={problem && <Bad id={`${id}-bad`}>{t(`convert.trimProblem.${problem}`)}</Bad>}>
+        <div className="flex flex-wrap items-center gap-2">
+          {box('clipStart', t('details.clipFrom'), t('options.from'), problem === 'start' || problem === 'beyond')}
+          –
+          {box('clipEnd', t('details.clipTo'), t('options.to'), problem === 'end' || problem === 'order')}
+          <span className="text-sm tabular-nums">{duration ? t('convert.of', { duration: formatDuration(duration) }) : t('details.clipExample')}</span>
+        </div>
+      </Field>
+      <Field id={`${id}-split`} label={t('details.splitChapters')} note={t('details.splitHint')} beside>
+        <DisabledReason reason={clipped ? t('options.notWithClip') : null}>
+          <Switch
+            id={`${id}-split`}
+            checked={!!value.splitChapters && !clipped}
+            disabled={clipped}
+            onChange={on => onChange({ splitChapters: on || undefined })}
+            aria-labelledby={fieldIds(`${id}-split`).name}
+            aria-describedby={fieldIds(`${id}-split`).note}
+          />
+        </DisabledReason>
+      </Field>
+    </>
+  );
+}
+
+/** What a file has to match once it's here. */
+export function ChecksumField({ value, onChange }: { value?: string; onChange: (value?: string) => void }) {
+  const id = React.useId();
+  const bad = !!value && normalizeSha256(value) === null;
+  return (
+    <Field id={id} label={t('details.sha')} footer={bad && <Bad id={`${id}-bad`}>{t('details.shaInvalid')}</Bad>}>
+      <TextField
+        id={id}
+        placeholder={t('details.shaPlaceholder')}
+        value={value ?? ''}
+        onCommit={sha256 => onChange(sha256.trim() || undefined)}
+        aria-invalid={bad}
+        aria-describedby={bad ? `${id}-bad` : undefined}
+        className="font-mono placeholder:font-sans"
+      />
+    </Field>
+  );
+}
+
+/** Why what's in the box above can't be used. */
+function Bad({ id, children }: { id: string; children: React.ReactNode }) {
+  return <p role="alert" id={id} className="mt-1 text-xs text-destructive">{children}</p>;
 }

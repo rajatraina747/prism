@@ -61,6 +61,8 @@ export function Controls({ className, children }: { className?: string; children
       className={cn(
         'flex min-w-0 shrink-0 items-center gap-px',
         '[&>button]:rounded-none [&>button]:bg-secondary [&>button]:text-secondary-foreground [&>button:hover]:bg-muted [&>button:hover]:text-foreground',
+        // It stays lit while what it opens is open.
+        '[&>button[aria-expanded=true]]:bg-muted [&>button[aria-expanded=true]]:text-foreground',
         '[&>button:first-child]:rounded-l-md [&>button:last-child]:rounded-r-md',
         className,
       )}

@@ -3,6 +3,7 @@ import type { DownloadItem, HistoryItem, AppPreferences, DownloadCategory, PostC
 import { DEFAULT_PREFERENCES } from '@/types/models';
 import { queueReducer, type QueueAction } from '@/stores/queue-reducer';
 import { remoteQueueReducer, patchesAfter, settingsChange, type QueuePatch } from '@/stores/remote-queue';
+import { useSpeedTraces } from '@/stores/speed-trace';
 import { checkForAppUpdate, installAppUpdate } from '@/stores/app-update';
 import { mergeHistory, mergeSettings } from '@/stores/backup';
 import { applyCategory, categoryFor } from '@/stores/categories';
@@ -185,6 +186,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // A-1).
   const remote = service.queue;
   const [queue, dispatchRemote] = useReducer(remoteQueueReducer, []);
+  useSpeedTraces(queue);
   const [history, setHistory] = useState<HistoryItem[]>(() => service.persistence.loadHistory());
   // Migrate whatever was stored into the shape this build expects, then merge
   // it over the defaults so settings saved by older versions pick up new keys.

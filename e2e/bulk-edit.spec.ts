@@ -59,9 +59,9 @@ test('Retry restarts only the failed ones in the selection', async ({ page }) =>
   await expect(page.locator('[aria-label^="Alpha archive"]').first()).toHaveAttribute('aria-label', /Paused/);
 });
 
-test('the detail panel changes one download’s speed limit', async ({ page }) => {
+test('a download’s own details change its speed limit', async ({ page }) => {
   await page.locator('[aria-label^="Alpha archive"]').first().dblclick();
-  const box = page.getByRole('textbox', { name: 'Speed limit in MB/s' });
+  const box = page.getByRole('spinbutton', { name: 'Speed limit in MB/s' });
   await box.fill('1.5');
   await box.press('Enter');
   await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('prism_queue') ?? '[]')[0].settings.speedLimit)).toBe(1572864);

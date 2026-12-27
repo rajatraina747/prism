@@ -132,6 +132,17 @@ describe('queueReducer', () => {
     expect(next[0].settings.filenameTemplate).toBe('{uploader}/{title}');
   });
 
+  // Held until it's started by hand: nothing of it is anywhere yet.
+  it('lets one that is held take all that a queued one does', () => {
+    const music: DownloadCategory = { id: 'music', name: 'Music', destination: '~/Music', filenameTemplate: '', domains: [], kinds: [] };
+    const hash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+    let queue = [makeItem({ status: 'ready' })];
+    queue = queueReducer(queue, { type: 'setCategory', id: 'a', category: music });
+    queue = queueReducer(queue, { type: 'setClip', id: 'a', clipStart: '1:23', clipEnd: null, splitChapters: false });
+    queue = queueReducer(queue, { type: 'setChecksum', id: 'a', sha256: hash });
+    expect(queue[0].settings).toMatchObject({ destination: '~/Music', clipStart: '1:23', sha256: hash });
+  });
+
   it('only labels an item that is already running — its destination stays put', () => {
     const music: DownloadCategory = {
       id: 'music', name: 'Music', destination: '~/Music', filenameTemplate: '', domains: [], kinds: [],

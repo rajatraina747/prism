@@ -67,3 +67,35 @@ export function folderAndName(names: string[]): { file: string; folder: string }
   while (paths.length > 0 && paths.every(p => p.length > shared + 1 && p[shared] === paths[0][shared])) shared++;
   return paths.map(p => ({ file: p[p.length - 1], folder: p.slice(shared, -1).join('/') }));
 }
+
+export interface FileGroup {
+  /** Empty for the files that are in none. */
+  folder: string;
+  /** Each by its place in the torrent, and what it's called from here on. */
+  files: { index: number; name: string }[];
+}
+
+/** The same files by the first folder that isn't the same for all, in the order
+ * a person would put them: 2 before 10, and what's in no folder, or no further
+ * one, first. */
+export function byFolder(names: string[]): FileGroup[] {
+  const groups = new Map<string, FileGroup>();
+  folderAndName(names).forEach(({ file, folder }, index) => {
+    const [top, ...rest] = folder.split('/');
+    const group = groups.get(top) ?? { folder: top, files: [] };
+    group.files.push({ index, name: [...rest, file].join('/') });
+    groups.set(top, group);
+  });
+  const { compare } = new Intl.Collator(undefined, { numeric: true });
+  const further = (name: string) => +name.includes('/');
+  for (const { files } of groups.values()) files.sort((a, b) => further(a.name) - further(b.name) || compare(a.name, b.name));
+  return [...groups.values()].sort((a, b) => compare(a.folder, b.folder));
+}
+
+/** What a magnet link says itself, for while the engine doesn't have it. */
+export function magnetFacts(url: string): { infoHash?: string; trackers: string[] } {
+  if (!/^magnet:/i.test(url)) return { trackers: [] };
+  const said = new URLSearchParams(url.slice(url.indexOf('?') + 1));
+  const infoHash = said.getAll('xt').map(xt => /^urn:btih:(\w+)$/i.exec(xt)?.[1]).find(Boolean);
+  return { infoHash, trackers: said.getAll('tr') };
+}

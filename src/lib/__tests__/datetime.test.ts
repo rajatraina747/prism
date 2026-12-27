@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBucket, formatDate, formatDay, fromLocalDateTimeInput, nextHour, toLocalDateTimeInput } from '@/lib/datetime';
+import { formatBucket, formatDate, formatDay, formatSoon, fromLocalDateTimeInput, nextHour, toLocalDateTimeInput } from '@/lib/datetime';
 
 describe('dates', () => {
   it('shows a day bucket as that day, in every time zone', () => {
@@ -13,6 +13,16 @@ describe('dates', () => {
     const now = new Date(2026, 11, 26);
     expect(formatDay('2026-12-21T12:00:00Z', now)).not.toContain('2026');
     expect(formatDay('2025-12-21T12:00:00Z', now)).toBe(formatDate('2025-12-21T12:00:00Z'));
+  });
+
+  it('says which day a time is on, unless that is today', () => {
+    const now = new Date(2026, 11, 26, 22, 0);
+    const time = (at: Date) => at.toLocaleTimeString(undefined, { timeStyle: 'short' });
+    const today = new Date(2026, 11, 26, 23, 30);
+    const tomorrow = new Date(2026, 11, 27, 5, 0);
+    expect(formatSoon(today.toISOString(), now)).toBe(time(today));
+    expect(formatSoon(tomorrow.toISOString(), now)).toContain('27');
+    expect(formatSoon(tomorrow.toISOString(), now)).toContain(time(tomorrow));
   });
 
   it('shows a damaged stamp as a dash', () => {

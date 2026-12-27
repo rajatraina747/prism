@@ -13,8 +13,9 @@ export interface TransferShortcutHandlers {
 function inEditable(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
-  // A reorder handle uses the arrows to move its row, not the selection.
-  if (target.closest('[data-reorder-handle]')) return true;
+  // A reorder handle uses the arrows to move its row, not the selection, and
+  // the keys pressed in a download's details are for what's in them.
+  if (target.closest('[data-reorder-handle], [data-details]')) return true;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
@@ -44,10 +45,10 @@ const inOverlay = (target: EventTarget | null) => target instanceof Element && t
  *   ↑ / ↓          move the selection
  *   ⌘/Ctrl + A     select all visible rows
  *   Space          pause / resume the selection
- *   Enter          toggle the detail panel
+ *   Enter          show the selection's details, or put them away
  *   Delete / ⌫     remove the selection (confirms)
  *   R              update tracker for the selection
- *   Escape         clear the selection
+ *   Escape         clear the selection, and put all details away
  */
 export function useTransferShortcuts(handlers: TransferShortcutHandlers, enabled = true) {
   useEffect(() => {

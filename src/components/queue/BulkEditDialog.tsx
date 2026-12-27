@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { useSettings } from '@/stores/AppProvider';
 import { bulkEditPlan, type BulkEdit, type BulkField, type ItemChange } from '@/stores/bulk-edit';
 import { COMPLETION_CHOICES } from '@/stores/completion';
+import { isWaiting } from '@/stores/queue-reducer';
 import type { DownloadItem } from '@/types/models';
 import { t } from '@/i18n';
 
@@ -84,7 +85,7 @@ function Edit({ items, onOpenChange, onApply }: EditProps) {
         <Fields>
           <Field
             label={t('details.category')}
-            note={reach('category', edit.category) || (edit.category !== undefined && items.some(i => i.status !== 'queued') && t('queue.bulkEdit.categoryWhy'))}
+            note={reach('category', edit.category) || (edit.category !== undefined && !items.every(isWaiting) && t('queue.bulkEdit.categoryWhy'))}
           >
             <PickMenu
               label={t('details.category')}
@@ -135,11 +136,11 @@ function Edit({ items, onOpenChange, onApply }: EditProps) {
             {edit.startAt && <StartTime value={edit.startAt} onCommit={startAt => change({ startAt })} />}
           </Field>
           <Field
-            label={t('details.speedLimit')}
+            label={t('options.speed')}
             note={reach('speedLimit', speed, t('queue.bulkEdit.speedWhy'))}
           >
             <PickMenu
-              label={t('details.speedLimit')}
+              label={t('options.speed')}
               value={modeOf(speed)}
               options={[leave, { id: SET, label: t('queue.bulkEdit.setLimit') }, { id: CLEAR, label: t('queue.bulkEdit.noLimit') }]}
               onPick={id => setSpeed(id === LEAVE ? undefined : id === CLEAR ? null : bandwidthLimit || 5)}

@@ -219,15 +219,11 @@ fn parse_range(header: Option<&str>, len: u64) -> Option<(u64, u64)> {
     Some((start, end))
 }
 
-/// Extensions the embedded player will be offered a stream for. Deliberately
-/// short: "Play now" on a .rar is a worse experience than no button at all.
-const MEDIA_EXTENSIONS: &[&str] = &[
-    "mp4", "mkv", "webm", "avi", "mov", "m4v", "mpg", "mpeg", "ts", "m2ts", "wmv", "flv", "ogv",
-    "mp3", "m4a", "flac", "opus", "ogg", "wav", "aac",
-];
-
+/// Whether the embedded player is given a stream of this file: the same ones it
+/// opens once they're here. "Play now" on a .rar is a worse experience than no
+/// button at all.
 pub fn is_media_file(name: &str) -> bool {
-    extension(name).is_some_and(|ext| MEDIA_EXTENSIONS.contains(&ext.as_str()))
+    crate::player::is_playable(std::path::Path::new(name))
 }
 
 fn extension(name: &str) -> Option<String> {
@@ -314,6 +310,7 @@ mod tests {
     fn only_media_files_are_offered_a_stream() {
         assert!(is_media_file("A Movie.mkv"));
         assert!(is_media_file("folder/track.FLAC"));
+        assert!(is_media_file("VIDEO_TS/VTS_01_1.VOB"));
         assert!(!is_media_file("readme.txt"));
         assert!(!is_media_file("archive.rar"));
         assert!(!is_media_file("no-extension"));

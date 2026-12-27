@@ -12,7 +12,7 @@ import { QueueTable, type SelectMods } from '@/components/queue/QueueTable';
 import { AddPanel } from '@/components/add/AddPanel';
 import { useFindShortcut } from '@/hooks/use-find-shortcut';
 import { usePlayerAvailable } from '@/hooks/use-player-available';
-import { DetailPanel } from '@/components/queue/DetailPanel';
+import type { DetailsTab } from '@/components/queue/details';
 import { BulkEditDialog } from '@/components/queue/BulkEditDialog';
 import { retryable } from '@/stores/bulk-edit';
 import { SessionFooter } from '@/components/queue/SessionFooter';
@@ -43,7 +43,7 @@ const RECENT_COUNT = 3;
 export default function Queue() {
   const {
     items, pauseDownload, resumeDownload, cancelDownload, retryDownload, removeFromQueue,
-    startAll, pauseAll, reorderQueue, updateTorrentFiles, setItemCategory, setItemLabels, setItemChecksum, setItemWhenComplete, setItemStartAt, setItemClip, setItemSpeedLimit, changeItems, retryInFolder, reannounceTorrent, recheckTorrent, removeWithData,
+    startAll, pauseAll, reorderQueue, changeItems, retryInFolder, reannounceTorrent, recheckTorrent, removeWithData,
     moveToTop, moveToBottom,
   } = useQueue();
   const { preferences, updatePreference } = useSettings();
@@ -147,10 +147,17 @@ export default function Queue() {
     if (from !== -1 && to !== -1) reorderQueue(from, to);
   }, [reorderQueue]);
 
-  // Selection + detail panel.
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [anchor, setAnchor] = useState<string | null>(null);
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  // Which have their details open, and on which tab. Any number of them: if
+  // one closed another, the row that was clicked would move away.
+  const [details, setDetails] = useState<ReadonlyMap<string, DetailsTab>>(new Map());
+  const showDetails = useCallback((id: string, tab: DetailsTab | null) => setDetails(was => {
+    const now = new Map(was);
+    if (tab) now.set(id, tab);
+    else now.delete(id);
+    return now;
+  }), []);
   // Which torrent the question is about; it stays while that closes.
   const [deleting, setDeleting] = useState({ open: false, id: '', title: '' });
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -165,9 +172,7 @@ export default function Queue() {
     setSelected(next.selection);
     setAnchor(next.anchor);
   }, []);
-  const openDetails = useCallback((id: string) => { setSelected(new Set([id])); setAnchor(id); setDetailsOpen(true); }, []);
   const selectedItems = useMemo(() => visibleItems.filter(i => selected.has(i.id)), [visibleItems, selected]);
-  const detailItem = selectedItems.length === 1 ? selectedItems[0] : null;
 
   const playerAvailable = usePlayerAvailable();
 
@@ -210,14 +215,18 @@ export default function Queue() {
         else if (it.status === 'paused' || it.status === 'ready') resumeDownload(id);
       });
     },
-    toggleDetails: () => { if (detailItem) setDetailsOpen(o => !o); },
+    toggleDetails: () => {
+      if (selectedItems.length !== 1) return;
+      const [{ id }] = selectedItems;
+      showDetails(id, details.has(id) ? null : 'general');
+    },
     removeSelected: () => { if (selectedItems.length > 0) setConfirmRemove(true); },
     updateTracker: () => {
       const torrents = selectedItems.filter(i => i.kind === 'torrent' && (i.status === 'downloading' || i.status === 'seeding'));
       torrents.forEach(i => reannounceTorrent(i.id));
     },
-    clearSelection: () => { setSelected(new Set()); setDetailsOpen(false); },
-  }), [orderedIds, anchor, forSelection, items, pauseDownload, resumeDownload, detailItem, selectedItems, reannounceTorrent]);
+    clearSelection: () => { setSelected(new Set()); setDetails(new Map()); },
+  }), [orderedIds, anchor, forSelection, items, pauseDownload, resumeDownload, details, showDetails, selectedItems, reannounceTorrent]);
   useTransferShortcuts(shortcuts);
 
   const downloading = items.filter(i => i.status === 'downloading');
@@ -300,7 +309,7 @@ export default function Queue() {
       )}
 
       <Moving
-        order={[...orderedIds, '', ...(showRecent ? recentDownloads.map(i => i.id) : [])].join()}
+        order={[...orderedIds.map(id => (details.has(id) ? `${id}+` : id)), '', ...(showRecent ? recentDownloads.map(i => i.id) : [])].join()}
         view={[filter, search, activeCategory, activeLabel].join()}
         className={cn('flex flex-col', !showRecent && 'flex-1')}
       >
@@ -332,14 +341,15 @@ export default function Queue() {
               onRetryElsewhere={retryItemElsewhere}
               onRemove={removeFromQueue}
               onReorder={canReorder ? reorderVisible : undefined}
-              onUpdateFiles={updateTorrentFiles}
               onReannounce={reannounceTorrent}
               onRecheck={recheckTorrent}
               onRemoveWithData={askToDelete}
               onMoveTop={canReorder ? moveToTop : undefined}
               onMoveBottom={canReorder ? moveToBottom : undefined}
               onShowInFolder={showInFolder}
-              onOpenDetails={openDetails}
+              details={details}
+              onDetails={showDetails}
+              playerAvailable={playerAvailable}
             />
           </TabsContent>
         )}
@@ -348,25 +358,6 @@ export default function Queue() {
           <Suspense fallback={null}>
             <AttentionList search={isLong ? search : ''} />
           </Suspense>
-        )}
-
-        {detailsOpen && detailItem && (
-          <DetailPanel
-            item={detailItem}
-            height={preferences.detailPanelHeight}
-            onHeightChange={(h) => updatePreference('detailPanelHeight', h)}
-            onClose={() => setDetailsOpen(false)}
-            onUpdateFiles={updateTorrentFiles}
-            onReannounce={reannounceTorrent}
-            onSetCategory={setItemCategory}
-            onSetLabels={setItemLabels}
-            onSetChecksum={setItemChecksum}
-            onSetWhenComplete={setItemWhenComplete}
-            onSetStartAt={setItemStartAt}
-            onSetClip={setItemClip}
-            onSetSpeedLimit={setItemSpeedLimit}
-            playerAvailable={playerAvailable}
-          />
         )}
 
         {showRecent && <RecentDownloads items={recentDownloads} playerAvailable={playerAvailable} density={preferences.listDensity} />}

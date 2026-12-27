@@ -54,6 +54,10 @@ export type QueueAction =
 // upload is history, not a counter), files and pieces (still the same torrent).
 const IDLE_COUNTERS = { progress: 0, downloadedBytes: 0, speed: 0, eta: 0, stage: undefined, peerlessSecs: 0 } as const;
 
+/** Not started: in line, or held until it's started by hand. What it's to
+ * fetch, and where to, can still change. */
+export const isWaiting = (i: DownloadItem) => i.status === 'queued' || i.status === 'ready';
+
 function update(
   queue: DownloadItem[],
   id: string,
@@ -180,7 +184,7 @@ export function queueReducer(queue: DownloadItem[], action: QueueAction): Downlo
           delete settings.categoryName;
           return { ...i, settings };
         }
-        return i.status === 'queued'
+        return isWaiting(i)
           ? applyCategory(i, action.category)
           : { ...i, settings: { ...i.settings, categoryId: action.category.id, categoryName: action.category.name } };
       });
@@ -197,11 +201,11 @@ export function queueReducer(queue: DownloadItem[], action: QueueAction): Downlo
       }));
 
     case 'setChecksum':
-      // Only while it is still queued: the engine is handed the expected hash
-      // when it starts, so setting one on a download already under way would
-      // promise a check that never happens.
+      // Only until it starts, when the engine is handed the expected hash:
+      // setting one on a download already under way would promise a check that
+      // never happens.
       return update(queue, action.id, i => {
-        if (i.status !== 'queued') return i;
+        if (!isWaiting(i)) return i;
         const settings = { ...i.settings };
         const normalised = normalizeSha256(action.sha256);
         if (normalised) settings.sha256 = normalised;
@@ -248,12 +252,12 @@ export function queueReducer(queue: DownloadItem[], action: QueueAction): Downlo
         i.status === 'failed' ? { ...i, settings: { ...i.settings, destination: action.destination } } : i);
 
     case 'setClip':
-      // Queued only, like the start time: a range describes which part of the
-      // video to fetch, and one already downloading is past choosing. The
+      // Only until it starts: a range describes which part of the video to
+      // fetch, and one already downloading is past choosing. The
       // three travel together because Rust validates them as a unit — an end
       // before a start is refused there, so the UI must not hold them apart.
       return update(queue, action.id, i => {
-        if (i.status !== 'queued') return i;
+        if (!isWaiting(i)) return i;
         const settings = { ...i.settings };
         if (action.clipStart) settings.clipStart = action.clipStart;
         else delete settings.clipStart;

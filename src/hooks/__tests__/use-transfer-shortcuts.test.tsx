@@ -59,6 +59,16 @@ describe('useTransferShortcuts', () => {
     expect(h.clearSelection).toHaveBeenCalledOnce();
   });
 
+  // Down goes to the next file there, not to the next download.
+  it('leaves every key to a download’s own details', () => {
+    const h = handlers();
+    renderHook(() => useTransferShortcuts(h));
+    document.body.innerHTML = '<section data-details><div tabindex="0"></div></section>';
+    const inside = document.querySelector('[data-details] div')!;
+    for (const key of ['ArrowDown', 'Enter', ' ', 'Backspace', 'r', 'a', 'Escape']) press(key, inside);
+    for (const handler of Object.values(h)) expect(handler).not.toHaveBeenCalled();
+  });
+
   it('does nothing behind an open confirmation', () => {
     const h = handlers();
     renderHook(() => useTransferShortcuts(h));

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Check, Minus } from 'lucide-react';
 import { VirtualList } from '@/components/common/VirtualList';
+import { useOneStop } from '@/hooks/use-one-stop';
 import { cn } from '@/lib/utils';
 import { locale, t } from '@/i18n';
 
@@ -45,13 +46,13 @@ export function Choices<T extends string>({ options, value, onPick, onEnter, aut
 }
 
 /** `some`: only some of what it stands for. */
-function Tick({ some = false, ref, ...props }: { some?: boolean; ref?: (box: HTMLInputElement | null) => void } & Omit<React.ComponentProps<'input'>, 'ref' | 'type'>) {
+export function Tick({ some = false, ref, className, ...props }: { some?: boolean; ref?: (box: HTMLInputElement | null) => void } & Omit<React.ComponentProps<'input'>, 'ref' | 'type'>) {
   return (
     <span className="relative inline-flex shrink-0">
       <input
         type="checkbox"
         ref={box => { if (box) box.indeterminate = some; ref?.(box); }}
-        className="peer size-4 appearance-none rounded-sm border border-muted-foreground bg-input outline-hidden checked:border-primary-fill checked:bg-primary-fill indeterminate:border-primary-fill indeterminate:bg-primary-fill"
+        className={cn('peer size-4 appearance-none rounded-sm border border-muted-foreground bg-input checked:border-primary-fill checked:bg-primary-fill indeterminate:border-primary-fill indeterminate:bg-primary-fill', className)}
         {...props}
       />
       <Check className="pointer-events-none absolute inset-0.5 hidden size-3 text-primary-foreground peer-checked:block peer-indeterminate:hidden" strokeWidth={3} aria-hidden="true" />
@@ -75,11 +76,7 @@ export function TickList<T>({ label, items, ticked, onChange, facts, estimateSiz
   estimateSize: number;
   children: (item: T) => React.ReactNode;
 }) {
-  const list = React.useRef<HTMLDivElement>(null);
-  // Where the keyboard is in it. A long list only has the rows near the ones in
-  // view, so it may take a moment for that one to be there.
-  const [at, setAt] = React.useState(0);
-  const going = React.useRef(false);
+  const { list, onKeyDown, stop } = useOneStop(items.length);
   const last = React.useRef(0);
   const all = ticked.size === items.length;
 
@@ -94,28 +91,14 @@ export function TickList<T>({ label, items, ticked, onChange, facts, estimateSiz
     onChange(next);
   };
 
-  const go = (e: React.KeyboardEvent) => {
-    const end = items.length - 1;
-    const by = { ArrowUp: -1, ArrowDown: 1, PageUp: -8, PageDown: 8, Home: -end, End: end }[e.key];
-    if (by === undefined) return;
-    e.preventDefault();
-    const to = Math.min(end, Math.max(0, at + by));
-    if (to === at) return;
-    const box = list.current?.firstElementChild;
-    if (box && e.key === 'Home') box.scrollTop = 0;
-    if (box && e.key === 'End') box.scrollTop = box.scrollHeight;
-    going.current = true;
-    setAt(to);
-  };
-
   return (
     <div className="min-w-0 overflow-hidden rounded-md border">
       <label className={cn(ROW, 'border-b py-1.5')}>
-        <Tick checked={all} some={ticked.size > 0 && !all} onChange={() => onChange(new Set(all ? [] : items.keys()))} />
+        <Tick className="outline-hidden" checked={all} some={ticked.size > 0 && !all} onChange={() => onChange(new Set(all ? [] : items.keys()))} />
         <span className="font-medium">{t('common.selectAll')}</span>
         <span className="ml-auto text-xs text-muted-foreground tabular-nums">{t('common.someOf', { some: ticked.size.toLocaleString(locale()), all: items.length.toLocaleString(locale()) })}{facts}</span>
       </label>
-      <div ref={list} onKeyDown={go}>
+      <div ref={list} onKeyDown={onKeyDown}>
         <VirtualList
           items={items}
           // By place: a playlist can have the same video in it twice.
@@ -131,15 +114,10 @@ export function TickList<T>({ label, items, ticked, onChange, facts, estimateSiz
           renderItem={(item, i) => (
             <label className={cn(ROW, 'py-1 pr-1')}>
               <Tick
+                className="outline-hidden"
                 checked={ticked.has(i)}
-                tabIndex={i === at ? 0 : -1}
-                onFocus={() => setAt(i)}
                 onChange={e => tick(i, e.target.checked, (e.nativeEvent as MouseEvent).shiftKey)}
-                ref={box => {
-                  if (!box || i !== at || !going.current) return;
-                  going.current = false;
-                  box.focus();
-                }}
+                {...stop(i)}
               />
               {children(item)}
             </label>
