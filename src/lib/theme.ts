@@ -28,15 +28,16 @@ function paint() {
   listeners.forEach(l => l());
 }
 
-/** Apply a Theme setting, and remember it so the next launch paints it
- * before settings have loaded (no dark flash for a light-theme user). */
+/** Apply a Theme setting, and remember it for the next launch, which is drawn
+ * before settings have loaded. */
 export function applyTheme(next: ThemePref) {
   pref = next;
   try { localStorage.setItem(KEY, next); } catch { /* private mode: fine */ }
   paint();
 }
 
-/** Before the first render: the remembered setting, and follow the OS. */
+/** Before the first render: the remembered setting, which the page is drawn in
+ * already (public/theme.js), and follow the OS. */
 export function initTheme() {
   try {
     const saved = localStorage.getItem(KEY);
