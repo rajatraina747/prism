@@ -61,4 +61,21 @@ ignore = [
   # Re-check when pgp moves to curve25519-dalek 5 (pgp 0.23 does; 0.22
   # is pinned here until 0.23 is two weeks old), or if a release is ever built on nightly.
   "RUSTSEC-2026-0620",
+
+  # RUSTSEC-2026-0724 — zbus 5.19.0: a message with a header field it doesn't
+  # know makes a program stop reading from D-Bus. Fixed in 6.9.0, a semver
+  # break.
+  #
+  # Linux only. Reached as prism → tauri-plugin-single-instance 2.5.5 and
+  # tauri-plugin-notification 2.8.1 (with its notify-rust). Both are the latest
+  # and ask for zbus 5, so there is nothing to update to.
+  #
+  # Both use the session bus only, where nothing can send Prism a message but
+  # programs already running as the same user, and those can simply end Prism.
+  # What it could cost: until a restart, a second launch isn't handed to the
+  # Prism that's running, and a click on a notification does nothing.
+  #
+  # Re-check when either plugin has an update, and drop this entry when both
+  # are on zbus 6.
+  "RUSTSEC-2026-0724",
 ]

@@ -97,6 +97,8 @@ Upgrade only to versions at least two weeks old, one major per commit.
 - [ ] **pgp 0.22 → 0.23**, out 2026-12-19, so from January. It should drop the
   curve25519-dalek ignore in `.cargo/audit.toml`; check the rsa and
   crypto-bigint ones too.
+- [ ] **zbus 5 → 6** (Linux), once Tauri's single-instance and notification
+  plugins use it. It drops the zbus ignore in `.cargo/audit.toml`.
 
 ### Waiting on someone else
 
