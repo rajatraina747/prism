@@ -9,7 +9,8 @@ app. A right-clicked link also carries the page it was on
 (`&referrer=…`), which Prism sends as the Referer: some file hosts and
 embedded players only answer requests from that page.
 
-It asks for one permission, `contextMenus`, and collects nothing: no network
+It asks for two permissions, `contextMenus` for its menu items and `activeTab`
+for the address of the tab it's used on. It collects nothing: no network
 requests of its own, no storage, no analytics.
 
 ## Layout
