@@ -223,6 +223,9 @@
   ::backdrop,
   ::file-selector-button {
     border-color: hsl(var(--border));
+    /* Also without a ring: `transition-colors` goes for outlines too, and it
+       came in white. */
+    outline-color: hsl(var(--ring));
   }
   /* What Tailwind 4's reset changed. */
   button:not(:disabled),
@@ -251,7 +254,7 @@
   }
   /* Only then: see lib/focus-ring.ts. */
   :root:not([data-keys]) :focus-visible:not(input, textarea, select) {
-    outline: none;
+    outline-style: none;
   }
 
   /* Player window only: mpv renders beneath the webview in the same window,
