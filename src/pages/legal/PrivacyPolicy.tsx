@@ -20,8 +20,8 @@ export default function PrivacyPolicy() {
             in it that you wouldn't store in a text file)
           </Named>
           <Named name="Downloads and Library">
-            the URLs, titles, thumbnails and file paths of what you downloaded, a fingerprint of each file (to
-            recognise one you already have), the .torrent files you added, and your totals and speeds
+            the URLs, titles, thumbnails and file paths of what you looked up and downloaded, a fingerprint of
+            each file (to recognise one you already have), the .torrent files you added, and your totals and speeds
           </Named>
           <Named name="Subscriptions">the channels and playlists you watch and which entries have been seen</Named>
           <Named name="Playback history">
@@ -44,8 +44,9 @@ export default function PrivacyPolicy() {
         <p>
           To delete it, quit Prism and remove its data folder, <Path>com.rainacorp.prism</Path>,
           from <Path>~/Library/Application Support</Path> on a Mac, <Path>%APPDATA%</Path> on Windows
-          or <Path>~/.local/share</Path> on Linux. The logs and the allowed folders are under the same name in
-          the system's folders for those. “Reset to defaults” in Settings only puts the settings back.
+          or <Path>~/.local/share</Path> on Linux. The logs, the allowed folders and what the window keeps are
+          under the same name in the system's folders for those. “Reset to defaults” in Settings only puts the
+          settings back.
         </p>
       </Part>
 
@@ -56,7 +57,7 @@ export default function PrivacyPolicy() {
             the page, pictures and media behind the links you add, and the feeds of what you subscribe to,
             from the sites they're on
           </Named>
-          <Named name="Torrents you add">
+          <Named name="Torrents you add or make">
             BitTorrent is a peer-to-peer protocol, so trackers and other participants in a swarm can see your
             IP address. By default Prism also joins the DHT, looks for peers on your own network, and asks your
             router to forward a port. Each can be turned off in{' '}
@@ -110,8 +111,10 @@ export default function PrivacyPolicy() {
           With clipboard link detection on
           (<SettingLink to="downloads/links">Settings → Downloads → Adding links</SettingLink>), Prism reads the
           clipboard when its window regains focus, to offer a one-click fetch of a video link it finds there.
-          The clipboard's contents are never stored or transmitted. Turn the setting off and Prism never reads
-          the clipboard on its own; the tray's “Paste & Download” reads it only when you click it.
+          What it reads is never sent anywhere, and only a short fingerprint of what it last saw is kept, so
+          that the same link isn't offered twice. Turn the setting off and Prism reads the clipboard only when
+          you ask it to: with Paste, with “Paste & Download” from its menu bar or tray icon, or with a shortcut
+          you've set.
         </p>
       </Part>
 
@@ -119,18 +122,22 @@ export default function PrivacyPolicy() {
         <p>
           If you choose a browser in <SettingLink to="downloads/sign-in">Settings → Downloads → Sign-in</SettingLink>,
           the yt-dlp engine reads that browser's cookies on your device, so that videos which need a sign-in
-          work. Cookies are sent only to the site the video is on, exactly as your browser would send them, and
-          never to RainaCorp or anyone else.
+          work. They're sent only to the sites they belong to, exactly as your browser would send them, and
+          never to RainaCorp or anyone else. “Check sign-in” uses them to ask YouTube whether you're signed in.
         </p>
       </Part>
 
       <Part title="Browser extension">
         <p>
           The optional Prism Downloader extension for Firefox, Edge and Chrome adds a toolbar button and a
-          right-click menu. When you use one, it hands that page's or link's address to Prism on this computer,
-          and Prism asks you to confirm before fetching anything. It asks for one permission, to add menu
-          items, and collects nothing: it makes no network requests of its own, stores nothing, and has no
-          analytics.
+          right-click menu. When you use one, it hands the address of that page, or of that link and the page
+          it was on, to Prism on this computer, and Prism asks you to confirm before fetching anything. The
+          site a link leads to is told which page it was on, as some only answer then.
+        </p>
+        <p>
+          It asks for two permissions: one to add its menu items, and one to see the address of the tab you're
+          on when you use it. It collects nothing: it makes no network requests of its own, stores nothing, and
+          has no analytics.
         </p>
       </Part>
 

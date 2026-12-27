@@ -45,6 +45,7 @@ mod template;
 mod thumbnails;
 pub mod torrent;
 mod watch;
+mod window_colour;
 mod updater;
 
 use std::path::PathBuf;
@@ -2697,6 +2698,10 @@ pub fn run() {
                     .build(),
             )?;
             migrate::log_outcome();
+
+            if let Some(window) = app.get_webview_window("main") {
+                window_colour::match_theme(&window);
+            }
 
             // The webview may only write top-level JSON files in app data
             // (capabilities/default.json), so it can't create the directory.

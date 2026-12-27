@@ -507,7 +507,7 @@ export default function Player() {
           role="dialog"
           aria-label={t('player.page.keyboardShortcuts')}
         >
-          <div className="rounded-xl bg-black/85 border border-white/15 p-5 min-w-80" onClick={e => e.stopPropagation()}>
+          <div className="rounded-lg bg-black/85 border border-white/15 p-5 min-w-80" onClick={e => e.stopPropagation()}>
             <h2 className="text-sm font-semibold text-white mb-3">{t('player.shortcutsTitle')}</h2>
             <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-xs">
               {SHORTCUTS.map(([k, what]) => (

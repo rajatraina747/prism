@@ -1,7 +1,9 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, type ComponentProps, type ReactNode } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
 import type { IPrismService } from './types';
 import { errorText } from './errors';
+import { Reading } from '@/components/common/motion';
+import { Button } from '@/components/ui/button';
 import { publicAsset } from "@/lib/public-asset";
 import { t } from '@/i18n';
 
@@ -41,6 +43,32 @@ export function StaticServiceProvider({ service, children }: { service: IPrismSe
   return <ServiceContext.Provider value={service}>{children}</ServiceContext.Provider>;
 }
 
+/** The logo and a few words in the middle of the window: there's no app yet. */
+function Alone({ children, ...props }: ComponentProps<'div'>) {
+  return (
+    <div className="flex h-screen w-full flex-col items-center justify-center bg-background p-8 text-center" {...props}>
+      <img src={publicAsset("logo-nobg.webp")} alt={t('common.appName')} className="mb-3 size-24" />
+      {children}
+    </div>
+  );
+}
+
+/** Prism is mostly there before this has anything to say. */
+function Starting() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 500);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!slow) return null;
+  return (
+    <Alone role="status">
+      <span className="text-sm text-muted-foreground">{t('common.loading')}</span>
+      <span className="relative mt-3 h-0.5 w-24 overflow-hidden"><Reading /></span>
+    </Alone>
+  );
+}
+
 export function ServiceProvider({ children }: { children: ReactNode }) {
   const [service, setService] = useState<IPrismService | null>(null);
 
@@ -60,33 +88,18 @@ export function ServiceProvider({ children }: { children: ReactNode }) {
 
   if (failure !== null) {
     return (
-      <div role="alert" className="flex h-screen w-full flex-col items-center justify-center gap-3 bg-background p-8 text-center">
-        <img src={publicAsset("logo-nobg.webp")} alt="" className="w-10 h-10" />
-        <h1 className="text-sm font-medium text-foreground">{t('common.startFailed.title')}</h1>
-        <p className="max-w-[420px] wrap-break-word text-xs text-muted-foreground">{failure}</p>
-        <p className="max-w-[420px] text-xs text-muted-foreground">{t('common.startFailed.hint')}</p>
-        <button
-          type="button"
-          onClick={() => { setFailure(null); setAttempt(n => n + 1); }}
-          className="px-4 py-2 rounded-lg bg-primary-fill text-xs font-medium text-primary-foreground hover:bg-primary-fill/90 transition-colors"
-        >
+      <Alone role="alert">
+        <h1 className="text-base font-semibold text-foreground">{t('common.startFailed.title')}</h1>
+        <p className="mt-1 max-w-[420px] text-sm wrap-break-word text-foreground">{failure}</p>
+        <p className="mt-1 max-w-[420px] text-sm text-pretty text-muted-foreground">{t('common.startFailed.hint')}</p>
+        <Button variant="primary" className="mt-4" onClick={() => { setFailure(null); setAttempt(n => n + 1); }}>
           {t('common.tryAgain')}
-        </button>
-      </div>
+        </Button>
+      </Alone>
     );
   }
 
-  if (!service) {
-    // Minimal loading state while service initializes
-    return (
-      <div className="flex h-screen w-full items-center justify-center bg-background">
-        <div className="flex items-center gap-3">
-          <img src={publicAsset("logo-nobg.webp")} alt={t('common.appName')} className="w-10 h-10 animate-pulse" />
-          <span className="text-sm text-muted-foreground">{t('common.loading')}</span>
-        </div>
-      </div>
-    );
-  }
+  if (!service) return <Starting />;
 
   return (
     <ServiceContext.Provider value={service}>

@@ -34,6 +34,14 @@ test.describe('Settings', () => {
     await start(page);
     await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Light' }).check();
     await expect(page.locator('html')).toHaveClass(/light/);
+
+    // The next start is light before Prism's own code is there: here it never comes.
+    const code = page.waitForRequest(/\/src\/main\.tsx/);
+    await page.route(/\/src\/main\.tsx/, () => {});
+    await page.reload({ waitUntil: 'commit' });
+    await code;
+    await expect(page.locator('html')).toHaveClass('light');
+    await expect(page.locator('#root')).toBeEmpty();
   });
 
   test('resets everything, after asking', async ({ page }) => {

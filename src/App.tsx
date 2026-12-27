@@ -12,6 +12,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { EmptyState } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/layout/AppShell";
+import { mayMove } from "@/components/common/motion";
 import { SplashScreen } from "@/components/SplashScreen";
 import Downloads from "@/pages/Queue";
 import NotFound from "@/pages/NotFound";
@@ -52,6 +53,7 @@ const isAboutWindow = window.location.pathname.endsWith("/about-window");
 function FirstRunSplash() {
   const service = useService();
   const [show, setShow] = useState(() => {
+    if (!mayMove()) return false;
     try {
       if (localStorage.getItem(SPLASH_SEEN_KEY)) return false;
     } catch { /* private mode */ }

@@ -529,6 +529,12 @@ export class MockPrismService implements IPrismService {
     return { folder, files: 12, bytes: 3_221_225_472, freeBytes: 128_849_018_880, partial: false };
   }
 
+  async freeSpace(): Promise<number | null> {
+    return 128_849_018_880;
+  }
+
+  async setWindowColour() {}
+
   async checkForUpdates() {
     return { available: false } as import('./types').UpdateCheckResult;
   }

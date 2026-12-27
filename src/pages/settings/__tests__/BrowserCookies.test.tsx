@@ -14,14 +14,16 @@ const retry = vi.fn();
 let failed = 0;
 vi.mock('@/hooks/use-sign-in-retry', () => ({ useSignInRetry: () => ({ find: () => ({ count: failed }), retry }) }));
 
-function setup(answer: () => Promise<SignInState>, value: 'chrome' | 'none' = 'chrome') {
+type Choice = 'chrome' | 'safari' | 'firefox' | 'none';
+
+function setup(answer: () => Promise<SignInState>, value: Choice = 'chrome') {
   const service = new MockPrismService();
   vi.spyOn(service, 'checkSignIn').mockImplementation(answer);
-  const tree = (v: 'chrome' | 'firefox' | 'none') => (
+  const tree = (v: Choice) => (
     <StaticServiceProvider service={service}><TooltipProvider><BrowserCookies value={v} onChange={vi.fn()} /></TooltipProvider></StaticServiceProvider>
   );
   const view = render(tree(value));
-  return { service, choose: (v: 'firefox' | 'none') => view.rerender(tree(v)) };
+  return { service, choose: (v: Choice) => view.rerender(tree(v)) };
 }
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
@@ -31,6 +33,21 @@ describe('BrowserCookies', () => {
   it('has nothing to check while cookies are off', () => {
     setup(async () => 'signed_in', 'none');
     expect(screen.queryByRole('button', { name: 'Check sign-in' })).toBeNull();
+  });
+
+  it('says what a Mac asks for, of the browser that is chosen', () => {
+    const { choose } = setup(async () => 'signed_in', 'none');
+    const needs = () => screen.queryByText(/Full Disk Access/)?.textContent ?? screen.queryByText(/Keychain/)?.textContent;
+    expect(needs()).toBeUndefined();
+    choose('safari');
+    expect(needs()).toMatch(/site\. Safari needs Full Disk Access for Prism, in System Settings/);
+    choose('chrome');
+    expect(needs()).toMatch(/site\. With Chrome, your Mac asks for Keychain access once\.$/);
+    choose('firefox');
+    expect(needs()).toBeUndefined();
+    platform.IS_MAC = false;
+    choose('chrome');
+    expect(needs()).toBeUndefined();
   });
 
   it.each([

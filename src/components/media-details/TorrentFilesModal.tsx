@@ -4,6 +4,7 @@ import { Reading } from '@/components/common/motion';
 import { TickList } from '@/components/common/pick';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useFreeSpace } from '@/hooks/use-free-space';
 import { cn } from '@/lib/utils';
 import { formatBytes } from '@/services';
 import { folderAndName } from '@/stores/torrent-item';
@@ -74,7 +75,7 @@ function Files({ onClose, title, files, onConfirm, destination }: FilesProps) {
             facts={
               <span className={cn(tooBig && 'text-destructive')}>
                 {t('common.separator')}{t('add.torrent.selected', { size: formatBytes(size) })}
-                {free !== null && t('settings.folder.free', { size: formatBytes(free) })}
+                {free !== null && t('common.separator') + t('settings.folder.free', { size: formatBytes(free) })}
               </span>
             }
           >
@@ -105,19 +106,4 @@ function Files({ onClose, title, files, onConfirm, destination }: FilesProps) {
       </DialogFooter>
     </>
   );
-}
-
-/** What's free on a folder's disk; null when that isn't known (the web demo). */
-function useFreeSpace(folder?: string) {
-  const [free, setFree] = React.useState<number | null>(null);
-  React.useEffect(() => {
-    if (!folder) return;
-    let live = true;
-    import('@tauri-apps/api/core')
-      .then(({ isTauri, invoke }) => (isTauri() ? invoke<number | null>('free_space', { path: folder }) : null))
-      .then(f => { if (live) setFree(typeof f === 'number' ? f : null); })
-      .catch(() => { if (live) setFree(null); });
-    return () => { live = false; };
-  }, [folder]);
-  return free;
 }
