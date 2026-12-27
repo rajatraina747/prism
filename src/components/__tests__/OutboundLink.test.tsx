@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { OutboundLink } from '../common';
+import { MemoryRouter } from 'react-router-dom';
+import { OutboundLink, TextLink } from '../common';
 import { StaticServiceProvider } from '@/services/ServiceProvider';
 import { MockPrismService } from '@/services/mock';
 import { toast } from 'sonner';
@@ -48,5 +49,28 @@ describe('OutboundLink', () => {
 
     fireEvent.click(screen.getByText('x'));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't open that link"));
+  });
+});
+
+describe('TextLink', () => {
+  it('is underlined at rest, and goes to a page or to the OS browser', () => {
+    const service = new MockPrismService();
+    const openExternal = vi.spyOn(service, 'openExternal').mockResolvedValue();
+    render(
+      <StaticServiceProvider service={service}>
+        <MemoryRouter>
+          <TextLink to="/privacy">Privacy policy</TextLink>
+          <TextLink href="https://example.com/source" title="Where it's from">Source</TextLink>
+        </MemoryRouter>
+      </StaticServiceProvider>
+    );
+    const [page, site] = screen.getAllByRole('link');
+    expect(page.getAttribute('href')).toBe('/privacy');
+    expect(site.title).toBe("Where it's from");
+    for (const link of [page, site]) expect(link).toHaveClass('underline');
+    fireEvent.click(page);
+    expect(openExternal).not.toHaveBeenCalled();
+    fireEvent.click(site);
+    expect(openExternal).toHaveBeenCalledWith('https://example.com/source');
   });
 });

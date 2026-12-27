@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { BusyButton } from '@/components/common/form';
 import { Bar } from '@/components/common/list';
 import { Button } from '@/components/ui/button';
+import { useAppVersion } from '@/hooks/use-app-version';
 import { cn } from '@/lib/utils';
 import { formatReleaseNotes } from '@/services';
 import { errorText } from '@/services/errors';
@@ -23,8 +24,7 @@ function AppUpdate() {
   const found = useUpdateCheck();
   const install = useUpdateInstall();
   const { installing, downloaded, total } = install;
-  const [version, setVersion] = React.useState('');
-  React.useEffect(() => { service.getAppVersion().then(setVersion).catch(() => {}); }, [service]);
+  const version = useAppVersion();
   // "The latest" was true when it was looked up, which may be days ago.
   const [asked, setAsked] = React.useState(false);
 

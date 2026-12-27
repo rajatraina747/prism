@@ -22,7 +22,7 @@ const TEXT = [
 
 // The rest of it, in what has been redone.
 const LOOK = [
-  ...refuse("(^|\\s)(glass-strong|panel|panel-header)(\\s|$)", "No boxes round content: a heading and some room, or a row from common/list.tsx."),
+  ...refuse("(^|\\s)glass-strong(\\s|$)", "No boxes round content: a heading and some room, or a row from common/list.tsx."),
   ...refuse("\\brounded-([a-z]{1,2}-)?(xl|2xl|3xl|\\[\\d)", "Three corners: rounded-sm for pictures, rounded-md for controls, rounded-lg for what floats."),
   ...refuse(`\\bbg-(primary|success|warning|destructive)${SLASH}[1-4]?\\d\\b`, "No tinted boxes. Colour goes on the words, or fills a button."),
   ...refuse(`\\b(border|divide)-[a-z]+${SLASH}\\d+\\b`, "Borders have one colour, at full strength."),
@@ -32,11 +32,8 @@ const LOOK = [
   ...refuse("\\bopacity-0\\b.*\\bgroup-hover[^ ]*:opacity-100\\b", "What can be clicked shows before it's pointed at."),
 ];
 // Not redone yet. A file leaves this list when it is; the list goes with the
-// last of them, and so do `panel` and `glass-strong`.
+// last of them, and so does `glass-strong`.
 const OLD_LOOK = [
-  "src/pages/About.tsx", "src/pages/AboutWindow.tsx",
-  "src/pages/OpenSourceLicenses.tsx", "src/pages/PrivacyPolicy.tsx", "src/pages/TermsOfService.tsx",
-  "src/components/common/Panel.tsx",
   // The first launch.
   "src/components/add/SetupCard.tsx", "src/components/SplashScreen.tsx",
 ];
@@ -101,8 +98,7 @@ export default defineConfig(
   {
     files: ["src/**/*.tsx"],
     ignores: [
-      "**/*.test.tsx", "src/components/ui/**",
-      "src/pages/PrivacyPolicy.tsx", "src/pages/TermsOfService.tsx", "src/pages/OpenSourceLicenses.tsx",
+      "**/*.test.tsx", "src/components/ui/**", "src/pages/legal/**",
     ],
     plugins: { i18next },
     rules: {

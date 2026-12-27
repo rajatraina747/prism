@@ -3,7 +3,9 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/common';
+import { ProjectLinks } from '@/components/ProjectLinks';
 import { Button } from '@/components/ui/button';
+import { useAppVersion } from '@/hooks/use-app-version';
 import { diagnostics } from '@/services/diagnostics';
 import { errorText } from '@/services/errors';
 import { useService } from '@/services/ServiceProvider';
@@ -32,8 +34,19 @@ function Reset() {
   );
 }
 
+function About() {
+  const version = useAppVersion();
+  const line = t('about.versionLine', { version });
+  return (
+    <Setting label={t('settings.privacy.about')} note={t('settings.privacy.aboutNote')} group words={[line, t('about.releaseNotes'), t('about.reportBug')]}>
+      {version && <span className="text-sm tabular-nums">{line}</span>}
+      <ProjectLinks version={version} />
+    </Setting>
+  );
+}
+
 const DOCUMENTS = [
-  { path: '/privacy', name: t('about.privacy') },
+  { path: '/privacy', name: t('settings.privacy.policy') },
   { path: '/terms', name: t('settings.privacy.terms') },
   { path: '/licenses', name: t('settings.privacy.licenses') },
 ];
@@ -86,9 +99,7 @@ export function Privacy() {
       </Group>
 
       <Group id="legal" title={t('settings.privacy.legal')}>
-        <Setting label={t('settings.privacy.about')} note={t('settings.privacy.aboutNote')}>
-          <Button onClick={() => void navigate('/about')}>{t('settings.privacy.aboutPrism')}</Button>
-        </Setting>
+        <About />
         <Setting label={t('settings.privacy.documents')} note={t('settings.privacy.disclaimer')} group words={DOCUMENTS.map(d => d.name)}>
           {DOCUMENTS.map(({ path, name }) => <Button key={path} onClick={() => void navigate(path)}>{name}</Button>)}
         </Setting>

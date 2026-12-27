@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
+import { shipped } from "./scripts/shipped.ts";
 
 const isTauri = !!process.env.TAURI_ENV_PLATFORM;
 
@@ -20,6 +21,7 @@ export default defineConfig({
     },
   },
   plugins: [react(), tailwindcss()],
+  define: { SHIPPED: shipped() },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),

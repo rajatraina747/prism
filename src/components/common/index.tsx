@@ -4,8 +4,8 @@ import { useCachedThumb } from '@/lib/thumb-cache';
 import { cn } from '@/lib/utils';
 import { useService } from '@/services/ServiceProvider';
 import { toast } from 'sonner';
-import { ArrowLeft, type LucideIcon } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { type LucideIcon } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogFooter,
   AlertDialogTitle, AlertDialogDescription, AlertDialogAction, AlertDialogCancel,
@@ -81,21 +81,13 @@ export function OutboundLink({
   );
 }
 
-// ── Back to Settings ──
-// About and the legal pages live under Settings. The negative margin keeps the
-// text where it was while the target is 24px tall.
-export function BackToSettings() {
-  const navigate = useNavigate();
-  return (
-    <button
-      type="button"
-      onClick={() => navigate('/settings?section=privacy/legal')}
-      className="flex items-center gap-1.5 -mt-1 py-1 mb-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
-    >
-      <ArrowLeft className="w-3.5 h-3.5" />
-      {t('about.backToSettings')}
-    </button>
-  );
+const LINK = 'text-foreground underline decoration-muted-foreground underline-offset-3 transition-colors hover:decoration-foreground';
+
+/** A link among words, to a page of Prism's (`to`) or one outside it (`href`).
+ * Underlined, as it's nothing but words. */
+export function TextLink({ className, ...link }: { children: React.ReactNode; className?: string; title?: string } & ({ to: string } | { href: string })) {
+  const look = cn(LINK, className);
+  return 'to' in link ? <Link {...link} className={look} /> : <OutboundLink {...link} className={look} />;
 }
 
 // ── Confirm Dialog ──
@@ -138,6 +130,8 @@ interface EmptyStateProps {
   title: string;
   description: string;
   action?: React.ReactNode;
+  /** It's all there is on the page: in the middle of it, and its title. */
+  page?: boolean;
   className?: string;
 }
 
@@ -154,18 +148,17 @@ export function EmptyActions({ play = false }: { play?: boolean }) {
   );
 }
 
-export function EmptyState({ icon: Icon, title, description, action, className }: EmptyStateProps) {
+export function EmptyState({ icon: Icon, title, description, action, page, className }: EmptyStateProps) {
+  const Title = page ? 'h1' : 'h3';
   return (
-    <div className={cn('flex flex-col items-center justify-center py-16 text-center', className)}>
+    <div className={cn('flex flex-col items-center justify-center py-16 text-center', page && 'min-h-full', className)}>
       <Icon className="mb-3 size-6 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
-      <h3 className="text-base font-semibold text-foreground mb-1">{title}</h3>
+      <Title className="text-base font-semibold text-foreground mb-1">{title}</Title>
       <p className="text-sm text-muted-foreground max-w-[340px] text-pretty">{description}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
-
-export { Panel } from './Panel';
 
 // ── Thumbnail with graceful fallback ──
 // Video thumbnails are remote (often expiring CDN) URLs — render a neutral

@@ -34,6 +34,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
     if (this.state.hasError) {
       return (
         <EmptyState
+          page
           icon={AlertCircle}
           title={t('common.errorBoundary.title')}
           description={this.state.error?.message || t('common.errorBoundary.fallback')}

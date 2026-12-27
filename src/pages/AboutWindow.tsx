@@ -1,173 +1,72 @@
-import { useEffect, useState, type ElementType, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import { Bug, Check, ChevronRight, ExternalLink, Heart, Loader2, Sparkles } from 'lucide-react';
+import { TextLink } from '@/components/common';
+import { BusyButton } from '@/components/common/form';
+import { ProjectLinks } from '@/components/ProjectLinks';
+import { Button } from '@/components/ui/button';
+import { useAppVersion } from '@/hooks/use-app-version';
+import { COMPANY_URL } from '@/lib/links';
 import { publicAsset } from '@/lib/public-asset';
+import { cn } from '@/lib/utils';
+import { StaticServiceProvider, useService } from '@/services/ServiceProvider';
 import type { IPrismService } from '@/services/types';
+import { checkForAppUpdate, type UpdateCheck } from '@/stores/app-update';
 import { t } from '@/i18n';
 
-type AboutService = Pick<IPrismService, 'getAppVersion' | 'checkForUpdates' | 'openExternal'>;
 type Destination = 'updates' | 'licenses';
 
-type UpdateState =
-  | { kind: 'idle' }
-  | { kind: 'checking' }
-  | { kind: 'current' }
-  | { kind: 'available'; version?: string }
-  | { kind: 'error'; message: string };
-
-const RELEASES_URL = 'https://github.com/rajatraina747/prism/releases';
-const RAINACORP_URL = 'https://www.rainacorp.co.uk';
-const bugReportUrl = (version: string) =>
-  `https://github.com/rajatraina747/prism/issues/new?template=bug_report.yml&version=${encodeURIComponent(version)}`;
-
-const smallButton =
-  'h-7 px-3 rounded-lg text-xs font-medium bg-secondary text-secondary-foreground hover:bg-secondary/80 transition-colors active:scale-[0.97]';
-
-export function AboutPanel({
-  service,
-  showInMain,
-}: {
-  service: AboutService;
-  showInMain: (destination: Destination) => void;
-}) {
-  const [version, setVersion] = useState<string | null>(null);
-  const [update, setUpdate] = useState<UpdateState>({ kind: 'idle' });
-
-  useEffect(() => {
-    service.getAppVersion().then(setVersion).catch(() => {});
-  }, [service]);
+export function AboutPanel({ showInMain }: { showInMain: (destination: Destination) => void }) {
+  const service = useService();
+  const version = useAppVersion();
+  const [update, setUpdate] = useState<UpdateCheck>({ state: 'idle' });
 
   const check = async () => {
-    setUpdate({ kind: 'checking' });
-    const result = await service.checkForUpdates();
-    if (result.available) setUpdate({ kind: 'available', version: result.version });
-    else if (result.error) setUpdate({ kind: 'error', message: result.error });
-    else setUpdate({ kind: 'current' });
+    setUpdate({ state: 'checking' });
+    setUpdate(await checkForAppUpdate(service));
   };
 
-  const open = (url: string) => {
-    service.openExternal(url).catch(() => {});
-  };
+  const said = update.state === 'checking' ? t('settings.updates.checking')
+    : update.state === 'available' ? t('about.update.availableVersion', { version: update.version })
+    : update.state === 'latest' ? t('settings.updates.latest')
+    : update.state === 'failed' ? t('settings.updates.checkFailed', { error: update.error })
+    : '';
 
   return (
-    <main className="h-screen flex flex-col overflow-hidden select-none bg-background">
+    <main className="flex h-screen flex-col items-center overflow-hidden bg-background px-6 text-center select-none">
       {/* Under the macOS traffic lights: the window has no title bar to drag by. */}
-      <div data-tauri-drag-region className="h-8 shrink-0" />
+      <div data-tauri-drag-region className="h-8 shrink-0 self-stretch" />
 
-      <section className="flex flex-col items-center px-6 text-center">
-        <img src={publicAsset('logo-nobg.webp')} alt="" draggable={false} className="w-36 h-36 object-contain -my-1" />
-        <h1 className="sr-only">{t('common.appName')}</h1>
-        <p className="text-xs text-muted-foreground">{t('about.tagline')}</p>
-        <p className="mt-3 text-sm font-medium text-foreground tabular-nums min-h-5">
-          {version && t('about.versionLine', { version })}
-        </p>
-        <div className="mt-2 h-14 flex flex-col items-center justify-start gap-1.5" aria-live="polite">
-          <UpdateStatus update={update} onCheck={check} onOpenSettings={() => showInMain('updates')} />
-        </div>
-      </section>
+      <img src={publicAsset('logo-nobg.webp')} alt="" draggable={false} className="-my-1 size-36 shrink-0 object-contain" />
+      <h1 className="sr-only">{t('common.appName')}</h1>
+      <p className="text-xs text-muted-foreground">{t('about.tagline')}</p>
 
-      <nav className="mt-auto mx-3 pt-2 border-t border-border/60" aria-label={t('about.more')}>
-        <Row icon={Sparkles} onClick={() => open(RELEASES_URL)} trailing={<ExternalLink className="w-3 h-3" />}>
-          {t('about.releaseNotes')}
-        </Row>
-        <Row icon={Bug} onClick={() => open(bugReportUrl(version ?? ''))} trailing={<ExternalLink className="w-3 h-3" />}>
-          {t('about.reportBug')}
-        </Row>
-        <Row icon={Heart} onClick={() => showInMain('licenses')} trailing={<ChevronRight className="w-3.5 h-3.5" />}>
-          {t('about.credits')}
-        </Row>
-      </nav>
+      <p className="mt-4 min-h-4.5 text-sm font-medium tabular-nums">{version && t('about.versionLine', { version })}</p>
+      <div className="mt-2">
+        {update.state === 'available'
+          ? <Button variant="primary" onClick={() => showInMain('updates')}>{t('about.update.openSettings')}</Button>
+          : <BusyButton busy={update.state === 'checking'} onClick={() => void check()}>{t('settings.updates.check')}</BusyButton>}
+      </div>
+      {/* What it says takes up to two lines, which are always there. */}
+      <p role="status" title={said} className={cn('mt-2 line-clamp-2 min-h-8 text-xs', update.state === 'available' ? 'text-foreground' : 'text-muted-foreground')}>{said}</p>
 
-      <footer className="py-3 text-center text-xs text-muted-foreground">
-        {t('about.by')}{' '}
-        <button
-          onClick={() => open(RAINACORP_URL)}
-          className="text-foreground hover:text-primary transition-colors"
-        >
-          {t('common.companyName')}
-        </button>
-      </footer>
+      <div className="mt-auto flex flex-wrap justify-center gap-2">
+        <ProjectLinks version={version} />
+        <Button onClick={() => showInMain('licenses')}>{t('about.licenses')}</Button>
+      </div>
+      <p className="py-4 text-xs text-muted-foreground">
+        {t('about.by')} <TextLink href={COMPANY_URL}>{t('common.companyName')}</TextLink>
+      </p>
     </main>
-  );
-}
-
-function UpdateStatus({
-  update,
-  onCheck,
-  onOpenSettings,
-}: {
-  update: UpdateState;
-  onCheck: () => void;
-  onOpenSettings: () => void;
-}) {
-  switch (update.kind) {
-    case 'idle':
-      return <button onClick={onCheck} className={smallButton}>{t('about.update.check')}</button>;
-    case 'checking':
-      return (
-        <span className="h-7 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Loader2 className="w-3 h-3 animate-spin" />
-          {t('about.update.checking')}
-        </span>
-      );
-    case 'current':
-      return (
-        <span className="h-7 flex items-center gap-1.5 text-xs text-success">
-          <Check className="w-3.5 h-3.5" />
-          {t('about.update.latest')}
-        </span>
-      );
-    case 'available':
-      return (
-        <>
-          <span className="text-xs text-foreground">
-            {update.version ? t('about.update.availableVersion', { version: update.version }) : t('about.update.available')}
-          </span>
-          <button onClick={onOpenSettings} className={smallButton}>{t('about.update.openSettings')}</button>
-        </>
-      );
-    case 'error':
-      return (
-        <>
-          <span className="text-xs text-muted-foreground" title={update.message}>{t('about.update.failed')}</span>
-          <button onClick={onCheck} className={smallButton}>{t('common.tryAgainLower')}</button>
-        </>
-      );
-  }
-}
-
-function Row({
-  icon: Icon,
-  onClick,
-  trailing,
-  children,
-}: {
-  icon: ElementType;
-  onClick: () => void;
-  trailing: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className="w-full h-9 px-2.5 flex items-center gap-2.5 rounded-lg text-xs font-medium text-foreground hover:bg-secondary/50 transition-colors group"
-    >
-      <Icon className="w-3.5 h-3.5 text-muted-foreground" />
-      <span className="flex-1 text-left">{children}</span>
-      <span className="text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
-        {trailing}
-      </span>
-    </button>
   );
 }
 
 /** The window itself. Deliberately skips the service's `init()`, which loads
  * the app's saved data: this window has neither the need nor the permission. */
 export default function AboutWindow() {
-  const [service, setService] = useState<AboutService | null>(null);
+  const [service, setService] = useState<IPrismService | null>(null);
 
   useEffect(() => {
-    const load = isTauri()
+    const load: Promise<IPrismService> = isTauri()
       ? import('@/services/tauri').then(m => new m.TauriPrismService())
       : import('@/services/mock').then(m => new m.MockPrismService());
     load.then(setService).catch(() => {});
@@ -178,5 +77,5 @@ export default function AboutWindow() {
   const showInMain = (destination: Destination) => {
     if (isTauri()) invoke('about_show_in_main', { destination }).catch(() => {});
   };
-  return <AboutPanel service={service} showInMain={showInMain} />;
+  return <StaticServiceProvider service={service}><AboutPanel showInMain={showInMain} /></StaticServiceProvider>;
 }

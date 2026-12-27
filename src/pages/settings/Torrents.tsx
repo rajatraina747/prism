@@ -199,7 +199,7 @@ export function Torrents() {
         <WatchFolders />
       </Group>
 
-      <Advanced>
+      <Advanced holds="engine">
         <Group id="engine" title={t('settings.torrents.engine')} note={t('settings.torrents.engineNote')}>
           <SwitchSetting
             label={t('settings.torrents.dht')}

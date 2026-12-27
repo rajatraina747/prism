@@ -113,29 +113,12 @@
 @utility page-container {
   /* One content width for every page (2.5): fluid up to 1400px and anchored
      beside the sidebar. Centring it left a gap by the sidebar on wide
-     windows that read as misaligned (2026-11-05). Reading pages (legal,
-     About) narrow it with max-w-*. */
+     windows that read as misaligned (2026-11-05). */
   @apply flex-1 p-6 w-full max-w-[1400px];
-}
-
-@utility page-header {
-  @apply mb-6;
 }
 
 @utility page-title {
   @apply text-xl font-semibold tracking-tight text-foreground;
-}
-
-@utility page-subtitle {
-  @apply text-sm text-muted-foreground mt-1;
-}
-
-@utility panel {
-  @apply glass-strong rounded-xl p-4;
-}
-
-@utility panel-header {
-  @apply text-xs font-medium text-muted-foreground mb-3;
 }
 
 @layer base {
@@ -223,6 +206,9 @@
   ::backdrop,
   ::file-selector-button {
     border-color: hsl(var(--border));
+    /* Also without a ring: `transition-colors` goes for outlines too, and it
+       came in white. */
+    outline-color: hsl(var(--ring));
   }
   /* What Tailwind 4's reset changed. */
   button:not(:disabled),
@@ -251,7 +237,7 @@
   }
   /* Only then: see lib/focus-ring.ts. */
   :root:not([data-keys]) :focus-visible:not(input, textarea, select) {
-    outline: none;
+    outline-style: none;
   }
 
   /* Player window only: mpv renders beneath the webview in the same window,

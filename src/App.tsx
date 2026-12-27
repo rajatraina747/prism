@@ -1,4 +1,5 @@
 import { useState, useCallback, lazy, Suspense } from "react";
+import { MonitorPlay } from "lucide-react";
 import { useService } from "@/services/ServiceProvider";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -8,6 +9,8 @@ import { AppProvider } from "@/stores/AppProvider";
 import { SubscriptionsProvider } from "@/stores/SubscriptionsProvider";
 import { SignInReturn } from "@/components/layout/SignInReturn";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { EmptyState } from "@/components/common";
+import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/layout/AppShell";
 import { SplashScreen } from "@/components/SplashScreen";
 import Downloads from "@/pages/Queue";
@@ -19,10 +22,9 @@ import NotFound from "@/pages/NotFound";
 const Subscriptions = lazy(() => import("@/pages/Subscriptions"));
 const Library = lazy(() => import("@/pages/Library"));
 const Settings = lazy(() => import("@/pages/Settings"));
-const About = lazy(() => import("@/pages/About"));
-const PrivacyPolicy = lazy(() => import("@/pages/PrivacyPolicy"));
-const TermsOfService = lazy(() => import("@/pages/TermsOfService"));
-const OpenSourceLicenses = lazy(() => import("@/pages/OpenSourceLicenses"));
+const PrivacyPolicy = lazy(() => import("@/pages/legal/PrivacyPolicy"));
+const TermsOfService = lazy(() => import("@/pages/legal/TermsOfService"));
+const OpenSourceLicenses = lazy(() => import("@/pages/legal/OpenSourceLicenses"));
 import { publicAsset, routerBasename } from "@/lib/public-asset";
 import { isTauri } from "@tauri-apps/api/core";
 import { t } from "@/i18n";
@@ -66,11 +68,14 @@ function FirstRunSplash() {
  * demo) gets told so instead of an error. */
 function DesktopOnly() {
   return (
-    <main className="flex h-screen w-full flex-col items-center justify-center gap-2 bg-background p-8 text-center">
-      <img src={publicAsset("logo-nobg.webp")} alt="" className="w-12 h-12" />
-      <h1 className="text-sm font-medium text-foreground">{t('player.desktopOnly.title')}</h1>
-      <p className="max-w-[360px] text-xs text-muted-foreground">{t('player.desktopOnly.body')}</p>
-      <a href={publicAsset("")} className="mt-1 text-xs text-primary underline">{t('common.notFound.home')}</a>
+    <main className="h-screen bg-background">
+      <EmptyState
+        page
+        icon={MonitorPlay}
+        title={t('player.desktopOnly.title')}
+        description={t('player.desktopOnly.body')}
+        action={<Button asChild><a href={publicAsset("")}>{t('common.notFound.home')}</a></Button>}
+      />
     </main>
   );
 }
@@ -119,7 +124,8 @@ const App = () => {
                 <Route path="/failed" element={<Navigate to="/library" replace />} />
                 <Route path="/history" element={<Navigate to="/library" replace />} />
                 <Route path="/settings" element={<Settings />} />
-                <Route path="/about" element={<About />} />
+                {/* What was on the About page is in Settings. */}
+                <Route path="/about" element={<Navigate to="/settings?section=privacy/legal" replace />} />
                 <Route path="/privacy" element={<PrivacyPolicy />} />
                 <Route path="/terms" element={<TermsOfService />} />
                 <Route path="/licenses" element={<OpenSourceLicenses />} />

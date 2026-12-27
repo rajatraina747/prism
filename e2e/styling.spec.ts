@@ -39,6 +39,9 @@ test('a ring shows where the keyboard is, and not what was clicked', async ({ pa
   await page.keyboard.press('Shift+Tab');
   await expect(add).toBeFocused();
   expect(await ring(add)).toBe('solid');
+  // In its own colour at once. What had another without a ring faded from it.
+  const without = page.getByRole('link', { name: 'Library' });
+  await expect.poll(() => css(add, 'outline-color')).toBe(await css(without, 'outline-color'));
 });
 
 test('a dialog that opens by itself shows no ring until the keyboard is used', async ({ page }) => {

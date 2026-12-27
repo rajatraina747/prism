@@ -84,9 +84,9 @@ impl TorrentSource {
 /// run, so most of these apply on the next launch.
 #[derive(Clone, Default)]
 pub struct SessionConfig {
-    /// socks5(h):// proxy for outgoing peer connections. librqbit proxies
-    /// peers only — DHT, trackers and the .torrent/blocklist fetches go
-    /// direct — which the Settings copy states explicitly.
+    /// socks5(h):// proxy for peers, http trackers and a .torrent fetched by
+    /// its address. librqbit reaches UDP trackers and the blocklist directly,
+    /// which Settings and the privacy policy say.
     pub socks_proxy: Option<String>,
     pub blocklist_url: Option<String>,
     /// Open a router port via UPnP for inbound peers.

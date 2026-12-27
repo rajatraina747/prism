@@ -40,7 +40,7 @@
     "checkNow": "Check now",
     "version": "Prism {{version}}",
     "checking": "Checking…",
-    "latest": "You are on the latest version",
+    "latest": "You're on the latest version",
     "checkFailed": "Couldn't check for updates: {{error}}",
     "install": "Install update",
     "downloading": "Downloading the update: {{progress}}",
@@ -290,7 +290,7 @@
   "network": {
     "connection": "Connection",
     "proxy": "Proxy",
-    "proxyNote": "Video and direct downloads, feeds and update checks go fully through it — use socks5h:// so DNS does too. Torrents send only peer connections through a socks5 proxy (DHT and trackers stay direct), and UPnP is switched off. Thumbnails are fetched through it too, and kept on this machine. Empty = direct",
+    "proxyNote": "Downloads, feeds, thumbnails and update checks go fully through it; use socks5h:// so DNS does too. Torrents use only a socks5 proxy, for peers and web trackers: UDP trackers and a blocklist stay direct, and DHT, uTP and UPnP are off. Empty = direct",
     "ipv4": "Use IPv4 only",
     "ipv4Note": "For video downloads and link lookups. On by default",
     "browser": "Identify as a browser",
@@ -323,13 +323,13 @@
     "resetYes": "Reset everything",
     "resetDone": "Settings reset to defaults",
     "legal": "About & legal",
-    "about": "About",
-    "aboutPrism": "About Prism",
-    "aboutNote": "Version, credits and links",
+    "about": "About Prism",
+    "aboutNote": "Both open on GitHub",
     "documents": "Legal",
     "disclaimer": "Prism is a general-purpose video download utility. Users are responsible for ensuring they have the right to download any content. Do not use Prism to circumvent DRM or access restrictions.",
-    "terms": "Terms of Service",
-    "licenses": "Open Source Licenses"
+    "policy": "Privacy policy",
+    "terms": "Terms of service",
+    "licenses": "Open source licenses"
   },
   "help": {
     "cookies": {

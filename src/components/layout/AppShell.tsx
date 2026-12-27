@@ -25,6 +25,7 @@ import {
   PlayCircle,
 } from 'lucide-react';
 import { publicAsset } from "@/lib/public-asset";
+import { COMPANY_URL } from '@/lib/links';
 import { playAFile } from '@/lib/play';
 import { t } from '@/i18n';
 
@@ -35,7 +36,7 @@ const NAV_ITEMS = [
 ] as const;
 
 /** Pages reached from Settings, which keep Settings lit in the sidebar. */
-const UNDER_SETTINGS = ['/about', '/privacy', '/terms', '/licenses'];
+const UNDER_SETTINGS = ['/privacy', '/terms', '/licenses'];
 
 /** One place to go. Below 1000px only its icon shows. */
 function NavItem({ path, icon: Icon, label, current, children }: {
@@ -142,7 +143,7 @@ function SidebarNav({ onAdd }: { onAdd: () => void }) {
 
       <div className="px-3 pb-3 max-[999px]:px-2">
         <OutboundLink
-          href="https://www.rainacorp.co.uk"
+          href={COMPANY_URL}
           title={t('shell.companyLink')}
           className="flex flex-col items-center gap-1 py-2 mb-2 rounded-md text-muted-foreground hover:text-foreground transition-colors group"
         >
