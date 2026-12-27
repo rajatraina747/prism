@@ -29,8 +29,8 @@
     "brave": "Brave"
   },
   "notFound": {
-    "code": "404",
-    "title": "Oops! Page not found",
+    "title": "This page doesn't exist",
+    "nothingAt": "There's nothing at {{path}}",
     "home": "Back to Downloads"
   },
   "failure": {
@@ -83,7 +83,6 @@
     "failed": "Failed",
     "canceled": "Cancelled"
   },
-  "tryAgainLower": "Try again",
   "done": "Done",
   "undo": "Undo",
   "trash": {

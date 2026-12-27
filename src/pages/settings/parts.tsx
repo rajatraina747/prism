@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronDown } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { Field, fieldIds, Fields, NumberField, TextField, type FieldProps } from '@/components/common/form';
 import { bringIntoView } from '@/components/common/motion';
 import { PickMenu, Segments } from '@/components/common/page';
@@ -110,20 +111,29 @@ export function TextSetting({ label, help, note, words, className, ...box }: Nam
   );
 }
 
-/** Settings most people never need. Search looks at them all the same. */
-export function Advanced({ children }: { children: React.ReactNode }) {
-  const [open, setOpen] = React.useState(false);
+/** Settings most people never need. Search looks at them all the same, and a
+ * link to the group they're in (`holds`) opens them. */
+export function Advanced({ holds, children }: { holds: string; children: React.ReactNode }) {
+  const { key, search } = useLocation();
+  const asked = new URLSearchParams(search).get('section')?.split('/')[1] === holds;
+  // What opened them. The page itself goes to what a link asked for.
+  const [open, setOpen] = React.useState<'link' | 'button' | null>(asked ? 'link' : null);
+  const [arrived, setArrived] = React.useState(key);
+  if (arrived !== key) {
+    setArrived(key);
+    if (asked) setOpen(open ?? 'link');
+  }
   const { query } = React.useContext(Looking);
   const id = React.useId();
   if (query.trim()) return children;
   return (
     <>
       <div>
-        <Button aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(o => !o)}>
+        <Button aria-expanded={!!open} aria-controls={open ? id : undefined} onClick={() => setOpen(open ? null : 'button')}>
           {t(open ? 'settings.advanced.hide' : 'settings.advanced.show')} <ChevronDown className={cn('transition-transform', open && 'rotate-180')} />
         </Button>
       </div>
-      {open && <div id={id} ref={bringIntoView} className="scroll-mt-14 scroll-mb-8">{children}</div>}
+      {open && <div id={id} ref={open === 'button' ? bringIntoView : undefined} className="scroll-mt-14 scroll-mb-8">{children}</div>}
     </>
   );
 }

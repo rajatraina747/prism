@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { CommitInput, EmptyState, Panel } from '../common';
+import { CommitInput, EmptyState } from '../common';
 import { AlertCircle } from 'lucide-react';
 
 describe('EmptyState', () => {
@@ -13,24 +13,6 @@ describe('EmptyState', () => {
   it('renders optional action', () => {
     render(<EmptyState icon={AlertCircle} title="Empty" description="desc" action={<button>Do it</button>} />);
     expect(screen.getByText('Do it')).toBeTruthy();
-  });
-});
-
-describe('Panel', () => {
-  it('renders children', () => {
-    render(<Panel>Hello World</Panel>);
-    expect(screen.getByText('Hello World')).toBeTruthy();
-  });
-
-  it('renders title when provided', () => {
-    render(<Panel title="My Panel">Content</Panel>);
-    expect(screen.getByText('My Panel')).toBeTruthy();
-    expect(screen.getByText('Content')).toBeTruthy();
-  });
-
-  it('renders action when provided', () => {
-    render(<Panel title="Panel" action={<button>Act</button>}>Body</Panel>);
-    expect(screen.getByText('Act')).toBeTruthy();
   });
 });
 

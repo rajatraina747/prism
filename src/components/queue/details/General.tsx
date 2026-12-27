@@ -2,7 +2,7 @@ import React from 'react';
 import { FolderOpen } from 'lucide-react';
 import { toast } from 'sonner';
 import { ChecksumField, ClipFields, FinishField, LimitField, StartField } from '@/components/add/fields';
-import { OutboundLink } from '@/components/common';
+import { TextLink } from '@/components/common';
 import { Field, Fields } from '@/components/common/form';
 import { PickMenu } from '@/components/common/page';
 import { Toggles } from '@/components/common/pick';
@@ -116,7 +116,7 @@ function About({ item, engine }: { item: DownloadItem; engine: TorrentDetails | 
           {/* A file's own address would only download it again. */}
           {kind === 'direct'
             ? <span className="truncate" title={url}>{shortUrl(url)}</span>
-            : <OutboundLink href={url} title={url} className="truncate text-primary hover:underline">{shortUrl(url)}</OutboundLink>}
+            : <TextLink href={url} title={url} className="truncate">{shortUrl(url)}</TextLink>}
         </Fact>
       )}
       <Line name={t('details.format')}>

@@ -236,18 +236,19 @@ scripts/            # Bundled-binary pins, media toolchain, extension build, scr
 
 Prism's source code is [MIT](LICENSE) — Copyright 2025-2026 RainaCorp.
 
-The **release builds** also contain third-party software under its own licenses: yt-dlp (Unlicense),
-Deno (MIT), librqbit (Apache-2.0), and the embedded player's libraries. Both desktop builds use an
-**LGPL** mpv and FFmpeg — macOS from the toolchain Prism builds itself from pinned sources
-(`scripts/build-media-macos.sh`, `scripts/toolchain.lock`), Windows from zhongfly's LGPL build — so
-no GPL codec (x264, x265, Rubber Band) is linked into either. The build refuses to publish if one
-appears.
+The **release builds** also contain third-party software under its own licenses: yt-dlp (its release
+builds are GPL-3.0-or-later as a whole), Deno (MIT), librqbit (Apache-2.0), and the embedded player's
+libraries. Both desktop builds use an **LGPL** mpv and FFmpeg — macOS from the toolchain Prism builds
+itself from pinned sources (`scripts/build-media-macos.sh`, `scripts/toolchain.lock`), Windows from
+zhongfly's LGPL build — so no GPL codec (x264, x265, Rubber Band) is linked into either. The build
+refuses to publish if one appears.
 
 As the LGPL requires, the corresponding source for the macOS libraries is published beside the
 binaries on the `media-toolchain-*` release pinned in `scripts/sidecars.lock`: every upstream
-tarball byte for byte, together with the script that patches and builds them. License texts ship
-inside the app (`resources/lib/licenses`, with `VERSIONS.txt`), and the full list is under
-Settings → Privacy & advanced → About & legal → Open Source Licenses.
+tarball byte for byte, together with the script that patches and builds them. Their license texts
+ship inside the Mac app, in `Contents/Resources/lib/licenses`. What Prism is built with is listed
+under Settings → Privacy & advanced → About & legal → Open source licenses, with the version and
+license of each.
 
 ---
 

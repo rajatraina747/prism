@@ -59,7 +59,7 @@ test('a card names the rest of its actions under More, without selecting the car
 
 test('close and back buttons are at least 24px', async ({ page }) => {
   await seed(page);
-  for (const path of ['/about', '/licenses', '/privacy', '/terms']) {
+  for (const path of ['/licenses', '/privacy', '/terms']) {
     await page.goto(path);
     const box = await page.getByRole('button', { name: 'Back to Settings' }).boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(24);

@@ -39,7 +39,7 @@ const TORRENT = { id: 't1', kind: 'torrent', metadata: { title: 'Night Shift (20
 // Not started yet, so it can be given everything there is to give.
 const HELD = { ...TORRENT, kind: undefined, id: 'h1', status: 'ready', progress: 0, downloadedBytes: 0, metadata: { ...TORRENT.metadata, title: 'Held (1080p BluRay)', duration: 600, source: { ...TORRENT.metadata.source, url: 'https://youtube.com/watch?v=held' } } };
 
-const ROUTES = ['/', '/subscriptions', '/library', '/settings', '/about'];
+const ROUTES = ['/', '/subscriptions', '/library', '/settings', '/about-window', '/player', '/nowhere'];
 
 test('pseudo-locale: no hard-coded English on the main screens', async ({ page }) => {
   await page.addInitScript(() => {

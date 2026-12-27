@@ -36,7 +36,7 @@ async function createService(): Promise<IPrismService> {
 }
 
 /** Provide an already-constructed service synchronously — no async init, no
- * loading splash. For component tests that render service consumers. */
+ * loading splash. For the About window, and component tests. */
 export function StaticServiceProvider({ service, children }: { service: IPrismService; children: ReactNode }) {
   return <ServiceContext.Provider value={service}>{children}</ServiceContext.Provider>;
 }

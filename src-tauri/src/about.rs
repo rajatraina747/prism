@@ -8,8 +8,8 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub(crate) const ABOUT_LABEL: &str = "about";
 
-const WIDTH: f64 = 340.0;
-const HEIGHT: f64 = 440.0;
+const WIDTH: f64 = 360.0;
+const HEIGHT: f64 = 420.0;
 
 /// Open the window, or bring it forward if it's already open.
 pub(crate) fn open(app: &AppHandle) {

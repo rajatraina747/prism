@@ -38,15 +38,12 @@ test.describe('Navigation', () => {
     await expect(page.locator('h1')).toContainText('Settings');
   });
 
-  test('reaches About from Settings', async ({ page }) => {
-    await page.goto('/settings?section=privacy');
-    await page.getByRole('button', { name: 'About Prism' }).click();
-    await expect(page.locator('h1')).toContainText('Prism');
-  });
-
-  test('shows 404 for unknown routes', async ({ page }) => {
+  test('says so when there is no such page, and leads back', async ({ page }) => {
     await page.goto('/nonexistent');
-    await expect(page.locator('body')).toContainText('404');
+    await expect(page.locator('h1')).toHaveText("This page doesn't exist");
+    await expect(page.getByText("There's nothing at /nonexistent")).toBeVisible();
+    await page.getByRole('button', { name: 'Back to Downloads' }).click();
+    await expect(page.locator('h1')).toHaveText('Downloads');
   });
 
   test('sidebar shows active state for current route', async ({ page }) => {

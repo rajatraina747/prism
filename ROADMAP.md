@@ -41,10 +41,9 @@ Open work only. What's finished is in git, in each release's notes and under
 ### The redesign
 
 Downloads and the details of each, the Library, Subscriptions, Settings, the
-sidebar, and every window that adds, converts or edits something follow the
-[design language](#design-language). Still to do, one at a time:
+sidebar, the About window, the legal pages, and every window that adds, converts
+or edits something follow the [design language](#design-language). Still to do:
 
-- [ ] **About, the About window and the legal pages.**
 - [ ] **The first launch:** the setup card, and the splash with its made-up
   progress bar.
 
@@ -83,6 +82,9 @@ sidebar, and every window that adds, converts or edits something follow the
   VoiceOver don't find them. As a `grid` of `row`s every version would.
 - [ ] The free-space warning doesn't cover the disk "Move completed" sends
   files to.
+- [ ] License texts that should come with the app and don't: on Windows and Linux
+  those of mpv, FFmpeg and their libraries, and everywhere those of the Rust and
+  JavaScript libraries. The licenses page names them all and links to them.
 - [ ] The About window hasn't been tried on Windows or Linux, which can't be
   run from this Mac (added in 2.6.4).
 
@@ -308,6 +310,11 @@ Why things are the way they are, where the code alone doesn't say.
   what the real SDK would send.
 - The theme lives in `src/index.css`; there is no `tailwind.config.ts`.
   Tailwind 4 needs Safari 16.4, hence macOS 13.3.
+- The licenses page takes its versions from the lock files when Prism is built
+  (`scripts/shipped.ts`), and a test fails when something ships that it doesn't
+  name. Kept by hand, it fell behind and left some out.
+- The policy is also at rainacorp.co.uk/prism/privacy, which the extension
+  stores link to. A change here has to be made there too.
 - Keep the web demo's mock service out of `services/index.ts`: re-exporting it
   there loads it in the desktop app.
 
@@ -335,6 +342,9 @@ and under [Next up](#next-up).
 - **Colour means something.** Green is the main action, progress, and what's
   selected or open; amber needs you; red failed, or can't be undone. Everything
   else is grey, so pictures are the only other colour.
+- **A link among words is underlined.** Its colour is that of the words, as
+  green is for other things. A button that leads out of Prism looks like any
+  other button.
 - **Words before icons.** An icon by itself is for what's used all the time, and
   has a tooltip. Menus are words. No icon sits in a tinted tile.
 - **Nothing shifts.** Opening or selecting something, a longer number or a
@@ -397,7 +407,7 @@ nothing moves for decoration, and Reduce motion turns it all off.
 
 | For | Use |
 |---|---|
-| The top of a page | `PageHeader`, `FilterTabs`, `Segments`, `SearchField`, `PickMenu` (`common/page.tsx`) |
+| The top of a page | `PageHeader` (with `back` on a page behind another), `FilterTabs`, `Segments`, `SearchField`, `PickMenu` (`common/page.tsx`) |
 | A list | `ListRow`, `Cover`, `Controls`, `IconButton`, `Bar`, `Facts`, `MoreMenu`, `RightClickMenu`, `SelectionBar` (`common/list.tsx`) |
 | Rows that move | `Moving`, with `data-moves` on each (`common/motion.tsx`) |
 | Many rows with controls | `useOneStop` (`hooks/use-one-stop.ts`): one stop for Tab, and the arrows go through them |
@@ -410,7 +420,9 @@ nothing moves for decoration, and Reduce motion turns it all off.
 | A setting | A `Group` of `SwitchSetting`, `ChoiceSetting`, `NumberSetting`, `TextSetting`, or `Setting` for anything else (`pages/settings/parts.tsx`). Search finds it by its name, note and options; `words` adds what it brings |
 | A button, a switch | `Button`: one `primary` per view, `quiet` only on a strip, in a field or in a bar. `Switch` |
 | A question, an undo | `ConfirmDialog`, `offerUndo` (`lib/offer-undo.ts`) |
-| Nothing to show | `EmptyState` |
+| Nothing to show, or no such page | `EmptyState` |
+| A link among words | `TextLink` (`common/index.tsx`) |
+| A page to read | `LegalPage`, with a `Part` for each subject (`pages/legal/parts.tsx`). `SettingLink` names a setting by the way to it, and lands on it |
 
 **Redoing a page.** One at a time, and Rajat approves each before the next:
 
@@ -480,7 +492,8 @@ nothing moves for decoration, and Reduce motion turns it all off.
   `t('…')` key exists; a Rust test that every `"native.…"` key exists; and an
   e2e sweep under the pseudo-locale (`localStorage.prism_locale = "pseudo"`,
   dev only).
-- The legal pages stay English: a translated policy is a legal text of its own.
+- The legal pages (`src/pages/legal`) stay English: a translated policy is a
+  legal text of its own.
 - To add a language: copy `src/locales/en` to `src/locales/<code>`, load it in
   `src/i18n.ts` and `src-tauri/src/i18n.rs`, and add a picker.
 

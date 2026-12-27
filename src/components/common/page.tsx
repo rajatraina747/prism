@@ -12,9 +12,16 @@ import { locale, t } from '@/i18n';
 
 /** The page's name, what's going on beside it, and what you can do about the
  * whole page at the end. All on one line, so nothing moves as the note changes. */
-export function PageHeader({ title, note, children }: { title: string; note?: React.ReactNode; children?: React.ReactNode }) {
+export function PageHeader({ title, note, back, children }: {
+  title: string;
+  note?: React.ReactNode;
+  /** The way back, for a page that another one leads to. */
+  back?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
   return (
     <header className="mb-4 flex min-h-7 items-baseline gap-3">
+      {back && <div className="shrink-0 self-center">{back}</div>}
       <h1 className="page-title shrink-0">{title}</h1>
       {note && <p className="min-w-0 truncate text-sm text-muted-foreground tabular-nums">{note}</p>}
       {children && <div className="ml-auto flex shrink-0 items-center gap-2 self-center">{children}</div>}
