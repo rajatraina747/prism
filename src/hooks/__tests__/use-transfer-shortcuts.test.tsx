@@ -44,6 +44,21 @@ describe('useTransferShortcuts', () => {
     expect(h.removeSelected).not.toHaveBeenCalled();
   });
 
+  // Escape in a menu closed it, and then cleared the selection too.
+  it('leaves Escape to the menu or dialog it closes', () => {
+    const h = handlers();
+    renderHook(() => useTransferShortcuts(h));
+    for (const role of ['menu', 'dialog', 'alertdialog']) {
+      document.body.innerHTML = `<div role="${role}" data-state="open"><button></button></div>`;
+      const overlay = document.body.firstElementChild!;
+      overlay.addEventListener('keydown', () => { overlay.setAttribute('data-state', 'closed'); });
+      press('Escape', overlay.firstElementChild!);
+    }
+    expect(h.clearSelection).not.toHaveBeenCalled();
+    press('Escape');
+    expect(h.clearSelection).toHaveBeenCalledOnce();
+  });
+
   it('does nothing behind an open confirmation', () => {
     const h = handlers();
     renderHook(() => useTransferShortcuts(h));

@@ -352,7 +352,8 @@ and under [Next up](#next-up).
 - **What leads somewhere lands on it.** A link to a setting opens
   `/settings?section=<tab>/<group>`, not the tab it's somewhere in.
 - **The keyboard gets a ring and tooltips; a click gets neither**
-  (`lib/focus-ring.ts`). A dialog hands the focus back to what opened it.
+  (`lib/focus-ring.ts`). A dialog hands the focus back to what opened it, and
+  Escape closes only what's on top: a menu, not the dialog or the page under it.
 - **Empty pages** offer the action as a button ("Add a link", "Play a file").
 - **Destructive actions:** an undo toast when it can be undone, a question first
   only when it can't.

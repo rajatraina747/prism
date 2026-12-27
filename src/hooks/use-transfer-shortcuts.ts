@@ -29,8 +29,12 @@ function isControl(target: EventTarget | null): boolean {
 }
 
 /** An open modal or menu: the page behind it must not react to keys. */
-const OPEN_OVERLAY =
-  '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"]';
+const OVERLAYS = ['dialog', 'alertdialog', 'menu'].map(role => `[role="${role}"]`);
+const OPEN_OVERLAY = OVERLAYS.map(overlay => `${overlay}[data-state="open"]`).join();
+
+/** Pressed in one of those. Escape has closed it by the time it gets here, and
+ * went on to clear the selection as well. */
+const inOverlay = (target: EventTarget | null) => target instanceof Element && target.closest(OVERLAYS.join()) !== null;
 
 /**
  * Keyboard shortcuts for the Transfers page. Inactive while an input has
@@ -49,7 +53,7 @@ export function useTransferShortcuts(handlers: TransferShortcutHandlers, enabled
   useEffect(() => {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
-      if (inEditable(e.target)) return;
+      if (inEditable(e.target) || inOverlay(e.target)) return;
       // Radix confirmations are role="alertdialog": missing it here, Enter in
       // "Remove and delete files" toggled the panel behind the dialog and
       // Space paused the selection (REVIEW 2026-09-28 D-7).
