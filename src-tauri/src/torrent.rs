@@ -339,7 +339,7 @@ async fn ensure_session(
     }
     // The saved queue (store.rs), read once at engine start to drop persisted
     // torrents no queue item refers to any more. None (the database couldn't
-    // be read) drops nothing.
+    // be read) drops nothing. The rest come back paused (`prepare_persisted`).
     //
     // The user's own files (own_files.rs) are dropped whatever the queue says:
     // restored, they would get librqbit's ordinary storage, which writes. Their
@@ -350,7 +350,7 @@ async fn ensure_session(
         let own: HashSet<String> = own.into_iter().map(|(hash, _)| hash).collect();
         let queue = saved_queue.as_deref().map(queue_torrents);
         let wants = |hash: &str, folder: &Path| !own.contains(hash) && queue.as_ref().is_none_or(|q| q.wants(hash, folder));
-        let dropped = prune_persisted(dir, &wants)?;
+        let dropped = prepare_persisted(dir, &wants)?;
         if !dropped.is_empty() {
             log::info!(
                 "torrent session: dropped {} torrent(s) no queue item wants: {}",
@@ -521,15 +521,12 @@ fn listen_attempts(port: u16) -> [(std::net::SocketAddr, bool); 4] {
     ]
 }
 
-/// Pause every torrent librqbit restored from its persisted session.
+/// Pause every torrent librqbit restored running.
 ///
-/// librqbit re-adds each persisted torrent at startup and starts it at once.
-/// A torrent that finished before 2.0.1 was never removed from the session, so
-/// it seeded invisibly on every launch (REVIEW 2026-09-23 B-2). Those no queue
-/// item refers to are dropped before the session loads (`prune_persisted`);
-/// what is left belongs to a queue item that may not start yet (queued behind
-/// others, or paused). `add_or_adopt` unpauses each one its item adopts, so a
-/// relaunch still resumes without re-hashing; until then it uses no network.
+/// `prepare_persisted` has them come back paused; this is for a saved session
+/// it couldn't rewrite. A restored torrent belongs to a queue item that may not
+/// start yet (queued behind others, or paused), and one that finished before
+/// 2.0.1 seeded invisibly on every launch (REVIEW 2026-09-23 B-2).
 async fn pause_restored(session: &Arc<Session>) {
     let restored: Vec<ManagedTorrentHandle> = session.with_torrents(|torrents| {
         torrents
@@ -612,16 +609,20 @@ fn source_info_hash(url: &str) -> Option<String> {
     crate::torrent_identity(&std::fs::read(&path).ok()?).map(|(hash, _)| hash)
 }
 
-/// Drop the torrents no queue item wants from librqbit's persisted session
-/// before the session loads it, and return their info hashes.
+/// Make librqbit's persisted session ready to load: drop the torrents no queue
+/// item wants, and mark the rest paused. Returns the dropped info hashes.
 ///
-/// Pausing them after the load wasn't enough: librqbit re-creates a
-/// restored torrent's files as it adds it, so a torrent removed from the
-/// Library brought back a folder of empty files on every launch. Only the
-/// session entry and librqbit's own `<hash>.torrent`/`<hash>.bitv` go; data
-/// on disk is never touched. An entry this can't read is left alone. Fails
+/// Doing either after the load is too late. librqbit re-creates a restored
+/// torrent's files as it adds it, so a torrent removed from the Library brought
+/// back a folder of empty files on every launch. And it starts what it adds,
+/// where a pause can be lost (`unpause`): a torrent ran before its turn, or
+/// failed when that came. `add_or_adopt` starts each one its item adopts, so a
+/// relaunch resumes without re-hashing; until then it uses no network.
+///
+/// Only the session entry and librqbit's own `<hash>.torrent`/`<hash>.bitv` go;
+/// data on disk is never touched. An entry this can't read is left alone. Fails
 /// only if an unwanted entry could be neither dropped nor the session cleared.
-fn prune_persisted(dir: &Path, wants: &dyn Fn(&str, &Path) -> bool) -> std::io::Result<Vec<String>> {
+fn prepare_persisted(dir: &Path, wants: &dyn Fn(&str, &Path) -> bool) -> std::io::Result<Vec<String>> {
     let db = dir.join("session.json");
     let Some(mut root) = std::fs::read_to_string(&db)
         .ok()
@@ -647,7 +648,11 @@ fn prune_persisted(dir: &Path, wants: &dyn Fn(&str, &Path) -> bool) -> std::io::
         .filter_map(|t| t["info_hash"].as_str())
         .map(|h| h.to_ascii_lowercase())
         .collect();
-    if !dropped.is_empty() {
+    let mut started = false;
+    for entry in torrents.values_mut().filter_map(|t| t.as_object_mut()) {
+        started |= entry.insert("is_paused".into(), true.into()) != Some(true.into());
+    }
+    if started || !dropped.is_empty() {
         let tmp = dir.join("session.json.tmp");
         let written = serde_json::to_vec(&root)
             .ok()
@@ -655,10 +660,14 @@ fn prune_persisted(dir: &Path, wants: &dyn Fn(&str, &Path) -> bool) -> std::io::
             .and_then(|_| std::fs::rename(&tmp, &db).ok());
         if written.is_none() {
             let _ = std::fs::remove_file(&tmp);
-            // Without it every torrent is checked again, which only takes time.
-            log::warn!("torrent session: could not rewrite {}; starting afresh", db.display());
-            std::fs::remove_file(&db)?;
-            return Ok(dropped);
+            log::warn!("torrent session: could not rewrite {}", db.display());
+            // Pausing can wait (`pause_restored`); an unwanted torrent must not
+            // load. Without the session every torrent is checked again, which
+            // only takes time.
+            if !dropped.is_empty() {
+                std::fs::remove_file(&db)?;
+                return Ok(dropped);
+            }
         }
     }
     // Metainfo and have-pieces files of anything no longer in the session:
@@ -1091,6 +1100,7 @@ impl TorrentManager {
                 // work through the live handle) but emits nothing — the
                 // frontend already renders it as paused.
                 if handle.is_paused() {
+                    repeat_lost_pause(&session, &active, &id, &handle).await;
                     seed_clock.tick(Instant::now(), false);
                     tokio::time::sleep(Duration::from_secs(1)).await;
                     continue;
@@ -1328,7 +1338,7 @@ impl TorrentManager {
     pub async fn resume_torrent(&self, id: &str) -> Result<(), String> {
         let handle = self.handle_of(id).await?;
         let session = self.session().await.ok_or("Torrent engine is not running")?;
-        session.unpause(&handle).await.map_err(|e| e.to_string())
+        unpause(&session, &handle).await
     }
 
     /// "Update tracker": ask the poll loop to re-announce on its next tick.
@@ -1885,7 +1895,7 @@ async fn add_or_adopt(
                         let _ = session.update_only_files(&h, &set).await;
                     }
                     if h.is_paused() {
-                        session.unpause(&h).await.map_err(|e| e.to_string())?;
+                        unpause(session, &h).await?;
                         start_after_restore_check(session, &h);
                     }
                     return Ok((h, effective));
@@ -1908,25 +1918,51 @@ fn same_dir(a: &std::path::Path, b: &str) -> bool {
     canon(a) == canon(std::path::Path::new(b))
 }
 
-/// How long an adopted torrent's restore check may take before we stop
-/// waiting to start it (a large torrent re-hashing on a slow disk).
-const RESTORE_CHECK_WAIT: Duration = Duration::from_secs(30 * 60);
+/// Start a paused torrent, or one that is only marked as paused.
+///
+/// librqbit loses a pause that lands while it checks a torrent's files: the
+/// quick check of one it has seen before never looks for it, and a full check
+/// may be just ending. The torrent runs on, marked as paused, and refuses to be
+/// started ("torrent is already live"). Running is all that's asked for here.
+async fn unpause(session: &Arc<Session>, h: &ManagedTorrentHandle) -> Result<(), String> {
+    match session.unpause(h).await {
+        Err(e) if !matches!(h.stats().state, TorrentStatsState::Live) => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+
+/// Pause again a torrent whose pause got lost (`unpause`): it would download
+/// and share with its row saying it's paused.
+async fn repeat_lost_pause(
+    session: &Arc<Session>,
+    active: &Arc<Mutex<HashMap<String, ActiveTorrent>>>,
+    id: &str,
+    h: &ManagedTorrentHandle,
+) {
+    if h.is_paused() && matches!(h.stats().state, TorrentStatsState::Live) {
+        log::info!("torrent {id}: its pause was lost in a file check; pausing it again");
+        fold_uploaded(active, id, h).await;
+        let _ = session.pause(h).await;
+    }
+}
 
 /// Make sure an adopted torrent actually starts once its restore check ends.
 ///
-/// librqbit 9 restores a persisted torrent paused and starts its check with
-/// `start_paused = true`. An `unpause` that lands while that check runs only
+/// A torrent restored paused has its check started with `start_paused = true`
+/// (librqbit 9). An `unpause` that lands while that check runs only
 /// clears the paused flag (`try_start_check` is already taken), and when the
 /// check finishes it parks the torrent in Paused anyway — with the flag
 /// saying it isn't. So after "Restart engine" (and on a relaunch) a resumed
 /// torrent sat at 0 peers until someone paused and resumed it by hand
 /// (Windows test run 2026-09-26, D13). Flag clear + state Paused is exactly
 /// that case: a user's pause sets the flag, so it is never overridden here.
+/// However long the check takes: a big torrent on a slow disk can need hours.
 fn start_after_restore_check(session: &Arc<Session>, h: &ManagedTorrentHandle) {
     let (session, h) = (session.clone(), h.clone());
     tauri::async_runtime::spawn(async move {
-        if tokio::time::timeout(RESTORE_CHECK_WAIT, h.wait_until_initialized()).await.is_err() {
-            return;
+        tokio::select! {
+            _ = h.wait_until_initialized() => {}
+            _ = session.cancellation_token().cancelled() => return,
         }
         if !h.is_paused() && matches!(h.stats().state, TorrentStatsState::Paused) {
             log::info!("torrent {}: came out of its restore check paused; starting it", h.info_hash().as_string());
@@ -2834,6 +2870,7 @@ mod tests {
                 listen: None,
                 disable_local_service_discovery: true,
                 persistence: Some(SessionPersistenceConfig::Json { folder: Some(dir.join("session")) }),
+                fastresume: true,
                 ..Default::default()
             },
         )
@@ -3060,6 +3097,130 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    fn params_for(bytes: Vec<u8>, dir: &Path) -> AddParams {
+        AddParams {
+            source: TorrentSource::Bytes { key: "k".into(), bytes, trackers: vec![] },
+            output_dir: dir.join("dl").to_string_lossy().into_owned(),
+            only_files: None,
+            download_limit: None,
+            peer_limit: None,
+            cache_dir: None,
+            fallback_name: "fallback".into(),
+            claims_file: None,
+            users_files: None,
+            lsd: false,
+        }
+    }
+
+    async fn is_live_soon(h: &ManagedTorrentHandle) -> bool {
+        for _ in 0..50 {
+            if matches!(h.stats().state, TorrentStatsState::Live) {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        false
+    }
+
+    // Regression: a restored torrent ran before its turn, or failed when that
+    // came ("torrent is already live"), when the pause that was to hold it
+    // back got lost in its file check.
+    #[tokio::test]
+    async fn a_restored_torrent_waits_for_its_item() {
+        let dir = std::env::temp_dir().join(format!("prism-restored-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("dl")).unwrap();
+        let params = params_for(single_file_torrent("later.bin"), &dir);
+        let (active, resolved) = (Arc::default(), Arc::default());
+        let first = offline_session(&dir).await;
+        let (h, _) = add_or_adopt(&first, &active, &resolved, &params).await.expect("add");
+        assert!(is_live_soon(&h).await, "precondition: running when Prism quits");
+        first.stop().await;
+        drop((first, h));
+
+        // Once left alone until its check is over, once adopted before that.
+        for wait in [true, false] {
+            assert!(prepare_persisted(&dir.join("session"), &|_, _| true).unwrap().is_empty());
+            let session = offline_session(&dir).await;
+            let restored = session.with_torrents(|t| t.map(|(_, h)| h.clone()).next()).expect("restored");
+            assert!(restored.is_paused(), "started by itself");
+            if wait {
+                restored.wait_until_initialized().await.unwrap();
+                assert!(matches!(restored.stats().state, TorrentStatsState::Paused), "ran before its turn");
+            }
+            let (h, _) = add_or_adopt(&session, &active, &resolved, &params).await.expect("adopt");
+            assert!(is_live_soon(&h).await, "its turn came and it didn't start");
+            assert!(!h.is_paused());
+            session.stop().await;
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn a_pause_lost_in_a_file_check_is_put_right() {
+        let dir = std::env::temp_dir().join(format!("prism-lost-pause-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("dl")).unwrap();
+        let session = offline_session(&dir).await;
+        let lost_pause = async |name: &str| {
+            let bytes = single_file_torrent(name);
+            // Which pieces it has, so it gets the quick check.
+            let pieces = format!("{}.bitv", crate::torrent_identity(&bytes).unwrap().0);
+            std::fs::write(dir.join("session").join(pieces), [0]).unwrap();
+            let opts = AddTorrentOptions { overwrite: true, ..Default::default() };
+            let added = session.add_torrent(AddTorrent::from_bytes(bytes), Some(opts)).await.expect("add");
+            let AddTorrentResponse::Added(_, h) = added else { panic!("not added") };
+            session.pause(&h).await.unwrap();
+            assert!(is_live_soon(&h).await && h.is_paused(), "precondition: librqbit loses the pause");
+            h
+        };
+
+        lost_pause("resumed.bin").await;
+        let params = params_for(single_file_torrent("resumed.bin"), &dir);
+        let (resumed, _) = add_or_adopt(&session, &Arc::default(), &Arc::default(), &params).await.expect("it runs already");
+        assert!(!resumed.is_paused());
+        assert!(matches!(resumed.stats().state, TorrentStatsState::Live));
+
+        let paused = lost_pause("paused.bin").await;
+        repeat_lost_pause(&session, &Arc::default(), "t", &paused).await;
+        assert!(paused.is_paused());
+        assert!(matches!(paused.stats().state, TorrentStatsState::Paused));
+
+        session.stop().await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // The wait has no time limit, so it has to end with the engine, or every
+    // "Restart engine" would leave one behind.
+    #[tokio::test]
+    async fn waiting_for_a_check_ends_with_the_engine() {
+        let dir = std::env::temp_dir().join(format!("prism-check-wait-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("dl")).unwrap();
+        let session = offline_session(&dir).await;
+        let opts = AddTorrentOptions { overwrite: true, ..Default::default() };
+        let bytes = single_file_torrent("checking.bin");
+        let added = session.add_torrent(AddTorrent::from_bytes(bytes), Some(opts)).await.expect("add");
+        let AddTorrentResponse::Added(_, h) = added else { panic!("not added") };
+        // A full check does stop for a pause, and then never ends.
+        session.pause(&h).await.unwrap();
+        start_after_restore_check(&session, &h);
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(matches!(h.stats().state, TorrentStatsState::Initializing { .. }), "precondition");
+
+        session.stop().await;
+        let engine = Arc::downgrade(&session);
+        drop((session, h));
+        for _ in 0..50 {
+            if engine.strong_count() == 0 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert_eq!(engine.strong_count(), 0, "a stopped engine is still held");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     // Regression (REVIEW 2026-09-28 D-3): a failed or given-up torrent stayed
     // in the session, downloading with no row to show or stop it.
     #[tokio::test]
@@ -3125,7 +3286,7 @@ mod tests {
             },
         ]);
         let session_dir = dir.join("session");
-        let dropped = prune_persisted(&session_dir, &|h, f| queue_torrents(queue.as_array().unwrap()).wants(h, f)).unwrap();
+        let dropped = prepare_persisted(&session_dir, &|h, f| queue_torrents(queue.as_array().unwrap()).wants(h, f)).unwrap();
         assert_eq!(dropped, vec![hash(&orphan)]);
         assert!(!session_dir.join(format!("{}.torrent", hash(&orphan))).exists());
         assert!(session_dir.join(format!("{}.torrent", hash(&wanted))).exists());
@@ -3185,7 +3346,7 @@ mod tests {
 
         // Saved in the session, and dropped before one could load it.
         session.stop().await;
-        let dropped = prune_persisted(&dir.join("session"), &|h, _| h != hash).unwrap();
+        let dropped = prepare_persisted(&dir.join("session"), &|h, _| h != hash).unwrap();
         assert_eq!(dropped, vec![hash.clone()]);
 
         // Longer than it was, or gone: refused before the engine opens a thing.
