@@ -97,6 +97,8 @@ test('what can’t be used stays in its box, says why, and is never saved', asyn
   await sha.fill('AB'.repeat(32));
   await sha.press('Enter');
   await expect.poll(async () => (await saved(page, 'f')).sha256).toBe('ab'.repeat(32));
+  // The box shows it as it's saved, before anything else is typed in it.
+  await expect(sha).toHaveValue('ab'.repeat(32));
   await sha.fill('9f86d081');
   await sha.press('Enter');
   await expect(file.getByRole('alert')).toHaveText("That isn't a SHA-256 (64 hex characters)");
