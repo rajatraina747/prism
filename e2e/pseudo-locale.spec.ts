@@ -36,6 +36,9 @@ async function untranslated(page: Page): Promise<string[]> {
 const TORRENT = { id: 't1', kind: 'torrent', metadata: { title: 'Night Shift (2016) S01-S06 (1080p BluRay x265)', duration: 0, thumbnail: '', source: { url: 'magnet:?xt=urn:btih:' + 'a'.repeat(40), domain: 'torrent', addedAt: '2026-11-01T10:00:00Z' }, formats: [] },
   settings: { format: null, destination: '~/Downloads/Prism', filename: 'x', startImmediately: true }, status: 'downloading', progress: 80.3, speed: 1782579, uploadSpeed: 193000, eta: 3180, downloadedBytes: 20800000000, totalBytes: 26000000000, retryAttempt: 0, peers: 13, peersSeen: 768, ratio: 0.004, uploadedBytes: 1000 };
 
+// Not started yet, so it can be given everything there is to give.
+const HELD = { ...TORRENT, kind: undefined, id: 'h1', status: 'ready', progress: 0, downloadedBytes: 0, metadata: { ...TORRENT.metadata, title: 'Held (1080p BluRay)', duration: 600, source: { ...TORRENT.metadata.source, url: 'https://youtube.com/watch?v=held' } } };
+
 const ROUTES = ['/', '/subscriptions', '/library', '/settings', '/about'];
 
 test('pseudo-locale: no hard-coded English on the main screens', async ({ page }) => {
@@ -50,21 +53,25 @@ test('pseudo-locale: no hard-coded English on the main screens', async ({ page }
     const left = (await untranslated(page)).filter(s => !ALLOWED.some(re => re.test(s)));
     if (left.length) found[route] = left;
   }
-  // A running torrent, its row and every tab of its detail panel.
+  // A running torrent, its row and every tab of its details.
   await page.addInitScript((q) => {
     localStorage.setItem('prism_queue', JSON.stringify(q));
     localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false }));
-  }, [TORRENT]);
+  }, [TORRENT, HELD]);
   await page.goto('/');
   await page.locator('[aria-label*="Night Shift"]').first().dblclick();
   const detailTabs = page.getByRole('tablist').last().getByRole('tab');
-  await expect(detailTabs).toHaveCount(5);
-  for (const [i, tab] of ['general', 'files', 'peers', 'trackers', 'speed'].entries()) {
+  await expect(detailTabs).toHaveCount(4);
+  for (const [i, tab] of ['general', 'files', 'peers', 'trackers'].entries()) {
     await detailTabs.nth(i).click();
     await page.waitForTimeout(250);
     const left = (await untranslated(page)).filter(s => !ALLOWED.some(re => re.test(s)));
     if (left.length) found[`/ details:${tab}`] = left;
   }
+  await page.locator('[aria-label*="Held ("]').first().dblclick();
+  await expect(page.getByRole('spinbutton')).toBeVisible();
+  const held = (await untranslated(page)).filter(s => !ALLOWED.some(re => re.test(s)));
+  if (held.length) found['/ details of one that is held'] = held;
   for (const tab of ['downloads', 'speed', 'files', 'torrents', 'network', 'privacy']) {
     await page.goto(`/settings?section=${tab}`);
     await page.waitForTimeout(300);

@@ -109,8 +109,9 @@ objc2-core-foundation = "0.3"
 # ACL) — see `webview_fs_access_*` in src/lib.rs.
 [dev-dependencies]
 tauri = { version = "2", features = ["macos-private-api", "tray-icon", "protocol-asset", "test"] }
-# Local HTTP server for the direct-download engine tests.
-tokio = { version = "1", features = ["net"] }
+# A local HTTP server for the direct-download engine's tests, and a clock that
+# can be moved on for the queue's.
+tokio = { version = "1", features = ["net", "test-util"] }
 
 # Dev-only: examples/mpv_thread_repro.rs, a standalone verification harness
 # for the commands.rs main-thread patch (not part of the shipped app).

@@ -193,6 +193,7 @@ function Details({ metadata, onClose, onAddToQueue, preferredResolution }: Detai
           <StartField value={options} onChange={setOptions} />
           <MoreOptions
             clip
+            duration={metadata.duration}
             value={options}
             onChange={setOptions}
             others={folder ? 1 : 0}

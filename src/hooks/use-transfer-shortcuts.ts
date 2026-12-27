@@ -13,8 +13,9 @@ export interface TransferShortcutHandlers {
 function inEditable(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
-  // A reorder handle uses the arrows to move its row, not the selection.
-  if (target.closest('[data-reorder-handle]')) return true;
+  // A reorder handle uses the arrows to move its row, not the selection, and
+  // the keys pressed in a download's details are for what's in them.
+  if (target.closest('[data-reorder-handle], [data-details]')) return true;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
@@ -29,8 +30,12 @@ function isControl(target: EventTarget | null): boolean {
 }
 
 /** An open modal or menu: the page behind it must not react to keys. */
-const OPEN_OVERLAY =
-  '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"]';
+const OVERLAYS = ['dialog', 'alertdialog', 'menu'].map(role => `[role="${role}"]`);
+const OPEN_OVERLAY = OVERLAYS.map(overlay => `${overlay}[data-state="open"]`).join();
+
+/** Pressed in one of those. Escape has closed it by the time it gets here, and
+ * went on to clear the selection as well. */
+const inOverlay = (target: EventTarget | null) => target instanceof Element && target.closest(OVERLAYS.join()) !== null;
 
 /**
  * Keyboard shortcuts for the Transfers page. Inactive while an input has
@@ -40,16 +45,16 @@ const OPEN_OVERLAY =
  *   ↑ / ↓          move the selection
  *   ⌘/Ctrl + A     select all visible rows
  *   Space          pause / resume the selection
- *   Enter          toggle the detail panel
+ *   Enter          show the selection's details, or put them away
  *   Delete / ⌫     remove the selection (confirms)
  *   R              update tracker for the selection
- *   Escape         clear the selection
+ *   Escape         clear the selection, and put all details away
  */
 export function useTransferShortcuts(handlers: TransferShortcutHandlers, enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
-      if (inEditable(e.target)) return;
+      if (inEditable(e.target) || inOverlay(e.target)) return;
       // Radix confirmations are role="alertdialog": missing it here, Enter in
       // "Remove and delete files" toggled the panel behind the dialog and
       // Space paused the selection (REVIEW 2026-09-28 D-7).

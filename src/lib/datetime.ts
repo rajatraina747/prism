@@ -36,6 +36,13 @@ export function formatDay(iso: string, now = new Date()): string {
   const at = new Date(iso);
   return at.getFullYear() === now.getFullYear() ? shown(at, { day: 'numeric', month: 'short' }) : formatDate(iso);
 }
+/** A moment that's near: "05:00", and its day when that isn't today. */
+export function formatSoon(iso: string, now = new Date()): string {
+  const at = new Date(iso);
+  return shown(at, at.toDateString() === now.toDateString()
+    ? { timeStyle: 'short' }
+    : { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}
 export const formatDateTime = (iso: string) => shown(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' });
 
 /** A stretch of time as one phrase: "3:15 – 3:30 PM", or with its day. */

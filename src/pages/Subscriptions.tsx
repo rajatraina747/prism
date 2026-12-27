@@ -57,8 +57,14 @@ export default function Subscriptions() {
   }, [addSubscription]);
   const linkProblem = useLinkProblem(refused?.error ?? null, refused?.url ?? '', url => void subscribe(url));
 
-  // One at a time keeps the list tidy.
-  const [optionsFor, setOptionsFor] = useState<string | null>(null);
+  /** Whose options are open. Any number of them: if one closed another, the
+   * button that was clicked would move away. */
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const toggleOptions = (id: string) => setOpen(was => {
+    const now = new Set(was);
+    if (!now.delete(id)) now.add(id);
+    return now;
+  });
   const unsubscribe = (sub: Subscription) => {
     const at = items.indexOf(sub);
     removeSubscription(sub.id);
@@ -115,7 +121,7 @@ export default function Subscriptions() {
       {items.length === 0 ? (
         <EmptyState icon={Rss} title={t('subscriptions.emptyTitle')} description={t('subscriptions.emptyDescription')} />
       ) : (
-        <Moving order={items.map(s => s.id).join()}>
+        <Moving order={items.map(s => (open.has(s.id) ? `${s.id}+` : s.id)).join()}>
           {/* Newest first: what was just added settles in under the box. */}
           <div role="list" aria-label={t('subscriptions.listLabel')}>
             {[...items].reverse().map(sub => (
@@ -123,8 +129,8 @@ export default function Subscriptions() {
                 key={sub.id}
                 sub={sub}
                 now={now}
-                optionsOpen={optionsFor === sub.id}
-                onToggleOptions={() => setOptionsFor(id => (id === sub.id ? null : sub.id))}
+                optionsOpen={open.has(sub.id)}
+                onToggleOptions={() => toggleOptions(sub.id)}
                 onUnsubscribe={() => unsubscribe(sub)}
               />
             ))}

@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import type { PlayerStream } from '@/lib/player-window';
 import { errorText } from '@/services/errors';
 import { t } from '@/i18n';
 
@@ -9,6 +10,13 @@ import { t } from '@/i18n';
 export function playInPrism(path: string, title: string) {
   import('@/lib/player-window')
     .then(({ openInPlayer }) => openInPlayer({ path, title }))
+    .catch(e => toast.error(t('library.page.playerFailed', { error: errorText(e).message })));
+}
+
+/** One of a torrent's files, from what's there of it. */
+export function playWhileItDownloads(stream: PlayerStream, title: string) {
+  import('@/lib/player-window')
+    .then(({ openInPlayer }) => openInPlayer({ stream, title }))
     .catch(e => toast.error(t('library.page.playerFailed', { error: errorText(e).message })));
 }
 

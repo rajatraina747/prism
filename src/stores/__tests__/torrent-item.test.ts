@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildTorrentItem, folderAndName, importedTorrentItems } from '../torrent-item';
+import { buildTorrentItem, byFolder, folderAndName, importedTorrentItems, magnetFacts } from '../torrent-item';
 
 const A = 'magnet:?xt=urn:btih:AAAA&dn=Show';
 const B = 'magnet:?xt=urn:btih:bbbb&dn=Film';
@@ -40,5 +40,28 @@ describe('folderAndName', () => {
     expect(folderAndName(['disc.iso'])).toEqual([{ file: 'disc.iso', folder: '' }]);
     expect(folderAndName([])).toEqual([]);
     expect(folderAndName(['Show\\S1\\one.mkv', 'Show\\S2\\one.mkv'])).toEqual([{ file: 'one.mkv', folder: 'S1' }, { file: 'one.mkv', folder: 'S2' }]);
+  });
+});
+
+describe('byFolder', () => {
+  it('puts the files by their first folder, in the order a person would, and each keeps its place', () => {
+    expect(byFolder(['Show/Season 10/e1.mkv', 'Show/Season 2/e10.mkv', 'Show/Season 2/Before/e1.srt', 'Show/Season 2/e9.mkv', 'Show/Read me.txt'])).toEqual([
+      { folder: '', files: [{ index: 4, name: 'Read me.txt' }] },
+      { folder: 'Season 2', files: [{ index: 3, name: 'e9.mkv' }, { index: 1, name: 'e10.mkv' }, { index: 2, name: 'Before/e1.srt' }] },
+      { folder: 'Season 10', files: [{ index: 0, name: 'e1.mkv' }] },
+    ]);
+  });
+});
+
+describe('magnetFacts', () => {
+  it('reads what a magnet link says of itself', () => {
+    const hash = 'c'.repeat(40);
+    expect(magnetFacts(`magnet:?dn=A+film&xt=urn:btih:${hash}&tr=udp%3A%2F%2Fone.example%3A1337&tr=https://two.example/announce`))
+      .toEqual({ infoHash: hash, trackers: ['udp://one.example:1337', 'https://two.example/announce'] });
+  });
+
+  it('has nothing to say of a .torrent file', () => {
+    expect(magnetFacts('/Users/me/film.torrent')).toEqual({ trackers: [] });
+    expect(magnetFacts('https://example.com/film.torrent?xt=urn:btih:abc')).toEqual({ trackers: [] });
   });
 });

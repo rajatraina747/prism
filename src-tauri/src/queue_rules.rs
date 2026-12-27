@@ -118,6 +118,25 @@ pub fn mark_started(item: &mut Item, now: &str) -> bool {
     true
 }
 
+/// Change some of an item's settings; null takes one away. Only what differs is
+/// sent: the page works each change out from the copy it has, and two made one
+/// after the other both start from the item as it was, so a second that brought
+/// everything along put the first back (2026-12-27).
+pub fn change_settings(item: &mut Item, changes: Item) {
+    let settings = item.entry("settings").or_insert_with(|| json!({}));
+    if !settings.is_object() {
+        *settings = json!({});
+    }
+    let settings = settings.as_object_mut().expect("an object");
+    for (key, value) in changes {
+        if value.is_null() {
+            settings.remove(&key);
+        } else {
+            settings.insert(key, value);
+        }
+    }
+}
+
 /// Merge an engine's progress (already in the item's own field names). A
 /// torrent that reports `seeding` moves to 'seeding' and never back.
 pub fn apply_progress(item: &mut Item, data: &Item, seeding: bool) -> bool {
@@ -795,6 +814,22 @@ mod tests {
     }
 
     // ── transitions (queue-reducer.test.ts) ──
+
+    // Regression (2026-12-27): each change came with the rest of the settings
+    // as the page had them, so of two made one after the other only the
+    // second was left.
+    #[test]
+    fn a_change_to_one_setting_leaves_the_others() {
+        let mut i = item("a", "queued", json!({"settings": {"destination": "/d", "labelIds": ["x"], "startAt": "2027-01-01T00:00:00Z"}}));
+        let change = |v: Value| v.as_object().cloned().unwrap();
+        change_settings(&mut i, change(json!({"speedLimit": 1024})));
+        change_settings(&mut i, change(json!({"labelIds": ["x", "y"], "startAt": null})));
+        assert_eq!(i["settings"], json!({"destination": "/d", "speedLimit": 1024, "labelIds": ["x", "y"]}));
+        // One a hand-edited queue file left without any.
+        let mut bare = item("b", "queued", json!({"settings": null}));
+        change_settings(&mut bare, change(json!({"speedLimit": 1})));
+        assert_eq!(bare["settings"], json!({"speedLimit": 1}));
+    }
 
     #[test]
     fn engine_events_only_apply_to_the_state_they_are_about() {

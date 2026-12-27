@@ -2,13 +2,17 @@ import React, { useState, useRef, useCallback } from 'react';
 import type { DownloadItem, ListDensity } from '@/types/models';
 import { Bar, Controls, Cover, IconButton, ListRow, MoreMenu, RightClickMenu, type MenuEntry } from '@/components/common/list';
 import { PiecesBar } from '@/components/queue/PiecesBar';
+import { Details, type DetailsTab } from '@/components/queue/details';
+import { bringIntoView } from '@/components/common/motion';
 import { formatBytes, formatSpeed, formatEta } from '@/services';
 import { presetName } from '@/stores/convert';
+import { itemStartBlocked } from '@/stores/schedule';
 import { FailureNote } from '@/components/common/FailureNote';
 import { INTERNAL_DRAG_TYPE } from '@/hooks/use-drop-to-add';
 import { useEnded } from '@/hooks/use-ended';
 import { useService } from '@/services/ServiceProvider';
 import { toast } from 'sonner';
+import { formatSoon } from '@/lib/datetime';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { VirtualList } from '@/components/common/VirtualList';
@@ -27,18 +31,17 @@ export interface QueueRowActions {
   onRetryElsewhere?: (item: DownloadItem) => void;
   onRemove: (id: string) => void;
   onReorder?: (fromIndex: number, toIndex: number) => void;
-  onUpdateFiles?: (id: string, onlyFiles: number[]) => void;
   onReannounce?: (id: string) => void;
   onRecheck?: (id: string) => void;
   onRemoveWithData?: (id: string) => void;
   onMoveTop?: (id: string) => void;
   onMoveBottom?: (id: string) => void;
   onShowInFolder?: (id: string) => void;
-  onOpenDetails?: (id: string) => void;
+  /** Shows that tab of its details under it, or puts them away. */
+  onDetails?: (id: string, tab: DetailsTab | null) => void;
 }
 
 export interface SelectMods { shift: boolean; meta: boolean }
-
 
 interface QueueTableProps extends QueueRowActions {
   items: DownloadItem[];
@@ -52,9 +55,17 @@ interface QueueTableProps extends QueueRowActions {
   /** How tightly rows are packed. Optional with a default, because the table
    * is also rendered on its own in tests and the web demo. */
   density?: ListDensity;
+  /** Which have their details open, and on which tab. */
+  details?: ReadonlyMap<string, DetailsTab>;
+  playerAvailable?: boolean;
 }
 
-export function QueueTable({ items, selectedIds, onSelect, onReorder, heldUntil, labelNames, density = 'comfortable', ...actions }: QueueTableProps) {
+const NO_DETAILS: ReadonlyMap<string, DetailsTab> = new Map();
+const detailsId = (id: string) => `details-${id}`;
+
+export function QueueTable({
+  items, selectedIds, onSelect, onReorder, heldUntil, labelNames, density = 'comfortable', details = NO_DETAILS, playerAvailable = false, onDetails, ...actions
+}: QueueTableProps) {
   // Roving tabindex: one row is in the tab order — the first selected one,
   // else the first row — and arrow keys (global shortcuts) move from there.
   const focusIndex = Math.max(0, items.findIndex(i => selectedIds?.has(i.id)));
@@ -95,6 +106,13 @@ export function QueueTable({ items, selectedIds, onSelect, onReorder, heldUntil,
     setOverIndex(null);
   }, [dragIndex, onReorder]);
 
+  // Not when they mount: in a long list a row does that as it's scrolled to.
+  const before = useRef(details);
+  React.useEffect(() => {
+    for (const id of details.keys()) if (!before.current.has(id)) bringIntoView(document.getElementById(detailsId(id)));
+    before.current = details;
+  }, [details]);
+
   return (
     // Own provider so the table also works outside App's root provider
     // (tests, the web demo's isolated renders); nesting providers is fine.
@@ -112,37 +130,44 @@ export function QueueTable({ items, selectedIds, onSelect, onReorder, heldUntil,
       aria-multiselectable={onSelect ? true : undefined}
       renderItem={(item, index) => {
         const isDropTarget = overIndex === index && dragIndex !== null && dragIndex !== index;
-        const isBeingDragged = dragIndex === index;
+        const tab = details.get(item.id);
 
         return (
           <div
             role="presentation"
             data-moves={item.id}
-            draggable={!!onReorder}
-            onDragStart={(e) => handleDragStart(e, index)}
-            onDragEnd={handleDragEnd}
             onDragOver={(e) => handleDragOver(e, index)}
             onDrop={(e) => handleDrop(e, index)}
             className={cn(
               // Where it will land, on the edge it will land against.
               isDropTarget && dragIndex < index && 'shadow-[0_2px_0_hsl(var(--primary))]',
               isDropTarget && dragIndex > index && 'shadow-[0_-2px_0_hsl(var(--primary))]',
-              isBeingDragged && 'opacity-50',
             )}
           >
-            <QueueRow
-              item={item}
-              index={index}
-              count={items.length}
-              selected={selectedIds?.has(item.id) ?? false}
-              focusable={index === focusIndex}
-              heldUntil={heldUntil}
-              labelNames={labelNames}
-              density={density}
-              onSelect={onSelect}
-              onReorder={onReorder}
-              {...actions}
-            />
+            <div
+              role="presentation"
+              draggable={!!onReorder}
+              onDragStart={(e) => handleDragStart(e, index)}
+              onDragEnd={handleDragEnd}
+              className={cn(dragIndex === index && 'opacity-50')}
+            >
+              <QueueRow
+                item={item}
+                index={index}
+                count={items.length}
+                selected={selectedIds?.has(item.id) ?? false}
+                focusable={index === focusIndex}
+                heldUntil={heldUntil}
+                labelNames={labelNames}
+                density={density}
+                detailsTab={tab}
+                onDetails={onDetails}
+                onSelect={onSelect}
+                onReorder={onReorder}
+                {...actions}
+              />
+            </div>
+            {tab && onDetails && <Details id={detailsId(item.id)} item={item} tab={tab} onDetails={onDetails} playerAvailable={playerAvailable} density={density} />}
           </div>
         );
       }}
@@ -151,10 +176,13 @@ export function QueueTable({ items, selectedIds, onSelect, onReorder, heldUntil,
   );
 }
 
+/** One of the row's own controls, or something in one. */
+const isControl = (e: React.MouseEvent) => !!(e.target as HTMLElement).closest('button, input, a, [role="button"]');
+
 const QueueRow = React.memo(function QueueRow({
-  item, index, count, selected, focusable, heldUntil, labelNames, density = 'comfortable', onSelect,
-  onPause, onResume, onCancel, onRetry, onRetryElsewhere, onRemove, onReorder, onUpdateFiles,
-  onReannounce, onRecheck, onRemoveWithData, onMoveTop, onMoveBottom, onShowInFolder, onOpenDetails,
+  item, index, count, selected, focusable, heldUntil, labelNames, density = 'comfortable', detailsTab, onSelect,
+  onPause, onResume, onCancel, onRetry, onRetryElsewhere, onRemove, onReorder,
+  onReannounce, onRecheck, onRemoveWithData, onMoveTop, onMoveBottom, onShowInFolder, onDetails,
 }: QueueRowActions & {
   item: DownloadItem; index: number; count: number;
   selected: boolean;
@@ -162,6 +190,8 @@ const QueueRow = React.memo(function QueueRow({
   heldUntil?: string;
   labelNames?: Record<string, string>;
   density?: ListDensity;
+  /** Which tab of its details is open, if they are. */
+  detailsTab?: DetailsTab;
   onSelect?: (id: string, mods: SelectMods) => void;
 }) {
   // When the keyboard moves the selection, move focus with it — but only if
@@ -200,9 +230,7 @@ const QueueRow = React.memo(function QueueRow({
   // Nobody to download from, so there are no figures: the row says why instead.
   const isAlone = isTorrent && isTransferring && !item.peers && !item.speed && !item.uploadSpeed;
   const ended = useEnded(status);
-  const [showFiles, setShowFiles] = useState(false);
-  const files = item.files ?? [];
-  const hasFiles = isTorrent && files.length > 1 && (isLive || isPaused);
+  const files = item.files?.length ?? 0;
   const format = item.settings.format;
 
   // Quality and what comes with it: a torrent and a conversion have none.
@@ -259,12 +287,16 @@ const QueueRow = React.memo(function QueueRow({
 
   const handleClick = (e: React.MouseEvent) => {
     // Clicks on controls inside the row shouldn't change the selection.
-    if ((e.target as HTMLElement).closest('button, input, a, [role="button"]')) return;
+    if (isControl(e)) return;
     onSelect?.(item.id, { shift: e.shiftKey, meta: e.metaKey || e.ctrlKey });
   };
 
+  /** That tab of its details, or away with them if it's the one that's open. */
+  const toggleDetails = (tab = detailsTab ?? 'general') => onDetails?.(item.id, detailsTab === tab ? null : tab);
+  const controls = detailsTab && detailsId(item.id);
+
   const menu: MenuEntry[] = [
-    onOpenDetails && { label: t('queue.actions.details'), run: () => onOpenDetails(item.id) },
+    onDetails && { label: t(detailsTab ? 'queue.actions.hideDetails' : 'queue.actions.details'), run: () => toggleDetails() },
     // A conversion can't pick up where it left off, only stop.
     isLive && !isConvert && { label: t('queue.pause'), run: () => onPause(item.id) },
     isPaused && { label: t('queue.resume'), run: () => onResume(item.id) },
@@ -294,7 +326,9 @@ const QueueRow = React.memo(function QueueRow({
         tabIndex={focusable ? 0 : -1}
         data-selected={selected || undefined}
         onClick={handleClick}
-        onDoubleClick={() => onOpenDetails?.(item.id)}
+        // The second click of two would also select a word.
+        onMouseDown={e => { if (e.detail > 1 && !isControl(e)) e.preventDefault(); }}
+        onDoubleClick={e => { if (!isControl(e)) toggleDetails(); }}
         className={cn('group/row relative -mx-2.5 rounded-md px-2.5', selected ? 'bg-selected' : 'hover:bg-secondary/50')}
       >
         {/* Also a keyboard control: focus it and use the arrow keys. */}
@@ -340,10 +374,10 @@ const QueueRow = React.memo(function QueueRow({
               {/* One line: changing numbers mustn't make the row jump, so
                   what doesn't fit is left to Details. */}
               <div className="flex h-4 min-w-0 flex-1 flex-wrap gap-x-3.5 overflow-hidden whitespace-nowrap">{facts}</div>
-              {hasFiles && (
-                <Button size="sm" className="-my-1 h-5 px-1.5" aria-expanded={showFiles} onClick={() => setShowFiles(v => !v)}>
-                  {t('queue.table.files', { count: files.length })}
-                  <ChevronDown className={cn('transition-transform', showFiles && 'rotate-180')} aria-hidden="true" />
+              {isTorrent && files > 1 && (isLive || isPaused) && onDetails && (
+                <Button size="sm" className="-my-1 h-5 px-1.5" aria-expanded={detailsTab === 'files'} aria-controls={controls} onClick={() => toggleDetails('files')}>
+                  {t('queue.table.files', { count: files })}
+                  <ChevronDown className={cn('transition-transform', detailsTab === 'files' && 'rotate-180')} aria-hidden="true" />
                 </Button>
               )}
             </div>
@@ -351,7 +385,7 @@ const QueueRow = React.memo(function QueueRow({
           actions={
             // Kept in place, unseen, while it's Done: nothing jumps along.
             <Controls className={cn(isDone && 'invisible')}>
-              {onOpenDetails && <IconButton icon={Info} label={t('queue.actions.details')} onClick={() => onOpenDetails(item.id)} />}
+              {onDetails && <IconButton icon={Info} label={t('queue.actions.details')} aria-expanded={!!detailsTab} aria-controls={controls} onClick={() => toggleDetails()} />}
               {(isLive || isDone) && !isConvert && <IconButton icon={Pause} label={t('queue.pause')} onClick={() => onPause(item.id)} />}
               {isPaused && <IconButton icon={Play} label={t('queue.resume')} onClick={() => onResume(item.id)} />}
               {isHeld && <IconButton icon={Play} label={t('queue.actions.start')} onClick={() => onResume(item.id)} />}
@@ -362,10 +396,8 @@ const QueueRow = React.memo(function QueueRow({
             </Controls>
           }
         >
-          {isFailed && item.error ? (
+          {isFailed && item.error && (
             <FailureNote error={item.error} url={item.metadata.source.url} onRetry={() => onRetry(item.id)} onChooseFolder={onRetryElsewhere && (() => onRetryElsewhere(item))} />
-          ) : hasFiles && showFiles && (
-            <RowFiles item={item} onUpdateFiles={!item.ownFiles && isPartial ? onUpdateFiles : undefined} />
           )}
         </ListRow>
       </div>
@@ -380,50 +412,29 @@ const percent = (n: number) => `${Math.floor(n)}%`;
 function RowState({ item, heldUntil }: { item: DownloadItem; heldUntil?: string }) {
   const { status } = item;
   if (status === 'failed') return <span className="text-destructive">{t('common.status.failed')}</span>;
-  if (status === 'queued' && heldUntil) return <span className="text-warning">{t('queue.table.held', { time: heldUntil })}</span>;
+  if (status === 'queued') return <Waiting item={item} heldUntil={heldUntil} />;
   if (status === 'downloading' && item.retryAt) return <RetryCountdown at={item.retryAt} reason={item.retryReason} />;
   const now = (text: string) => <span className="text-primary">{text}</span>;
   if (status === 'completed') return now(t('common.done'));
   if (status === 'seeding') return now(t('common.status.seeding'));
   if (status === 'downloading') return now(t(item.kind === 'convert' ? 'common.status.converting' : item.stage === 'processing' ? 'queue.table.finishing' : 'common.status.downloading'));
-  return <span className="text-muted-foreground">{status === 'queued' ? t('queue.table.waiting') : t(`common.status.${status}`)}</span>;
+  return <span className="text-muted-foreground">{t(`common.status.${status}`)}</span>;
 }
 
-/** A torrent's files at a glance; the details panel has the whole tree. Which
- * ones download can be changed on the way (uTorrent-style skip). */
-function RowFiles({ item, onUpdateFiles }: { item: DownloadItem; onUpdateFiles?: (id: string, onlyFiles: number[]) => void }) {
-  const files = item.files ?? [];
-  // None picked means all of them.
-  const chosen = item.settings.selectedFiles ?? files.map((_, i) => i);
-  const toggle = (i: number) => {
-    const next = chosen.includes(i) ? chosen.filter(x => x !== i) : [...chosen, i].sort((a, b) => a - b);
-    if (next.length === 0) { toast.error(t('queue.table.keepOne')); return; }
-    onUpdateFiles?.(item.id, next);
-  };
-  return (
-    <ul className="space-y-1 text-xs text-muted-foreground tabular-nums">
-      {files.map((f, i) => {
-        const on = chosen.includes(i);
-        const name = f.name.split('/').pop();
-        return (
-          <li key={i} className="flex items-center gap-2">
-            {onUpdateFiles && (
-              <input
-                type="checkbox"
-                checked={on}
-                aria-label={t('queue.table.downloadFile', { name })}
-                className="size-3 shrink-0 cursor-pointer accent-primary"
-                onChange={() => toggle(i)}
-              />
-            )}
-            <span className={cn('min-w-0 flex-1 truncate', !on && 'line-through opacity-60')} title={f.name}>{name}</span>
-            <span>{formatBytes(f.size)}</span>
-            <span className="w-9 text-right">{on ? percent(f.progress) : '—'}</span>
-          </li>
-        );
-      })}
-    </ul>
-  );
+/** What it's waiting for: a time of its own, the end of quiet hours, or room. */
+function Waiting({ item, heldUntil }: { item: DownloadItem; heldUntil?: string }) {
+  const { startAt } = item.settings;
+  const early = itemStartBlocked(item, new Date());
+  const [looked, look] = React.useReducer((n: number) => n + 1, 0);
+  React.useEffect(() => {
+    if (!early) return;
+    // Every minute until then: a timer stands still while the computer sleeps.
+    const timer = setTimeout(look, Math.min(60_000, Date.parse(startAt!) - Date.now()));
+    return () => clearTimeout(timer);
+  }, [early, startAt, looked]);
+  if (early) return <span className="text-muted-foreground">{t('queue.table.starts', { time: formatSoon(startAt!) })}</span>;
+  if (heldUntil) return <span className="text-warning">{t('queue.table.held', { time: heldUntil })}</span>;
+  return <span className="text-muted-foreground">{t('queue.table.waiting')}</span>;
 }
 
 /// "Retrying in m:ss", counting down, while the queue waits to retry a failure

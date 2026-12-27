@@ -1,25 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { CommitInput, ProgressBar, EmptyState, Panel } from '../common';
+import { CommitInput, EmptyState, Panel } from '../common';
 import { AlertCircle } from 'lucide-react';
-
-describe('ProgressBar', () => {
-  it('renders with correct width style', () => {
-    const { container } = render(<ProgressBar value={50} />);
-    const bar = container.querySelector('[style]') as HTMLElement;
-    expect(bar?.style.width).toBe('50%');
-  });
-
-  it('clamps value between 0 and 100', () => {
-    const { container: c1 } = render(<ProgressBar value={-10} />);
-    const bar1 = c1.querySelector('[style]') as HTMLElement;
-    expect(bar1?.style.width).toBe('0%');
-
-    const { container: c2 } = render(<ProgressBar value={150} />);
-    const bar2 = c2.querySelector('[style]') as HTMLElement;
-    expect(bar2?.style.width).toBe('100%');
-  });
-});
 
 describe('EmptyState', () => {
   it('renders title and description', () => {

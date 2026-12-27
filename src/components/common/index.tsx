@@ -165,23 +165,6 @@ export function EmptyState({ icon: Icon, title, description, action, className }
   );
 }
 
-// ── Progress Bar ──
-interface ProgressBarProps {
-  value: number;
-  className?: string;
-}
-
-export function ProgressBar({ value, className }: ProgressBarProps) {
-  return (
-    <div className={cn('h-0.5 w-full bg-border', className)}>
-      <div
-        className="h-full bg-primary transition-[width] duration-300 ease-linear"
-        style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
-      />
-    </div>
-  );
-}
-
 export { Panel } from './Panel';
 
 // ── Thumbnail with graceful fallback ──

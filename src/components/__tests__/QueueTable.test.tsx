@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render as rtlRender, screen, fireEvent } from '@testing-library/react';
+import { act, render as rtlRender, screen, fireEvent } from '@testing-library/react';
 import { StaticServiceProvider } from '@/services/ServiceProvider';
 import { MockPrismService } from '@/services/mock';
 import { QueueTable } from '../queue/QueueTable';
@@ -156,6 +156,21 @@ describe('QueueTable', () => {
     render(<QueueTable items={[makeItem({ status: 'downloading', progress: 25 })]} {...defaultProps} />);
     expect(screen.getByText('Downloading')).toBeTruthy();
   });
+
+  // It said it was waiting for a slot, when there were slots to spare.
+  it('says when one with a start time starts, until it could', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 26, 9, 0) });
+    try {
+      const { settings } = makeItem();
+      const at = new Date(2026, 11, 26, 9, 30);
+      render(<QueueTable items={[makeItem({ settings: { ...settings, startAt: at.toISOString() } })]} {...defaultProps} heldUntil="11:00" />);
+      expect(screen.getByText(`Starts ${at.toLocaleTimeString(undefined, { timeStyle: 'short' })}`)).toBeInTheDocument();
+      act(() => { vi.advanceTimersByTime(30 * 60_000); });
+      expect(screen.getByText('Held for quiet hours · until 11:00')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('QueueTable — torrents', () => {
@@ -210,14 +225,17 @@ describe('QueueTable — torrents', () => {
 
   it('selects on click and opens details on double-click', () => {
     const onSelect = vi.fn();
-    const onOpenDetails = vi.fn();
-    render(<QueueTable {...props} onSelect={onSelect} onOpenDetails={onOpenDetails} selectedIds={new Set(['item-1'])} items={[makeItem({ status: 'downloading' })]} />);
+    const onDetails = vi.fn();
+    render(<QueueTable {...props} onSelect={onSelect} onDetails={onDetails} selectedIds={new Set(['item-1'])} items={[makeItem({ status: 'downloading' })]} />);
     const row = screen.getByRole('option');
     expect(row).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(row, { shiftKey: true });
     expect(onSelect).toHaveBeenCalledWith('item-1', { shift: true, meta: false });
     fireEvent.doubleClick(row);
-    expect(onOpenDetails).toHaveBeenCalledWith('item-1');
+    expect(onDetails).toHaveBeenCalledExactlyOnceWith('item-1', 'general');
+    // Two quick clicks on a button are two clicks on that button.
+    fireEvent.doubleClick(screen.getByRole('button', { name: 'Pause' }));
+    expect(onDetails).toHaveBeenCalledOnce();
   });
 
   // Regression (REVIEW 2026-09-23 P-1): every row rendered, on every progress

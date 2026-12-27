@@ -485,7 +485,6 @@ export interface AppPreferences {
   libraryView: LibraryView;
   // Applies to both lists. Compact fits roughly a third more rows on screen.
   listDensity: ListDensity;
-  detailPanelHeight: number;
   // Offer to fetch video URLs found on the clipboard when the window regains
   // focus. Reads the clipboard, so it's a user choice.
   clipboardWatchEnabled: boolean;
@@ -730,7 +729,6 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   torrentUploadLimitKBps: 0,
   transfersSort: 'added',
   transfersFilter: 'all',
-  detailPanelHeight: 260,
   clipboardWatchEnabled: true,
   extraTrackers: '',
   blocklistUrl: '',

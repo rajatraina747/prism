@@ -2,7 +2,7 @@ import type { AppPreferences, DownloadError, DownloadItem, HistoryItem, WhenDone
 import { DEFAULT_PREFERENCES } from '@/types/models';
 import type { RemoteQueue } from './types';
 import type { MockPrismService } from './mock';
-import type { ArchivedEntry, QueueNotice, QueuePatch } from '@/stores/remote-queue';
+import { changeSettings, type ArchivedEntry, type QueueNotice, type QueuePatch, type SettingsChange } from '@/stores/remote-queue';
 import { queueReducer, type QueueAction } from '@/stores/queue-reducer';
 import { itemsToStart } from '@/stores/slots';
 import { scheduleGate, itemStartBlocked } from '@/stores/schedule';
@@ -249,11 +249,11 @@ export class MockQueue implements RemoteQueue {
     this.apply({ type: 'reorder', from, to });
   }
 
-  async setSettings(id: string, settings: DownloadItem['settings'], onlyIf?: DownloadItem['status']) {
+  async setSettings(id: string, changes: SettingsChange, onlyIf?: DownloadItem['status']) {
     const item = this.items.find(i => i.id === id);
     if (!item || (onlyIf && item.status !== onlyIf)) return false;
     const before = this.items;
-    this.items = before.map(i => (i.id === id ? { ...i, settings } : i));
+    this.items = before.map(i => (i.id === id ? { ...i, settings: changeSettings(i.settings, changes) } : i));
     this.publish(before, this.items, false);
     this.afterChange();
     return true;

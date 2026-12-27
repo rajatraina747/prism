@@ -18,6 +18,9 @@ const TabsList = React.forwardRef<
       "inline-flex h-7 items-center rounded-md bg-secondary p-0.5",
       className,
     )}
+    // WebKit doesn't focus a tab that's clicked. Radix waits for it to, and
+    // took the next Tab for it: that stopped on the strip itself, unseen.
+    onMouseDown={(e) => e.preventDefault()}
     {...props}
   />
 ));

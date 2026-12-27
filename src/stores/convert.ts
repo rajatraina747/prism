@@ -50,8 +50,8 @@ export function clockSeconds(text: string): number | null {
 
 export type TrimProblem = 'start' | 'end' | 'order' | 'beyond';
 
-/** What is wrong with a trim, or null. */
-export function trimProblem(start: string, end: string, duration: number): TrimProblem | null {
+/** What is wrong with the times of a trim or a clip, or null. */
+export function trimProblem(start = '', end = '', duration = 0): TrimProblem | null {
   const from = start.trim() ? clockSeconds(start) : 0;
   const to = end.trim() ? clockSeconds(end) : null;
   if (from === null) return 'start';
@@ -69,7 +69,8 @@ export function tooLongFor(maxBytes: number, preset: ConvertPreset, seconds: num
   return kbps < (isAudioPreset(preset) ? 24 : 128);
 }
 
-/** Media a torrent's file list can offer to convert. */
+/** Audio or video, by its name: what can be played and converted. player.rs has
+ * the same list, and the last word. */
 export const isMediaFile = (name: string) =>
   /\.(mp4|m4v|mkv|webm|mov|avi|flv|wmv|mpe?g|m?ts|m2ts|3gp|ogv|vob|mp3|m4a|aac|opus|og[ga]|wav|flac|aiff?|wma)$/i.test(name);
 

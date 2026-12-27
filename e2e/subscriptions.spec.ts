@@ -106,6 +106,20 @@ test.describe('Subscription options', () => {
     await expect(page.getByRole('button', { name: 'Preview these rules' })).toBeInViewport({ ratio: 1 });
   });
 
+  test('stay open when another’s are, so what’s pressed never moves', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 1300 });
+    await seed(page, { subscriptions: ['Below', 'Above'].map(title => ({ ...channel, id: title, title })) });
+    await options(page).first().click();
+    const below = options(page).last();
+    // Once it has stopped moving.
+    await below.click({ trial: true });
+    const pressed = await below.boundingBox();
+    await below.click();
+    await expect(page.getByRole('button', { name: 'Preview these rules' })).toHaveCount(2);
+    await below.click({ trial: true });
+    expect(await below.boundingBox()).toEqual(pressed);
+  });
+
   test('a disabled button says why', async ({ page }) => {
     await seed(page, { subscriptions: [{ ...channel, enabled: false }] });
     await page.getByRole('button', { name: 'Check all now' }).hover({ force: true });

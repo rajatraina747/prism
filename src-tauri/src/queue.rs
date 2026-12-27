@@ -31,8 +31,13 @@ use crate::queue_rules::{self as rules, Item};
 const ARCHIVE_AFTER: Duration = Duration::from_secs(1);
 /// Progress alone is saved at most this often (a status change, at once).
 const PROGRESS_SAVE_EVERY: Duration = Duration::from_secs(2);
-/// The page hears about changes at most this often.
+/// The page hears how downloads are getting on this often, and what someone
+/// did at once: a button that took up to a quarter of a second to answer felt
+/// slow (2026-12-27).
 const FLUSH_EVERY: Duration = Duration::from_millis(250);
+/// But never sooner than this after the last time: a playlist added is
+/// hundreds of things done.
+const FLUSH_SOON: Duration = Duration::from_millis(40);
 /// Time-based rules (quiet hours, start times, stalled torrents) re-checked.
 const TICK_EVERY: Duration = Duration::from_secs(5);
 /// "When done" waits this long, cancellable, before acting.
@@ -144,11 +149,13 @@ pub struct QueueManager {
     /// Bumped to cancel a "when done" countdown.
     when_done_generation: AtomicU64,
     started: std::sync::atomic::AtomicBool,
+    /// Something was done, so the page is told now (`FLUSH_EVERY`).
+    done: tokio::sync::Notify,
 }
 
 impl QueueManager {
     pub fn new() -> Self {
-        QueueManager { inner: Mutex::new(Inner::default()), when_done_generation: AtomicU64::new(0), started: false.into() }
+        QueueManager { inner: Mutex::new(Inner::default()), when_done_generation: AtomicU64::new(0), started: false.into(), done: Default::default() }
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
@@ -249,9 +256,17 @@ pub fn start(app: &AppHandle) {
             archive_due(&app).await;
             flush(&app).await;
             sample_speed(&app).await;
-            tokio::time::sleep(FLUSH_EVERY).await;
+            match manager(&app) {
+                Some(state) => until_next_flush(&state.done).await,
+                None => tokio::time::sleep(FLUSH_EVERY).await,
+            }
         }
     });
+}
+
+async fn until_next_flush(done: &tokio::sync::Notify) {
+    tokio::time::sleep(FLUSH_SOON).await;
+    let _ = tokio::time::timeout(FLUSH_EVERY - FLUSH_SOON, done.notified()).await;
 }
 
 // ── Scheduling ───────────────────────────────────────────────────────────
@@ -335,6 +350,7 @@ fn tick(app: &AppHandle) {
     if fire {
         start_when_done(app, prefs.when_done);
     }
+    state.done.notify_one();
 }
 
 /// yt-dlp's `-o` escaping: a literal `%` is `%%`.
@@ -1258,24 +1274,21 @@ pub async fn queue_reorder(app: AppHandle, from: usize, to: usize) -> Result<(),
     Ok(())
 }
 
-/// Replace an item's settings — worked out by the page with the same rules
-/// it always used (category, labels, checksum, start time, clip) — while it
-/// is still in `only_if` (when given). A download that started meanwhile
+/// Change some of an item's settings — worked out by the page with the same
+/// rules it always used (category, labels, checksum, start time, clip) — while
+/// it is still in `only_if` (when given). A download that started meanwhile
 /// keeps what it started with.
 #[tauri::command]
-pub async fn queue_set_settings(app: AppHandle, id: String, settings: Value, only_if: Option<String>) -> Result<bool, String> {
-    let Some(fields) = settings.as_object() else {
-        return Err("Settings must be an object".into());
-    };
+pub async fn queue_set_settings(app: AppHandle, id: String, changes: Item, only_if: Option<String>) -> Result<bool, String> {
     let url = require(&app)?.lock().find(&id).map(|i| rules::source_url(i).to_string()).unwrap_or_default();
-    let own = check_destination(&app, &url, fields)?;
+    // Sent to another folder, it is an ordinary download from now on.
+    let moved = changes.contains_key("destination") && !check_destination(&app, &url, &changes)?;
     let changed = update(&app, &id, |i| {
         if only_if.as_deref().is_some_and(|s| s != rules::status(i)) {
             return false;
         }
-        i.insert("settings".into(), settings);
-        // Sent to another folder, it is an ordinary download from now on.
-        if !own {
+        rules::change_settings(i, changes);
+        if moved {
             i.remove(rules::OWN_FILES);
         }
         true
@@ -1293,6 +1306,7 @@ pub async fn queue_update_torrent_files(app: AppHandle, id: String, files: Vec<u
         }
         true
     })?;
+    tick(&app);
     Ok(())
 }
 
@@ -1357,6 +1371,32 @@ mod tests {
 
     fn item(v: Value) -> Item {
         v.as_object().cloned().unwrap()
+    }
+
+    // A button used to answer up to a quarter of a second later.
+    #[tokio::test(start_paused = true)]
+    async fn the_page_hears_what_was_done_at_once_and_progress_four_times_a_second() {
+        let done = tokio::sync::Notify::new();
+        let waited = |since: tokio::time::Instant| since.elapsed().as_millis();
+        let start = tokio::time::Instant::now();
+        until_next_flush(&done).await;
+        assert_eq!(waited(start), 250);
+
+        // Done meanwhile, or just before.
+        let start = tokio::time::Instant::now();
+        tokio::join!(until_next_flush(&done), async {
+            tokio::time::sleep(Duration::from_millis(90)).await;
+            done.notify_one();
+        });
+        assert_eq!(waited(start), 90);
+
+        // Hundreds of things done one after another are told together.
+        (0..300).for_each(|_| done.notify_one());
+        let start = tokio::time::Instant::now();
+        until_next_flush(&done).await;
+        assert_eq!(waited(start), 40);
+        until_next_flush(&done).await;
+        assert_eq!(waited(start), 290);
     }
 
     // Regression (REVIEW 2026-09-28 D-1): a paused item's Cancel deletes by

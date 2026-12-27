@@ -37,8 +37,7 @@ const OLD_LOOK = [
   "src/pages/About.tsx", "src/pages/AboutWindow.tsx",
   "src/pages/OpenSourceLicenses.tsx", "src/pages/PrivacyPolicy.tsx", "src/pages/TermsOfService.tsx",
   "src/components/common/Panel.tsx",
-  // A row's details; the first launch.
-  "src/components/queue/DetailPanel.tsx",
+  // The first launch.
   "src/components/add/SetupCard.tsx", "src/components/SplashScreen.tsx",
 ];
 
