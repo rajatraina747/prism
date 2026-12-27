@@ -1,4 +1,4 @@
-import type { DownloadItem, HistoryItem } from '@/types/models';
+import type { DownloadItem, DownloadSettings, HistoryItem } from '@/types/models';
 
 // The desktop app's queue lives in Rust (src-tauri/src/queue.rs); the page
 // keeps a copy to render, kept current by the patches Rust sends. Pure, so
@@ -34,6 +34,26 @@ export interface QueueNotice {
   engineCode?: import('@/services/errors').EngineErrorCode;
   requested?: number;
   actual?: number;
+}
+
+/** What's different in an item's settings; null for what it no longer has. */
+export type SettingsChange = { [K in keyof DownloadSettings]?: DownloadSettings[K] | null };
+
+/** The page works a change out from the copy it has, which can be a moment
+ * old: with the whole of the settings sent, a second change put the first back
+ * (2026-12-27). */
+export function settingsChange(before: DownloadSettings, after: DownloadSettings): SettingsChange {
+  const keys = Object.keys({ ...before, ...after }) as (keyof DownloadSettings)[];
+  return Object.fromEntries(keys
+    .filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+    .map(key => [key, after[key] ?? null]));
+}
+
+/** As `change_settings` in queue_rules.rs does it. */
+export function changeSettings(settings: DownloadSettings, change: SettingsChange): DownloadSettings {
+  const next = { ...settings, ...change };
+  for (const key of Object.keys(change) as (keyof DownloadSettings)[]) if (change[key] === null) delete next[key];
+  return next as DownloadSettings;
 }
 
 export type RemoteQueueAction =

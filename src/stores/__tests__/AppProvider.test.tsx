@@ -132,6 +132,19 @@ describe('AppProvider - Queue', () => {
     expect(q!.items[0].status).toBe('canceled');
   });
 
+  // Regression (2026-12-27): each change came with the rest of the settings,
+  // from a copy a moment old. A limit typed and a label clicked right after it
+  // left only the label.
+  it('keeps both of two changes made one after the other', async () => {
+    let q: ReturnType<typeof useQueue> | null = null;
+    await renderAndWait(<Wrapper><QueueHelper onReady={a => { q = a; }} /></Wrapper>);
+    await waitFor(() => expect(q).not.toBeNull());
+
+    act(() => { q!.addToQueue(makeItem('x', 'paused')); });
+    act(() => { q!.setItemSpeedLimit('x', 1024); q!.setItemLabels('x', ['l1']); });
+    expect(q!.items[0].settings).toMatchObject({ speedLimit: 1024, labelIds: ['l1'] });
+  });
+
   it('retries a failed download (auto-starts)', async () => {
     let q: ReturnType<typeof useQueue> | null = null;
     await renderAndWait(<Wrapper><QueueHelper onReady={a => { q = a; }} /></Wrapper>);

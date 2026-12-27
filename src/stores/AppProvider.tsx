@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useReducer, useR
 import type { DownloadItem, HistoryItem, AppPreferences, DownloadCategory, PostCompletionAction } from '@/types/models';
 import { DEFAULT_PREFERENCES } from '@/types/models';
 import { queueReducer, type QueueAction } from '@/stores/queue-reducer';
-import { remoteQueueReducer, patchesAfter, type QueuePatch } from '@/stores/remote-queue';
+import { remoteQueueReducer, patchesAfter, settingsChange, type QueuePatch } from '@/stores/remote-queue';
 import { checkForAppUpdate, installAppUpdate } from '@/stores/app-update';
 import { mergeHistory, mergeSettings } from '@/stores/backup';
 import { applyCategory, categoryFor } from '@/stores/categories';
@@ -434,20 +434,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     remote.updateTorrentFiles(id, onlyFiles).catch((e) => toast.error(t('notices.filesFailed', { error: errorText(e).message })));
   }, [remote]);
 
-  // Changes to one item's settings. The rules for each are the reducer's
-  // (queue-reducer.ts) either way: with Rust's queue the page works out the
-  // new settings the same way and sends them, to apply only while the item
-  // is still in the state they were worked out for.
-  const changeItem = useCallback((action: QueueAction & { id: string }) => {
-    const item = queueRef.current.find(i => i.id === action.id);
-    if (!item) return;
-    const [next] = queueReducer([item], action);
-    if (next !== item) remote.setSettings(item.id, next.settings, item.status).catch(reportQueueError);
-  }, [remote]);
-
-  // Folded per item and sent once each: two changes to one item sent back to
-  // back would each start from the queue as it was, and the second would
-  // undo the first.
+  // Changes to items' settings. The rules for each are the reducer's
+  // (queue-reducer.ts) either way: with Rust's queue the page works out what
+  // each item's settings become and sends what's different, to apply only
+  // while the item is still in the state it was worked out for.
   const changeItems = useCallback((changes: Array<QueueAction & { id: string }>) => {
     const byId = new Map<string, QueueAction[]>();
     for (const c of changes) byId.set(c.id, [...(byId.get(c.id) ?? []), c]);
@@ -455,11 +445,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const item = queueRef.current.find(i => i.id === id);
       if (!item) continue;
       const [next] = actions.reduce<DownloadItem[]>((q, a) => queueReducer(q, a), [item]);
-      if (JSON.stringify(next.settings) !== JSON.stringify(item.settings)) {
-        remote.setSettings(item.id, next.settings, item.status).catch(reportQueueError);
-      }
+      const change = settingsChange(item.settings, next.settings);
+      if (Object.keys(change).length > 0) remote.setSettings(id, change, item.status).catch(reportQueueError);
     }
   }, [remote]);
+  const changeItem = useCallback((action: QueueAction & { id: string }) => changeItems([action]), [changeItems]);
 
   const retryInFolder = useCallback((id: string, destination: string) => {
     const item = queueRef.current.find(i => i.id === id);
@@ -467,7 +457,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const [next] = queueReducer([item], { type: 'setDestination', id, destination });
     if (next === item) return;
     // In order: a retry that overtook the change would use the old folder.
-    remote.setSettings(id, next.settings, item.status)
+    remote.setSettings(id, settingsChange(item.settings, next.settings), item.status)
       .then(() => remote.retry(id))
       .catch(reportQueueError);
   }, [remote]);

@@ -249,6 +249,12 @@ Why things are the way they are, where the code alone doesn't say.
   would bring them back with a storage that writes.
 - `lookup` in `torrent.rs` asks the local network for a magnet, because
   librqbit's own lookup only listens, and sharers announce every five minutes.
+- The page works out what an item's settings become from its own copy, which can
+  be a quarter of a second old. So it sends only what's different, and Rust
+  merges that (`change_settings`): with all of them sent, a limit typed just
+  before a label was picked was lost (2026-12-27).
+- Progress reaches the page four times a second, and what someone does at once
+  (`until_next_flush` in `queue.rs`).
 - Prism keeps its own DHT file and takes any free port. librqbit's defaults are
   shared by every program built on it, so a second one couldn't start.
 - Tests that need a free port check TCP and UDP (`free_port()`), and retry.

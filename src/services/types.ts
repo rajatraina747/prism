@@ -343,9 +343,9 @@ export interface RemoteQueue {
   resumeAll(): Promise<void>;
   clearCompleted(): Promise<void>;
   reorder(from: number, to: number): Promise<void>;
-  /** Replace an item's settings while it is still `onlyIf` (a start that
+  /** Change some of an item's settings while it is still `onlyIf` (a start that
    * happened meanwhile keeps what it started with). */
-  setSettings(id: string, settings: DownloadItem['settings'], onlyIf?: DownloadItem['status']): Promise<boolean>;
+  setSettings(id: string, changes: import('@/stores/remote-queue').SettingsChange, onlyIf?: DownloadItem['status']): Promise<boolean>;
   updateTorrentFiles(id: string, files: number[]): Promise<void>;
   removeWithData(id: string): Promise<void>;
   restartTorrentEngine(): Promise<number>;
