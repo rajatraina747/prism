@@ -60,10 +60,11 @@
     "engineAutoNote": "Install a newer yt-dlp as soon as the daily check finds one"
   },
   "downloads": {
-    "ffmpegMissing": "Without it, high-quality merges, embedded thumbnails and chapters, and SponsorBlock won't work. Prism ships its own copy on macOS, so if it's missing there, reinstalling Prism restores it. On Windows run <code>winget install Gyan.FFmpeg</code>, on Linux install your distro's <code>ffmpeg</code> package, then restart Prism",
     "signIn": "Sign-in",
     "cookies": "Browser cookies",
-    "cookiesNote": "Use a browser's sign-in for members-only, private and age-restricted videos",
+    "cookiesNote": "Use a browser's sign-in for members-only, private and age-restricted videos. Its cookies are read on this computer and sent only to the video's site.",
+    "cookiesSafari": "Safari needs Full Disk Access for Prism, in System Settings → Privacy & Security.",
+    "cookiesKeychain": "With {{browser}}, your Mac asks for Keychain access once.",
     "off": "Off",
     "check": "Check sign-in",
     "checking": "Asking YouTube. Your system may ask you to allow this first",
@@ -148,7 +149,7 @@
   "files": {
     "saving": "Saving",
     "location": "Download location",
-    "locationNote": "Any folder you pick is allowed, external drives and network shares included. System folders (Library, AppData, dotfiles) never are",
+    "locationNote": "External drives and network shares work too, but not system or hidden folders",
     "names": "File names",
     "namesNote": "Placeholders: {title} {uploader} {site} {id} {resolution} {category} {date} (the day it was added), or {date:DD-MM-YYYY} for another order. A / makes a subfolder. Torrents keep their own names",
     "namesExample": "e.g. {{path}}.mp4",
@@ -214,7 +215,7 @@
     "summary_other": "{{size}} · {{files}} files",
     "summaryAtLeast_one": "≥ {{size}} · {{files}} file",
     "summaryAtLeast_other": "≥ {{size}} · {{files}} files",
-    "free": " · {{size}} free",
+    "free": "{{size}} free",
     "measuring": "Measuring…",
     "partial": "A big folder — counting stopped early, so this is at least that much."
   },
@@ -332,10 +333,6 @@
     "licenses": "Open source licenses"
   },
   "help": {
-    "cookies": {
-      "term": "browser cookies",
-      "text": "Some videos need a signed-in session. Prism lets yt-dlp borrow that browser's cookies for the request on this machine; they are never uploaded anywhere else."
-    },
     "container": {
       "term": "containers",
       "text": "The container (.mp4, .mkv, .webm) wraps the video and audio streams. Remuxing re-wraps them without re-encoding — fast and lossless — but VP9 and AV1, the codecs sites use for 4K and HDR, play poorly inside .mp4 in QuickTime."

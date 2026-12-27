@@ -4,7 +4,6 @@ import { useQueue, useHistory, useSettings } from '@/stores/AppProvider';
 import { useService } from '@/services/ServiceProvider';
 import { toast } from 'sonner';
 import { UrlInput } from './UrlInput';
-import { SetupCard } from './SetupCard';
 import { MediaDetailsModal } from '@/components/media-details/MediaDetailsModal';
 import { PlaylistModal } from '@/components/media-details/PlaylistModal';
 import { TorrentFilesModal } from '@/components/media-details/TorrentFilesModal';
@@ -27,10 +26,9 @@ import { BatchOptions } from './BatchOptions';
 import { SmartModeBar } from './SmartMode';
 import { t } from '@/i18n';
 
-/** Everything that adds things: the link box, the first-run setup card, the
- * batch progress line, and the dialogs a lookup opens (quality, playlist,
- * torrent files, external links). Shown at the top of Downloads; it was the
- * Dashboard until 2.5.1. */
+/** Everything that adds things: the link box, the batch progress line, and the
+ * dialogs a lookup opens (quality, playlist, torrent files, external links).
+ * Shown at the top of Downloads; it was the Dashboard until 2.5.1. */
 export function AddPanel() {
   const { items: queueItems, addToQueue } = useQueue();
   const { items: historyItems } = useHistory();
@@ -496,9 +494,6 @@ export function AddPanel() {
         clearSignal={queuedCount}
       />
       <SmartModeBar />
-
-      {/* First-run setup: destination, ffmpeg, cookies. Dismissible. */}
-      <SetupCard />
 
       {batchProgress && (
         <div role="status" className="mt-1 flex items-center gap-3 text-sm text-foreground">

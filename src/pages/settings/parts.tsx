@@ -44,7 +44,7 @@ export function Group({ id, title, note, toggle, children }: {
 }
 
 /** Words that explain a term, by what they're about. */
-type HelpTopic = 'cookies' | 'container' | 'sponsorblock' | 'ratio' | 'trackers' | 'dht' | 'lsd' | 'utp' | 'upnp' | 'blocklist' | 'proxy' | 'ipv4';
+type HelpTopic = 'container' | 'sponsorblock' | 'ratio' | 'trackers' | 'dht' | 'lsd' | 'utp' | 'upnp' | 'blocklist' | 'proxy' | 'ipv4';
 
 type SettingProps = Omit<FieldProps, 'label' | 'help'> & {
   label: string;

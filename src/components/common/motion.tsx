@@ -4,8 +4,9 @@ import React from 'react';
 // changed, once. The CSS half is under "Motion" in index.css.
 
 /** CSS answers to "Reduce motion" by itself; this is for what's moved here. */
-const mayMove = () =>
-  typeof Element.prototype.animate === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+export function mayMove() {
+  return typeof Element.prototype.animate === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 /** Lights up what you've been brought to, as it may not be at the top. */
 export function pointOut(el: HTMLElement) {

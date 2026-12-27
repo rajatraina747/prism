@@ -20,22 +20,14 @@ const TEXT = [
   ...refuse(`\\btext-muted-foreground${SLASH}[1-7]0\\b`, "Muted text stays at 80% or more: use text-muted-foreground or /80."),
 ];
 
-// The rest of it, in what has been redone.
+// The rest of it, everywhere but in the player.
 const LOOK = [
-  ...refuse("(^|\\s)glass-strong(\\s|$)", "No boxes round content: a heading and some room, or a row from common/list.tsx."),
   ...refuse("\\brounded-([a-z]{1,2}-)?(xl|2xl|3xl|\\[\\d)", "Three corners: rounded-sm for pictures, rounded-md for controls, rounded-lg for what floats."),
   ...refuse(`\\bbg-(primary|success|warning|destructive)${SLASH}[1-4]?\\d\\b`, "No tinted boxes. Colour goes on the words, or fills a button."),
   ...refuse(`\\b(border|divide)-[a-z]+${SLASH}\\d+\\b`, "Borders have one colour, at full strength."),
   ...refuse("\\b(bg-(linear|radial|conic|gradient)-|blur-|backdrop-blur|drop-shadow)", "No gradients, blur or glow."),
-  ...refuse("\\banimate-fade-in\\b", "Pages don't animate in. Motion shows what has just changed: common/motion.tsx."),
   ...refuse("\\bactive:scale-", "Use Button or IconButton. Nothing shrinks when it's pressed."),
   ...refuse("\\bopacity-0\\b.*\\bgroup-hover[^ ]*:opacity-100\\b", "What can be clicked shows before it's pointed at."),
-];
-// Not redone yet. A file leaves this list when it is; the list goes with the
-// last of them, and so does `glass-strong`.
-const OLD_LOOK = [
-  // The first launch.
-  "src/components/add/SetupCard.tsx", "src/components/SplashScreen.tsx",
 ];
 
 export default defineConfig(
@@ -67,7 +59,7 @@ export default defineConfig(
         allowConstantExport: true,
         allowExportNames: [
           "useQueue", "useQueueActions", "useHistory", "useSettings", "useCookieBrowser", "useStats", "useSubscriptions", "useService",
-          "useMinuteClock", "useSmartWays", "fieldIds", "pointOut", "bringIntoView", "MOD_KEY", "buttonVariants", "toast",
+          "useMinuteClock", "useSmartWays", "fieldIds", "mayMove", "pointOut", "bringIntoView", "MOD_KEY", "buttonVariants", "toast",
         ],
       }],
       "no-restricted-syntax": ["error", ...TEXT],
@@ -88,7 +80,7 @@ export default defineConfig(
   {
     files: ["src/**/*.tsx"],
     // The player draws its controls over a film, and has rules of its own.
-    ignores: ["**/*.test.tsx", "src/pages/Player.tsx", ...OLD_LOOK],
+    ignores: ["**/*.test.tsx", "src/pages/Player.tsx"],
     rules: { "no-restricted-syntax": ["error", ...TEXT, ...LOOK] },
   },
   // i18n (2.7): visible text goes through t() and src/locales. JSX text only;

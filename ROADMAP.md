@@ -38,14 +38,14 @@ Open work only. What's finished is in git, in each release's notes and under
 [History](#history); what's worth knowing before changing it is under
 [Design notes](#design-notes).
 
-### The redesign
+### Before the next release
 
-Downloads and the details of each, the Library, Subscriptions, Settings, the
-sidebar, the About window, the legal pages, and every window that adds, converts
-or edits something follow the [design language](#design-language). Still to do:
-
-- [ ] **The first launch:** the setup card, and the splash with its made-up
-  progress bar.
+- [ ] **Go through the new look in a packaged app.** The first launch and its
+  splash have only been seen in a browser.
+- [ ] **Restart Prism while sharing a real torrent:** its upload total should
+  carry on from where it was (#86).
+- [ ] **Retake the README's pictures,** which show 2.11.0:
+  `node scripts/readme-screenshots.mjs`.
 
 ### Features (roughly in order)
 
@@ -322,9 +322,8 @@ Why things are the way they are, where the code alone doesn't say.
 
 ## Design language
 
-How Prism looks and behaves. ESLint refuses what it can (`LOOK` in
-`eslint.config.js`); what hasn't been redone yet is listed there as `OLD_LOOK`
-and under [Next up](#next-up).
+How Prism looks and behaves, everywhere but in the player, which draws its
+controls over a film. ESLint refuses what it can (`LOOK` in `eslint.config.js`).
 
 **The rules**
 
@@ -379,7 +378,7 @@ and under [Next up](#next-up).
   (2026-11-08).
 
 **Motion** shows what has just changed, once. Pages and lists don't animate in,
-nothing moves for decoration, and Reduce motion turns it all off.
+nothing moves for decoration but the splash, and Reduce motion turns it all off.
 
 | When | What moves |
 |---|---|
@@ -390,6 +389,7 @@ nothing moves for decoration, and Reduce motion turns it all off.
 | Something floats | It fades in and out where it is (up to 200 ms). A dialog fades out as it was, whatever has become of what it showed |
 | Something opens out of sight | The page, or the dialog's middle, moves until it's in view (`bringIntoView`) |
 | A link leads to a group of settings | The group is lit for a moment (1.4 s, `pointOut`) |
+| Prism opens for the first time | Light goes through the logo's prism and leaves as the spectrum; then both logos go to their places in the sidebar and the app comes in round them (2.5 s, or until a click or a key) |
 
 **Sizes and colours** are tokens in `src/index.css`:
 
@@ -429,7 +429,7 @@ nothing moves for decoration, and Reduce motion turns it all off.
 1. Take pictures of it in the installed version, with a library like his: over a
    thousand entries, most without a picture, many moved away.
 2. List every fact and action on it. All of them are still there afterwards.
-3. Build it from the parts above, and take its file off `OLD_LOOK`.
+3. Build it from the parts above.
 4. Look at it in both themes, at 1512, 1000 and 900 px (at 1000 the sidebar
    leaves a page the least room; a dialog at 900 × 600, the smallest the window
    goes), empty, with one entry, with many, and with long names; go through it

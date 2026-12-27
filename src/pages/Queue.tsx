@@ -7,6 +7,8 @@ import { useQueue, useSettings, useHistory } from '@/stores/AppProvider';
 const AttentionList = lazy(() => import('@/pages/Library').then(m => ({
   default: ({ search }: { search: string }) => <m.LibraryView mode="attention" search={search} />,
 })));
+// Seen once, so not in the main bundle either.
+const FirstSetup = lazy(() => import('./settings/FirstSetup'));
 import { useService } from '@/services/ServiceProvider';
 import { QueueTable, type SelectMods } from '@/components/queue/QueueTable';
 import { AddPanel } from '@/components/add/AddPanel';
@@ -117,6 +119,14 @@ export default function Queue() {
     const c = filterCounts(activeItems);
     return { ...c, errored: c.errored + attentionCount };
   }, [activeItems, attentionCount]);
+  // Nothing downloaded yet, and what to set before that hasn't been seen to.
+  const isFirst = !preferences.setupCardDismissed && items.length === 0 && historyItems.length === 0;
+  const linkBox = useRef<HTMLDivElement>(null);
+  const finishSetup = () => {
+    updatePreference('setupCardDismissed', true);
+    // What comes next.
+    linkBox.current?.querySelector('input')?.focus();
+  };
   const categories = useMemo(() => categoriesInUse(activeItems), [activeItems]);
   const labelNames = useMemo(
     () => Object.fromEntries(preferences.labels.map(l => [l.id, l.name])),
@@ -281,7 +291,8 @@ export default function Queue() {
         {hasPaused && <Button onClick={startAll}><Play /> {t('queue.resumeAll')}</Button>}
       </PageHeader>
 
-      <AddPanel />
+      <div ref={linkBox}><AddPanel /></div>
+      {isFirst && <Suspense fallback={null}><FirstSetup onDone={finishSetup} /></Suspense>}
 
       <QuietHoursBanner className="mb-3" />
       <DiskForecastBanner items={items} className="mb-3" />

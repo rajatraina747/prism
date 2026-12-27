@@ -18,6 +18,12 @@ const BROWSERS = (['safari', 'chrome', 'firefox', 'edge', 'brave'] as const).map
 
 type Result = { state: SignInState } | { state: 'unknown'; reason: string };
 
+/** What a Mac has to allow before Prism can read this browser's cookies. */
+function whatItNeeds(browser: CookieBrowser): string | false {
+  if (browser === 'safari') return t('settings.downloads.cookiesSafari');
+  return browser !== 'firefox' && t('settings.downloads.cookiesKeychain', { browser: browserName(browser) });
+}
+
 export function BrowserCookies({ value, onChange }: {
   value: AppPreferences['cookiesFromBrowser'];
   onChange: (value: AppPreferences['cookiesFromBrowser']) => void;
@@ -52,8 +58,7 @@ export function BrowserCookies({ value, onChange }: {
   return (
     <Setting
       label={t('settings.downloads.cookies')}
-      help="cookies"
-      note={t('settings.downloads.cookiesNote')}
+      note={[t('settings.downloads.cookiesNote'), value !== 'none' && IS_MAC && whatItNeeds(value)].filter(Boolean).join(' ')}
       group
       words={BROWSERS.map(b => b.label)}
       footer={
@@ -63,13 +68,15 @@ export function BrowserCookies({ value, onChange }: {
         </div>
       }
     >
-      <PickMenu label={t('settings.downloads.cookies')} value={value} options={[{ id: 'none', label: t('settings.downloads.off') }, ...BROWSERS]} onPick={onChange} />
-      {value !== 'none' && (
-        <>
-          <BusyButton busy={checking} onClick={() => void check(value)}>{t('settings.downloads.check')}</BusyButton>
-          <Button onClick={() => openInCookieBrowser(service, value, YOUTUBE)}>{t('settings.downloads.openYouTube', { browser: browserName(value) })}</Button>
-        </>
-      )}
+      <div className="flex min-w-0 flex-wrap gap-2">
+        <PickMenu label={t('settings.downloads.cookies')} value={value} options={[{ id: 'none', label: t('settings.downloads.off') }, ...BROWSERS]} onPick={onChange} />
+        {value !== 'none' && (
+          <>
+            <BusyButton busy={checking} onClick={() => void check(value)}>{t('settings.downloads.check')}</BusyButton>
+            <Button onClick={() => openInCookieBrowser(service, value, YOUTUBE)}>{t('settings.downloads.openYouTube', { browser: browserName(value) })}</Button>
+          </>
+        )}
+      </div>
     </Setting>
   );
 }

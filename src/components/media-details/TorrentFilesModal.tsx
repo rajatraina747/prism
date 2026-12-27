@@ -74,7 +74,7 @@ function Files({ onClose, title, files, onConfirm, destination }: FilesProps) {
             facts={
               <span className={cn(tooBig && 'text-destructive')}>
                 {t('common.separator')}{t('add.torrent.selected', { size: formatBytes(size) })}
-                {free !== null && t('settings.folder.free', { size: formatBytes(free) })}
+                {free !== null && t('common.separator') + t('settings.folder.free', { size: formatBytes(free) })}
               </span>
             }
           >
