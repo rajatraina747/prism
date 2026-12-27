@@ -13,9 +13,10 @@ such as `REVIEW 2026-09-26 M4` refer to findings in those reviews.
 
 ## Status
 
-- **Latest release:** v2.11.0: Smart mode, making and sharing your own
-  torrents, and fixes for the frozen player and the Paste button crash.
-  Earlier releases are summarised in [History](#history).
+- **Latest release:** v2.12.0: the new look on every page and in every window,
+  Locate for torrents with several files, and torrents that keep their turn and
+  their seeding limits over a restart. Earlier releases are summarised in
+  [History](#history).
 - **Not tried by hand yet:** the Convert dialog, Locate for a torrent with
   several files, Check sign-in with a signed-in browser, the torrent limit with
   real torrents, converting on Windows or Linux, and in a packaged app the
@@ -37,16 +38,6 @@ scrolling.
 Open work only. What's finished is in git, in each release's notes and under
 [History](#history); what's worth knowing before changing it is under
 [Design notes](#design-notes).
-
-### Before the next release
-
-- [ ] **Look at the dialogs, a download's details and the About window in a
-  packaged app.** The rest of the new look has been gone through in one
-  (2026-12-27).
-- [ ] **Restart Prism while sharing a real torrent:** its upload total should
-  carry on from where it was (#86).
-- [ ] **Retake the README's pictures,** which show 2.11.0:
-  `node scripts/readme-screenshots.mjs`.
 
 ### Features (roughly in order)
 
@@ -83,6 +74,10 @@ Open work only. What's finished is in git, in each release's notes and under
   VoiceOver don't find them. As a `grid` of `row`s every version would.
 - [ ] The free-space warning doesn't cover the disk "Move completed" sends
   files to.
+- [ ] After a restart, a torrent that's paused or waiting has no list of files
+  until it runs, as the list isn't saved: none can be chosen or played, and a
+  disk image loses its "ISO". The engine has the names and sizes. Choosing and
+  playing would have to work for a torrent it hasn't started.
 - [ ] License texts that should come with the app and don't: on Windows and Linux
   those of mpv, FFmpeg and their libraries, and everywhere those of the Rust and
   JavaScript libraries. The licenses page names them all and links to them.
@@ -515,6 +510,10 @@ What shipped is in git and in each release's notes.
 
 **Releases since 2.4:**
 
+- **2.12.0**: the design language on every page and window, a download's details
+  under its row, Locate for torrents with several files, channel pictures,
+  seeding limits and waiting torrents over a restart, the policy corrected
+  against the code.
 - **2.11.0** (2026-12-26): Smart mode, Create a torrent, magnets found on the
   local network, the open-file limit (frozen player), the Paste button crash.
 - **2.10.0** (2026-12-25): the download speed chart, copy link on every

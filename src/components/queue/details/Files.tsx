@@ -74,7 +74,7 @@ export function Files({ item, playerAvailable }: { item: DownloadItem; playerAva
   };
   const { list, onKeyDown, stop } = useOneStop(rows.length, row => controlsOf(rows[row]).filter(c => c !== false));
 
-  if (files.length === 0) return <p className="text-xs text-pretty text-muted-foreground">{t('details.filesPending')}</p>;
+  if (files.length === 0) return <p className="text-xs text-pretty text-muted-foreground">{t(status === 'downloading' ? 'details.filesPending' : 'details.filesLater')}</p>;
 
   const size = (those: number[]) => those.reduce((n, i) => n + files[i].size, 0);
   const wanted = [...chosen].filter(i => files[i]);

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MockPrismService } from '../mock';
 import type { ArchivedEntry, QueuePatch } from '@/stores/remote-queue';
 import { buildItem, linkMetadata } from '@/stores/build-item';
+import type { SessionStats } from '@/types/models';
 
 beforeEach(() => { localStorage.clear(); vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
@@ -35,5 +36,20 @@ describe('MockQueue', () => {
     expect((await service.queue.snapshot()).items[0].status).toBe('paused');
     await service.queue.resume('b');
     expect((await service.queue.snapshot()).items[0].status).toBe('downloading');
+  });
+
+  // The demo made its totals up: 15 peers under a torrent with 23.
+  it('counts the peers its torrents have, and none once they are paused', async () => {
+    const service = new MockPrismService();
+    let stats: SessionStats | undefined;
+    service.onSessionStats(s => { stats = s; });
+    for (const id of ['a', 'b']) await service.queue.add({ ...item(id), kind: 'torrent', totalBytes: 1e12 });
+    await vi.advanceTimersByTimeAsync(1000);
+    const [a, b] = (await service.queue.snapshot()).items;
+    expect(a.peers).toBeGreaterThan(0);
+    expect(stats).toMatchObject({ activeTorrents: 2, peersLive: a.peers! + b.peers!, uploadBps: a.uploadSpeed! + b.uploadSpeed! });
+    await service.queue.pauseAll();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stats).toMatchObject({ activeTorrents: 0, peersLive: 0, uploadBps: 0 });
   });
 });
