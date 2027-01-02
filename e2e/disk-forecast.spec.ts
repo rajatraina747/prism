@@ -9,7 +9,7 @@ test('Downloads warns when the queue will not fit, until something is removed', 
       metadata: { title: id, duration: 0, thumbnail: '', formats: [], source: { url: `https://example.com/${id}.iso`, domain: 'example.com', addedAt: '2026-12-01T00:00:00Z' } },
       settings: { format: null, destination, filename: id, startImmediately: true, startAt: new Date(Date.now() + 864e5).toISOString() },
     });
-    localStorage.setItem('prism_splash_seen', '1');
+    sessionStorage.setItem('prism_splash_seen', '1');
     localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false }));
     localStorage.setItem('prism_queue', JSON.stringify([item('big', 5, '/full/films'), item('small', 1, '/full/music'), item('fine', 9, '/home/x')]));
   });

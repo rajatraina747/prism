@@ -6,7 +6,7 @@ const PODCASTS = { id: 'pod', name: 'Podcasts', audioOnly: true, quality: '1080p
 async function start(page: Page, settings: object = {}, history: object[] = []) {
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.addInitScript(([settings, history]) => {
-    localStorage.setItem('prism_splash_seen', '1');
+    sessionStorage.setItem('prism_splash_seen', '1');
     if (!localStorage.getItem('prism_settings')) {
       localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false, ...settings }));
       localStorage.setItem('prism_history', JSON.stringify(history));

@@ -15,7 +15,7 @@ const active = (id: string, title: string, over: object) => ({
 });
 
 const seed = (page: Page, history: object[], queue: object[] = []) => page.addInitScript(([h, q]) => {
-  localStorage.setItem('prism_splash_seen', '1');
+  sessionStorage.setItem('prism_splash_seen', '1');
   if (!localStorage.getItem('prism_history')) localStorage.setItem('prism_history', JSON.stringify(h));
   if (!localStorage.getItem('prism_queue')) localStorage.setItem('prism_queue', JSON.stringify(q));
   if (!localStorage.getItem('prism_settings')) localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false }));

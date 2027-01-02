@@ -383,7 +383,8 @@ controls over a film. ESLint refuses what it can (`LOOK` in `eslint.config.js`).
   (2026-11-08).
 
 **Motion** shows what has just changed, once. Pages and lists don't animate in,
-nothing moves for decoration but the splash, and Reduce motion turns it all off.
+nothing moves for decoration but the splash (every start, Rajat's choice
+2027-01-02; not on a reload), and Reduce motion turns it all off.
 
 | When | What moves |
 |---|---|
@@ -467,7 +468,7 @@ nothing moves for decoration but the splash, and Reduce motion turns it all off.
   - `e2e/extension.spec.ts` needs full Chromium. Playwright's headless shell
     can't load extensions, so locally it times out; CI runs it properly.
 - **Web demo:** `npx vite --port 8097 --host 127.0.0.1 --strictPort`. Set
-  `localStorage.prism_splash_seen = '1'` to skip the splash.
+  `sessionStorage.prism_splash_seen = '1'` to skip the splash.
 - **Windows build machine**, one-time setup:
   - Install Git for Windows (for Git Bash).
   - Install 7-Zip and add it to `PATH`.

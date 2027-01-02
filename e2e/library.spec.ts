@@ -21,7 +21,7 @@ test.describe('Library', () => {
         fileSize: 1024 * 1024,
       }));
       localStorage.setItem('prism_history', JSON.stringify(history));
-      localStorage.setItem('prism_splash_seen', '1');
+      sessionStorage.setItem('prism_splash_seen', '1');
     }, COUNT);
   });
 

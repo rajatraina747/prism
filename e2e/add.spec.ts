@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { pick } from './pick';
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('prism_splash_seen', '1'));
+  await page.addInitScript(() => sessionStorage.setItem('prism_splash_seen', '1'));
 });
 
 test.describe('Add sheet', () => {

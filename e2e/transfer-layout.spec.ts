@@ -6,7 +6,7 @@ const item = (id: string) => ({ id, kind: 'torrent', metadata: { title: 'Night S
 // page is at its narrowest at 1000, just before the sidebar gives up its names.
 for (const w of [1500, 1000, 900]) test('transfer row and peers table fit at ' + w, async ({ page }) => {
   await page.setViewportSize({ width: w, height: 800 });
-  await page.addInitScript((q) => { localStorage.setItem('prism_splash_seen', '1'); localStorage.setItem('prism_queue', JSON.stringify(q)); localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false })); }, [item('t1')]);
+  await page.addInitScript((q) => { sessionStorage.setItem('prism_splash_seen', '1'); localStorage.setItem('prism_queue', JSON.stringify(q)); localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false })); }, [item('t1')]);
   await page.goto('/');
   const row = page.locator('[aria-label^="Night Shift"]').first();
   await expect(row).toBeVisible();

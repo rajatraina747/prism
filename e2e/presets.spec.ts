@@ -7,7 +7,7 @@ const SMALL = { id: 'small', name: 'Small video', audioOnly: false, quality: '48
 async function start(page: Page, presets: unknown[] = []) {
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.addInitScript((presets) => {
-    localStorage.setItem('prism_splash_seen', '1');
+    sessionStorage.setItem('prism_splash_seen', '1');
     // Once: a reload must read back what the app saved.
     if (!localStorage.getItem('prism_settings')) {
       localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false, presets }));

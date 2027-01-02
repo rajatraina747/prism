@@ -326,7 +326,7 @@
   to { transform: translateX(100%); }
 }
 
-/* The first launch (components/SplashScreen.tsx): light comes in from one side
+/* The splash (components/SplashScreen.tsx): light comes in from one side
    of the window, goes through the logo's prism and leaves by the other as the
    spectrum. It lines up with the light in the logo's picture, so lengths are in
    pixels of that (--px), which is 512 across. */

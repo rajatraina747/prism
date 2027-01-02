@@ -1,6 +1,5 @@
 import { useState, useCallback, lazy, Suspense } from "react";
 import { MonitorPlay } from "lucide-react";
-import { useService } from "@/services/ServiceProvider";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -30,9 +29,8 @@ import { publicAsset, routerBasename } from "@/lib/public-asset";
 import { isTauri } from "@tauri-apps/api/core";
 import { t } from "@/i18n";
 
-// Branded splash on the very first launch only — on every later launch the app
-// is ready almost immediately (persistence preloads before render), so a fixed
-// multi-second overlay is pure friction for a utility opened many times a day.
+// The splash has played since the app was started. In sessionStorage, which
+// outlives a reload of the page but not the app.
 const SPLASH_SEEN_KEY = 'prism_splash_seen';
 
 // The dedicated player window loads /player and must render ONLY the player:
@@ -46,22 +44,15 @@ const isPlayerWindow = window.location.pathname.endsWith("/player");
 const AboutWindow = lazy(() => import("@/pages/AboutWindow"));
 const isAboutWindow = window.location.pathname.endsWith("/about-window");
 
-/** The splash, on a first launch only: nothing saved yet. The webview-storage
- * flag alone isn't enough, because that storage belongs to the bundle
- * identifier, which changed in 2.0 — upgraded users arrive with their
- * settings but an empty store. Settings are preloaded before this renders. */
-function FirstRunSplash() {
-  const service = useService();
+/** The splash, once every time the app is started. The app gets ready behind it. */
+function StartSplash() {
   const [show, setShow] = useState(() => {
     if (!mayMove()) return false;
-    try {
-      if (localStorage.getItem(SPLASH_SEEN_KEY)) return false;
-    } catch { /* private mode */ }
-    return service.persistence.loadSettings() === null;
+    try { return !sessionStorage.getItem(SPLASH_SEEN_KEY); } catch { return true; }
   });
   const finish = useCallback(() => {
     setShow(false);
-    try { localStorage.setItem(SPLASH_SEEN_KEY, '1'); } catch { /* private mode */ }
+    try { sessionStorage.setItem(SPLASH_SEEN_KEY, '1'); } catch { /* private mode */ }
   }, []);
   return show ? <SplashScreen onFinished={finish} /> : null;
 }
@@ -103,7 +94,7 @@ const App = () => {
   return (
     <>
       <ServiceProvider>
-        <FirstRunSplash />
+        <StartSplash />
         <TooltipProvider>
           <Sonner />
           <BrowserRouter basename={routerBasename()}>

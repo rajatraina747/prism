@@ -5,9 +5,9 @@ import { t } from '@/i18n';
 /** How long the light is looked at before it goes. */
 const LIT_MS = 1700;
 
-/** The very first launch: light goes through the logo's prism, then both logos
+/** Every time the app is started: light goes through the logo's prism, then both logos
  * go to their places in the sidebar and the app comes in round them. A click
- * or a key ends it. How it looks is under "The first launch" in index.css. */
+ * or a key ends it. How it looks is under "The splash" in index.css. */
 export function SplashScreen({ onFinished }: { onFinished: () => void }) {
   const root = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {

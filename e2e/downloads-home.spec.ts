@@ -26,7 +26,7 @@ const paused = (n: number) => ({
 
 async function seed(page: Page, queueLength: number, over: object = {}, queue?: object[]) {
   await page.addInitScript(({ history, queue }) => {
-    localStorage.setItem('prism_splash_seen', '1');
+    sessionStorage.setItem('prism_splash_seen', '1');
     localStorage.setItem('prism_history', JSON.stringify(history));
     localStorage.setItem('prism_queue', JSON.stringify(queue));
     localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false }));
@@ -76,7 +76,7 @@ test.describe('Downloads home', () => {
   });
 
   test('a first run still explains the empty page', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('prism_splash_seen', '1'));
+    await page.addInitScript(() => sessionStorage.setItem('prism_splash_seen', '1'));
     await page.goto('/');
     await expect(page.getByText('Nothing downloading')).toBeVisible();
     await expect(page.getByText('Recent downloads')).toBeHidden();
