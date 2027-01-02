@@ -18,7 +18,7 @@ function seed(page: Page, view: 'grid' | 'list' = 'list') {
       item(9, { status: 'failed', error: { code: 'network', message: 'No answer' } }),
     ]));
     localStorage.setItem('prism_settings', JSON.stringify({ libraryView }));
-    localStorage.setItem('prism_splash_seen', '1');
+    sessionStorage.setItem('prism_splash_seen', '1');
   }, view);
 }
 

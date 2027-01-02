@@ -14,7 +14,7 @@ const channel = {
 
 async function seed(page: Page, { categories = [], subscriptions = [channel] }: { categories?: unknown[]; subscriptions?: unknown[] } = {}) {
   await page.addInitScript(({ subscriptions, categories }) => {
-    localStorage.setItem('prism_splash_seen', '1');
+    sessionStorage.setItem('prism_splash_seen', '1');
     if (!localStorage.getItem('prism_subscriptions')) localStorage.setItem('prism_subscriptions', JSON.stringify(subscriptions));
     localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false, categories }));
   }, { subscriptions, categories });
@@ -161,7 +161,7 @@ test('rules can be tried on the feed before anything is downloaded', async ({ pa
 
 test('a failed check says why, and offers the setting that fixes it', async ({ page }) => {
   await page.addInitScript((sub) => {
-    localStorage.setItem('prism_splash_seen', '1');
+    sessionStorage.setItem('prism_splash_seen', '1');
     localStorage.setItem('prism_subscriptions', JSON.stringify([sub]));
     localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false }));
   }, { ...channel, lastError: "[Errno 1] Operation not permitted: '[browser profile]'", lastErrorCode: 'cookies_blocked' });
@@ -175,7 +175,7 @@ test('a failed check says why, and offers the setting that fixes it', async ({ p
 
 test('a sign-in wall opens the page in the browser cookies come from', async ({ page }) => {
   await page.addInitScript((sub) => {
-    localStorage.setItem('prism_splash_seen', '1');
+    sessionStorage.setItem('prism_splash_seen', '1');
     localStorage.setItem('prism_subscriptions', JSON.stringify([sub]));
     localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false, cookiesFromBrowser: 'chrome' }));
     window.open = (url) => { document.title = `opened ${url}`; return null; };
@@ -194,7 +194,7 @@ test('a sign-in wall opens the page in the browser cookies come from', async ({ 
 
 test('back from signing in, what failed can be retried at once', async ({ page }) => {
   await page.addInitScript((sub) => {
-    localStorage.setItem('prism_splash_seen', '1');
+    sessionStorage.setItem('prism_splash_seen', '1');
     if (!localStorage.getItem('prism_subscriptions')) localStorage.setItem('prism_subscriptions', JSON.stringify([sub]));
     localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false, cookiesFromBrowser: 'chrome' }));
     window.open = () => null;

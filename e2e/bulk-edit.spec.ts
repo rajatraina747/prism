@@ -12,7 +12,7 @@ const item = (id: string, title: string, status: string) => ({
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.addInitScript((q) => {
-    localStorage.setItem('prism_splash_seen', '1');
+    sessionStorage.setItem('prism_splash_seen', '1');
     localStorage.setItem('prism_queue', JSON.stringify(q));
     localStorage.setItem('prism_settings', JSON.stringify({
       setupCardDismissed: true, clipboardWatchEnabled: false,

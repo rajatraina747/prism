@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// Nothing saved yet: no settings, and the splash hasn't been seen.
+// Nothing saved yet, and the splash hasn't been seen.
 const splash = (page: Page) => page.locator('.splash');
 const setup = (page: Page) => page.getByRole('region', { name: 'Before your first download' });
 /** The app is there, with nothing over it. Asked at once: a splash goes by itself. */
@@ -9,10 +9,10 @@ async function noSplash(page: Page) {
   expect(await splash(page).count()).toBe(0);
 }
 /** Straight to the app. */
-const seen = (page: Page) => page.addInitScript(() => localStorage.setItem('prism_splash_seen', '1'));
+const seen = (page: Page) => page.addInitScript(() => sessionStorage.setItem('prism_splash_seen', '1'));
 
 test.describe('The splash', () => {
-  test('takes both logos to their places in the sidebar, once', async ({ page }) => {
+  test('takes both logos to their places in the sidebar, once each start', async ({ page }) => {
     // How far each is from its place, and whether the sidebar's own is waiting
     // for it, in the last frame there was a splash.
     await page.addInitScript(() => {
@@ -38,10 +38,14 @@ test.describe('The splash', () => {
     expect(Math.max(...landed.map(l => l.off))).toBeLessThan(2);
     for (const name of ['logo-nobg', 'rainacorp-logo']) await expect(page.locator(`aside img[src*="${name}"]`)).toBeVisible();
 
-    // Even if nothing was saved meanwhile.
-    await page.addInitScript(() => localStorage.removeItem('prism_settings'));
+    // Not for a reload, but again the next time, with settings saved by then.
     await page.reload();
     await noSplash(page);
+    await page.evaluate(() => localStorage.setItem('prism_settings', '{}'));
+    const next = await page.context().newPage();
+    await next.goto('/');
+    await expect(splash(next)).toBeVisible();
+    await expect(splash(next)).toHaveCount(0, { timeout: 10_000 });
   });
 
   for (const [how, end] of [
@@ -58,13 +62,9 @@ test.describe('The splash', () => {
     });
   }
 
-  test('there is none with Reduce motion, or for someone with settings', async ({ page }) => {
+  test('there is none with Reduce motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
-    await noSplash(page);
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.evaluate(() => { localStorage.clear(); localStorage.setItem('prism_settings', '{}'); });
-    await page.reload();
     await noSplash(page);
   });
 });

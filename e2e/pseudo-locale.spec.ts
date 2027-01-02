@@ -44,7 +44,7 @@ const ROUTES = ['/', '/subscriptions', '/library', '/settings', '/about-window',
 test('pseudo-locale: no hard-coded English on the main screens', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('prism_locale', 'pseudo');
-    localStorage.setItem('prism_splash_seen', '1');
+    sessionStorage.setItem('prism_splash_seen', '1');
   });
   const found: Record<string, string[]> = {};
   for (const route of ROUTES) {
@@ -87,7 +87,7 @@ const ANSWERS = /^(Advanced TypeScript|Building Resilient|The Art of|Deep Dive|K
 test('pseudo-locale: no hard-coded English in the windows that add something', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('prism_locale', 'pseudo');
-    localStorage.setItem('prism_splash_seen', '1');
+    sessionStorage.setItem('prism_splash_seen', '1');
     localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false }));
   });
   // Found by what they are, as their words are what's being looked at.

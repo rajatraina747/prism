@@ -21,7 +21,7 @@ const torrent = {
 async function start(page: Page, queue: object[], size = { width: 1200, height: 800 }) {
   await page.setViewportSize(size);
   await page.addInitScript(queue => {
-    localStorage.setItem('prism_splash_seen', '1');
+    sessionStorage.setItem('prism_splash_seen', '1');
     localStorage.setItem('prism_queue', JSON.stringify(queue));
     localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false }));
   }, queue);

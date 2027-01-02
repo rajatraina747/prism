@@ -12,7 +12,7 @@ const entry = (id: string, url: string, over: object = {}) => ({
 
 async function open(page: Page, path: string, speed: object[], history: object[] = []) {
   await page.addInitScript(([s, h]) => {
-    localStorage.setItem('prism_splash_seen', '1');
+    sessionStorage.setItem('prism_splash_seen', '1');
     if (!localStorage.getItem('prism_speed')) localStorage.setItem('prism_speed', JSON.stringify(s));
     localStorage.setItem('prism_history', JSON.stringify(h));
   }, [speed, history] as const);

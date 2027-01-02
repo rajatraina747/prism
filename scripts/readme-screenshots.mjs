@@ -81,6 +81,7 @@ try {
     await rewrite(page, 'ServiceProvider.tsx', /detectEnvironment\(\) === ['"]tauri['"]/, 'false');
     await rewrite(page, 'mock.ts', /isDemo = true/, 'isDemo = false');
     await page.addInitScript((stored) => {
+      sessionStorage.setItem('prism_splash_seen', '1');
       for (const [key, value] of Object.entries(stored)) localStorage.setItem(`prism_${key}`, JSON.stringify(value));
       let id = 0;
       window.isTauri = true;
@@ -92,7 +93,7 @@ try {
       };
       window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
     }, {
-      splash_seen: 1, queue, history,
+      queue, history,
       settings: { theme, setupCardDismissed: true, clipboardWatchEnabled: false, notificationsEnabled: false, soundEnabled: false, engineAutoCheck: false },
     });
 

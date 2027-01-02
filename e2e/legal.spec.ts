@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
-test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('prism_splash_seen', '1')));
+test.beforeEach(({ page }) => page.addInitScript(() => sessionStorage.setItem('prism_splash_seen', '1')));
 
 /** The group of settings a link has landed on. */
 const landedOn = (page: Page) => page.evaluate(() => document.activeElement?.closest('section[id]')?.id);

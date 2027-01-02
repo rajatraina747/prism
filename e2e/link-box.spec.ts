@@ -77,7 +77,7 @@ test.describe('Link box', () => {
   });
 
   test('audio only offers the audio quality, with the source and what a choice does', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('prism_splash_seen', '1'));
+    await page.addInitScript(() => sessionStorage.setItem('prism_splash_seen', '1'));
     await page.goto('/');
     await page.getByPlaceholder(/Paste a video URL/i).fill('https://youtube.com/watch?v=audio');
     await page.getByRole('button', { name: 'Fetch' }).click();

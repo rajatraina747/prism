@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 // Each of these broke, without any error, when Tailwind 4 replaced 3.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('prism_splash_seen', '1');
+    sessionStorage.setItem('prism_splash_seen', '1');
     localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false }));
   });
   await page.goto('/library');

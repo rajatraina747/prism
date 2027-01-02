@@ -6,7 +6,7 @@ const CATEGORY = { destination: '', filenameTemplate: '', domains: [], kinds: []
 /** Prism with these settings, on this tab. */
 async function start(page: Page, section = '', settings: Record<string, unknown> = {}) {
   await page.addInitScript((s) => {
-    localStorage.setItem('prism_splash_seen', '1');
+    sessionStorage.setItem('prism_splash_seen', '1');
     if (!localStorage.getItem('prism_settings')) {
       localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false, ...s }));
     }

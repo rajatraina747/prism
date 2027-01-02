@@ -12,7 +12,7 @@ const row = (id: string, title: string, file: string | null) => ({
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.addInitScript(h => {
-    localStorage.setItem('prism_splash_seen', '1');
+    sessionStorage.setItem('prism_splash_seen', '1');
     localStorage.setItem('prism_library_layout', 'list');
     localStorage.setItem('prism_history', JSON.stringify(h));
     localStorage.setItem('prism_settings', JSON.stringify({ setupCardDismissed: true, clipboardWatchEnabled: false }));
